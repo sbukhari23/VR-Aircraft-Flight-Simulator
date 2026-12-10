@@ -4,7 +4,7 @@ using UnityEngine;
 namespace AeroSimVR.Flight
 {
     // Append only: values are serialised by index in prefabs and scenes.
-    public enum SwitchFunction { Battery, APU, Engine1, Engine2, Flaps, Canopy, Gear, ParkingBrake, NoseWheelSteering, HudPower, MfdPower, WingFold }
+    public enum SwitchFunction { Battery, APU, Engine1, Engine2, Flaps, Canopy, Gear, ParkingBrake, NoseWheelSteering, HudPower, MfdPower, WingFold, SpeedBrake }
     public enum ApuState { Off, Starting, Running, SpoolingDown }
 
     /// <summary>
@@ -116,6 +116,7 @@ namespace AeroSimVR.Flight
                 commands.flaps = FlightInputShaping.FlapDetents[Get(SwitchFunction.Flaps)];
                 commands.canopyOpen = Get(SwitchFunction.Canopy) == 1;
                 commands.nwsEngaged = Get(SwitchFunction.NoseWheelSteering) == 1;
+                commands.speedBrake = Get(SwitchFunction.SpeedBrake);
             }
             ApplyWheels();
         }

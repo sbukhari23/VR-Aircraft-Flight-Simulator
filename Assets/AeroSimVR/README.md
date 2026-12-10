@@ -63,7 +63,7 @@ The jet spawns **cold and dark**. Start sequence (switches on the side panels, p
 | Throttle (left hand) | grab and slide; past the detent = afterburner |
 | Switches/buttons | point a finger and pull the trigger near them |
 | Thumbsticks (fallback) | right stick pitch/roll, left stick rudder/throttle |
-| Buttons | left X flaps step · left Y canopy · left trigger brakes · right A nose-wheel steering |
+| Buttons | left X flaps step · left Y canopy · left trigger brakes · left stick click speed brake · right A nose-wheel steering |
 | Seat | UP/DN and FWD/AFT rockers on the left console |
 
 Flight control: flaps up = G-limited pitch-rate command (+7.5 g FCS, AoA limit +26°/−12°); flaps ½ or full =

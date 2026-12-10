@@ -46,6 +46,7 @@ features exist. Do not mark their requirements complete from this fixture.
 | Trigger with the hand on a switch, button or rocker | Press it (toggle switches, covers, gear/flap levers, NWS, seat rockers) |
 | Right thumbstick | Pitch / roll while the VR stick is not held; pitch trim while it is held |
 | Left thumbstick | X: rudder and nose-wheel steering; Y: throttle up/down (while the VR throttle is not held) |
+| Left thumbstick click | Speed brake out / in (works in the air and on the ground; HUD shows SPD BRK) |
 | Left trigger (not on a switch) | Wheel brakes |
 | Left X | Flaps: next detent (UP → 1/2 → FULL) |
 | Left Y | Canopy open/close |

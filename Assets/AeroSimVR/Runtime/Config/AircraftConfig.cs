@@ -93,6 +93,10 @@ namespace AeroSimVR.Config
         [Header("Drag")]
         [Tooltip("Peak transonic wave-drag area (m^2, = reference area x delta CD) reached just above Mach 1.")]
         [Min(0)] public float transonicDragAreaM2 = 1.4f;
+        [Tooltip("Drag area (Cd x A, m²) of the fully open speed brake, applied at the centre of mass.")]
+        [Min(0)] public float speedBrakeDragAreaM2 = 2.2f;
+        [Tooltip("Seconds for the speed brake to travel fully in or out.")]
+        [Min(0)] public float speedBrakeTravelSeconds = 1.5f;
 
         [Header("Ground")]
         [Min(0)] public float maxBrakeTorqueNm = 9000;

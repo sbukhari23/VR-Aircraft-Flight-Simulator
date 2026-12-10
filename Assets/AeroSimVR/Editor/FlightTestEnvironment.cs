@@ -19,11 +19,11 @@ namespace AeroSimVR.Editor
         public const string GroundTexture = Dir + "/Ground_Fields.png";
         public const string PropsAsset = Dir + "/SpeedReferenceProps.asset";
         public const float FieldSize = 12000f, ChunkSize = 1000f, TileMetres = 250f;
-        /// <summary>Ground slab edge (60 km, beyond the 25 km view distance from anywhere near the field).</summary>
-        public const float GroundSize = 60000f;
+        /// <summary>Ground slab edge (120 km, beyond the 40 km view distance from anywhere near the field).</summary>
+        public const float GroundSize = 120000f;
         /// <summary>Distant hills ring (one mesh): gives a horizon and far reference at the longer view distance.</summary>
         public const int HillCount = 36;
-        public const float HillRingInner = 9000f, HillRingOuter = 22000f;
+        public const float HillRingInner = 12000f, HillRingOuter = 34000f;
         public const int TreesPerChunk = 50, BuildingsPerChunk = 4, Seed = 20261125;
 
         /// <summary>Builds the scenery under a new root in the open scene. runwayZ0/Z1 bound the runway strip kept clear.</summary>

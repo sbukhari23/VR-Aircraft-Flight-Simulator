@@ -39,6 +39,8 @@ this repository uses): open the project, let it compile, then run the checks bel
 3. Play `Assets/AeroSimVR/Scenes/FlightTest_FA18Inspired.unity` (desktop XR simulator), or build it for Quest with
    **AeroSim VR > Build > Build Flight Test APK (Quest)** (the build passes its own scene list; the repository's Build
    Settings are not changed).
+   With the Meta XR SDK installed next to Unity OpenXR, both ship `libopenxr_loader.so`; `Editor/QuestGradleFix.cs`
+   tells Gradle to keep one copy (without it the build stops at `:launcher:mergeDebugNativeLibs`).
 
 Regenerating the prefab or scenes: **AeroSim VR > Setup > Import FA18-Inspired Aircraft**, then **Build FA18-Inspired
 Flight Test Scene** / **Review Scene** (`FA18InspiredImport`). Change the tool, not the prefab by hand. Save open
@@ -70,6 +72,7 @@ none. Details: `Assets/AeroSimVR/README.md`.
 | Trigger on a switch, cover, lever or rocker | Press it |
 | Right thumbstick | Pitch/roll (trim while holding the VR stick) |
 | Left thumbstick | X rudder / nose-wheel steering, Y throttle |
+| Left thumbstick click | Speed brake out / in (air and ground; HUD shows SPD BRK) |
 | Left trigger (not on a switch) | Wheel brakes |
 | X / Y / A / B | Flaps step / canopy / nose-wheel steering / recenter |
 

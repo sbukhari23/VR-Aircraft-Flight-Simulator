@@ -294,7 +294,8 @@ namespace AeroSimVR.Avionics
                 string brk = systems != null && systems.Get(SwitchFunction.ParkingBrake) == 1 ? "BRAKE" : "";
                 string nws = systems != null && systems.Get(SwitchFunction.NoseWheelSteering) == 1 && s.onGround ? "NWS" : "";
                 string wing = systems != null && systems.WingsFolded ? "WING FOLD" : "";
-                SetText(configText, string.Join("\n", System.Array.FindAll(new[] { gear, flaps, brk, nws, wing }, x => x.Length > 0)));
+                string sb = s.speedBrake > 0.02f ? (s.speedBrake < 0.98f ? "SPD BRK TRANS" : "SPD BRK") : "";
+                SetText(configText, string.Join("\n", System.Array.FindAll(new[] { gear, flaps, sb, brk, nws, wing }, x => x.Length > 0)));
                 if (damage == null) damage = flight.GetComponent<AircraftDamage>();
                 string warn = s.stallWarning ? "STALL" : s.loadFactor > (flight.config != null ? flight.config.positiveGLimit : 7.5f) ? "OVER G" :
                               damage != null && damage.AnyDamage ? "DAMAGE" : s.afterburner ? "AB" : "";

@@ -61,6 +61,8 @@ MonoBehaviour:
   fcsNegativeGLimit: 3
   gLimiterGain: 0.15
   transonicDragAreaM2: 1.4
+  speedBrakeDragAreaM2: 2.2
+  speedBrakeTravelSeconds: 1.5
   maxBrakeTorqueNm: 13000
   noseWheelMaxSteerDegrees: 40
   noseWheelSteerFadeSpeed: 30

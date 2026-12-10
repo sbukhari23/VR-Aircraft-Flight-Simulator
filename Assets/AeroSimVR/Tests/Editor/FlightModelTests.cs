@@ -297,6 +297,40 @@ namespace AeroSimVR.Tests
         }
 
         [Test]
+        public void SpeedBrakeSlowsTheJetInTheAirAndOnTheGround()
+        {
+            // In the air: 160 m/s level at idle with the gear up, 10 s with and without the speed brake.
+            float Decel(bool speedBrake)
+            {
+                Spawn(new Vector3(0, 1000f, 0), new Vector3(0, 0, 160f), false);
+                cmd.Throttle = 0f; cmd.speedBrake = speedBrake ? 1f : 0f;
+                float v0 = flight.State.airspeed;
+                Run(10f, t => cmd.pitch = Mathf.Clamp(-flight.Body.linearVelocity.y * 0.05f, -0.5f, 0.5f));
+                float dv = v0 - flight.State.airspeed;
+                Object.DestroyImmediate(aircraft);
+                return dv / 10f;
+            }
+            float clean = Decel(false), braked = Decel(true);
+            TestContext.WriteLine($"idle deceleration at 160 m/s: clean {clean:0.00} m/s², speed brake {braked:0.00} m/s²");
+            Assert.That(braked, Is.GreaterThan(clean + 0.8f), "speed brake adds a clear deceleration in the air");
+
+            // On the ground: from 70 m/s at idle, no wheel brakes; distance to slow to 30 m/s.
+            float Rollout(bool speedBrake)
+            {
+                Spawn(new Vector3(0, 1.77f, 0), new Vector3(0, 0, 70f), true);
+                cmd.Throttle = 0f; cmd.brake = 0f; cmd.speedBrake = speedBrake ? 1f : 0f;
+                float z0 = aircraft.transform.position.z;
+                for (int i = 0; i < 6000 && flight.Body.linearVelocity.magnitude > 30f; i++) Run(Dt);
+                float d = aircraft.transform.position.z - z0;
+                Object.DestroyImmediate(aircraft); Object.DestroyImmediate(ground);
+                return d;
+            }
+            float rollClean = Rollout(false), rollBraked = Rollout(true);
+            TestContext.WriteLine($"70→30 m/s on the ground: clean {rollClean:0} m, speed brake {rollBraked:0} m");
+            Assert.That(rollBraked, Is.LessThan(rollClean * 0.9f), "speed brake shortens the ground roll");
+        }
+
+        [Test]
         public void TakesOffWithinTheRunwayAtFullPower()
         {
             Spawn(new Vector3(0, 1.77f, 0), Vector3.zero, true);

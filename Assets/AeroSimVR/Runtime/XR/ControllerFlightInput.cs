@@ -35,7 +35,7 @@ namespace AeroSimVR.XR
         public float Flaps { get; private set; }
         public bool CanopyOpen { get; private set; }
 
-        InputAction stick, leftStick, flapStep, canopyToggle, brake, engineToggle;
+        InputAction stick, leftStick, flapStep, canopyToggle, brake, engineToggle, speedBrakeToggle;
 
         void Awake()
         {
@@ -47,18 +47,22 @@ namespace AeroSimVR.XR
             canopyToggle = new InputAction("Canopy", InputActionType.Button, "<XRController>{LeftHand}/{SecondaryButton}");
             brake = new InputAction("Brake", InputActionType.Value, "<XRController>{LeftHand}/{Trigger}", expectedControlType: "Axis");
             engineToggle = new InputAction("Engines", InputActionType.Button, "<XRController>{RightHand}/{PrimaryButton}");
+            // Speed brake: left thumbstick click (reachable with the throttle in hand, like a throttle-mounted switch).
+            speedBrakeToggle = new InputAction("Speed Brake", InputActionType.Button, "<XRController>{LeftHand}/{Primary2DAxisClick}");
+            speedBrakeToggle.AddBinding("<XRController>{LeftHand}/thumbstickClicked");
 #if UNITY_EDITOR
             // Desktop fallback on keys the XR Device Simulator leaves free.
             flapStep.AddBinding("<Keyboard>/f");
             canopyToggle.AddBinding("<Keyboard>/numpad0");
             engineToggle.AddBinding("<Keyboard>/numpadEnter");
+            speedBrakeToggle.AddBinding("<Keyboard>/numpadPeriod");
 #endif
         }
 
         void OnEnable() { foreach (var a in Actions()) a.Enable(); }
         void OnDisable() { foreach (var a in Actions()) a.Disable(); }
         void OnDestroy() { foreach (var a in Actions()) a.Dispose(); }
-        InputAction[] Actions() => new[] { stick, leftStick, flapStep, canopyToggle, brake, engineToggle };
+        InputAction[] Actions() => new[] { stick, leftStick, flapStep, canopyToggle, brake, engineToggle, speedBrakeToggle };
 
         void Update()
         {
@@ -84,6 +88,7 @@ namespace AeroSimVR.XR
                 if (flapStep.WasPressedThisFrame()) { systems.Cycle(SwitchFunction.Flaps); Pulse(flapStep); }
                 if (canopyToggle.WasPressedThisFrame()) { systems.Cycle(SwitchFunction.Canopy); Pulse(canopyToggle); }
                 if (engineToggle.WasPressedThisFrame()) { systems.Cycle(SwitchFunction.NoseWheelSteering); Pulse(engineToggle); }
+                if (speedBrakeToggle.WasPressedThisFrame()) { systems.Cycle(SwitchFunction.SpeedBrake); Pulse(speedBrakeToggle); }
                 Flaps = commandsFlaps(); CanopyOpen = commands != null && commands.canopyOpen;
             }
             else

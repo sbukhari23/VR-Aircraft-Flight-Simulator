@@ -20,6 +20,8 @@ namespace AeroSimVR.Flight
         [Range(0, 1)] public float throttleRight;
         [Range(0, 1)] public float brake;
         [Range(0, 1)] public float flaps;
+        [Tooltip("Speed brake command, 0 = in, 1 = out (works in the air and on the ground).")]
+        [Range(0, 1)] public float speedBrake;
         [Range(-1, 1)] public float pitchTrim;
         public bool canopyOpen;
         public bool parkingBrake;
@@ -73,6 +75,7 @@ namespace AeroSimVR.Flight
         public float throttle;
         public float thrustNewtons;
         public float flaps;
+        public float speedBrake;         // 0..1 actual position
         public bool onGround;
         public bool stallWarning;
         public bool afterburner;

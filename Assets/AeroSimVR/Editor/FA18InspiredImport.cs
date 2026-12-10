@@ -25,7 +25,7 @@ namespace AeroSimVR.Editor
         public const string Fbx = Art + "/FA18Inspired.fbx";
         public const string BaseTex = Art + "/Textures/FA18Inspired_BaseColor.png";
         /// <summary>Flight-test view distance (camera far clip ≈ this, linear fog FogStart → this). Was 2.2 km / 9 km fog.</summary>
-        public const float ViewDistance = 25000f, FogStart = 6000f;
+        public const float ViewDistance = 40000f, FogStart = 15000f;   // 2026-12-10c: was 25 km / 6 km ("longer render")
         public static readonly Color SkyColour = new Color(0.58f, 0.70f, 0.80f);
         public const string NormalTex = Art + "/Textures/FA18Inspired_Normal.png";
         public const string MaterialDir = Art + "/Materials";
@@ -994,6 +994,7 @@ namespace AeroSimVR.Editor
             c.positiveGLimit = 9f;            // structural over-G (damage) above the FCS limit
             c.negativeGLimit = 4.5f;          // was 3 = the FCS limit, so every full push read "OVERSTRESS"
             c.transonicDragAreaM2 = 1.4f;
+            c.speedBrakeDragAreaM2 = 2.2f; c.speedBrakeTravelSeconds = 1.5f;   // ≈+1.6 m/s² at 160 m/s, sea level
             c.controlFadeDynamicPressure = 40000f;
             c.maxBrakeTorqueNm = 13000f;
         }

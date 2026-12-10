@@ -211,6 +211,13 @@ namespace AeroSimVR.Flight
                 anyStall |= stalled && s.areaSquareMetres > 5f;
             }
 
+            // Speed brake (2026-12-10c): drag at the centre of mass, so it slows the jet without a pitch change.
+            float sbTarget = c != null ? Mathf.Clamp01(c.speedBrake) : 0f;
+            SpeedBrakePosition = config.speedBrakeTravelSeconds > 0f
+                ? Mathf.MoveTowards(SpeedBrakePosition, sbTarget, dt / config.speedBrakeTravelSeconds) : sbTarget;
+            if (airspeed > 1f && SpeedBrakePosition > 0f && config.speedBrakeDragAreaM2 > 0f)
+                Body.AddForceAtPosition(-velocity / airspeed * q * config.speedBrakeDragAreaM2 * SpeedBrakePosition, Body.worldCenterOfMass);
+
             // Transonic wave drag (body-level): rises from Mach 0.85 to a peak just above Mach 1, eases off above.
             float mach = airspeed / Atmosphere.SpeedOfSound(altitude);
             if (airspeed > 1f && config.transonicDragAreaM2 > 0f)
@@ -267,6 +274,7 @@ namespace AeroSimVR.Flight
             state.throttle = c != null ? c.Throttle : 0f;
             state.thrustNewtons = totalThrust;
             state.flaps = EffectiveFlaps;
+            state.speedBrake = SpeedBrakePosition;
             state.onGround = onGround;
             state.afterburner = ab;
             state.stallWarning = !onGround && airspeed > 20f && (anyStall || alphaDeg > config.aoaLimitDegrees * 0.9f);
@@ -325,6 +333,8 @@ namespace AeroSimVR.Flight
 
         /// <summary>Flap deflection actually set (0..1): the selected flaps, blown back above the flap limit speed.</summary>
         public float EffectiveFlaps { get; private set; }
+        /// <summary>Speed brake position 0 (in) … 1 (fully out).</summary>
+        public float SpeedBrakePosition { get; private set; }
 
         void Update()
         {
