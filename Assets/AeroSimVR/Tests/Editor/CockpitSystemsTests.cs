@@ -45,6 +45,11 @@ namespace AeroSimVR.Tests
         {
             Assert.That(sys.hotStart, Is.False);
             Assert.That(sys.BatteryOn, Is.False);
+            Assert.That(sys.HudPowered || sys.MfdPowered, Is.False, "displays dark without the battery");
+            Assert.That(sys.Get(SwitchFunction.HudPower) == 1 && sys.Get(SwitchFunction.MfdPower) == 1, Is.True,
+                        "HUD and MFD switches parked ON: the battery alone brings the displays up");
+            sys.SetSwitch(SwitchFunction.Battery, 1);
+            Assert.That(sys.HudPowered && sys.MfdPowered, Is.True, "BATT on: HUD and MFDs powered");
             Assert.That(sys.Get(SwitchFunction.ParkingBrake), Is.EqualTo(1), "parking brake set");
             Assert.That(sys.GearDown, Is.True);
             Assert.That(flight.engines[0].State, Is.EqualTo(EngineState.Off));
@@ -225,7 +230,7 @@ namespace AeroSimVR.Tests
             stick.SetHovered(false);
             Assert.That(stick.Hovered, Is.False);
             var hud = aircraft.GetComponentInChildren<HudRenderer>();
-            Assert.That(hud.projectFromSeatEye, Is.False, "symbology laid out from the live head, so it stays on the glass wherever the head is");
+            Assert.That(hud.projectFromSeatEye, Is.True, "symbology laid out from the fixed seat eye, so head motion never slides it (2026-12-10b)");
             Assert.That(hud.collimationDistance, Is.GreaterThanOrEqualTo(20f), "collimated: drawn far out, floating over the world");
             Assert.That(hud.GetComponent<MeshRenderer>().sharedMaterial.shader.name, Is.EqualTo("AeroSim/HudOverlay"), "drawn on top of terrain");
             sys.SetSwitch(SwitchFunction.Battery, 1); sys.SetSwitch(SwitchFunction.HudPower, 1);
@@ -356,17 +361,65 @@ namespace AeroSimVR.Tests
             var head = new GameObject("TestHead").transform;
             try
             {
+                // 2026-12-10b: the design eye is the seat eye by default (it used to follow the head over 2 s, so the
+                // text and boxes slid after a lean or a forward/back move).
+                Assert.That(hud.projectFromSeatEye, Is.True, "layout fixed to the seat eye by default");
                 hud.eye = head;
-                hud.projectFromSeatEye = true;            // freeze the design eye at the seat eye for the test
                 head.position = hud.eyeFallback.position;
                 hud.Render();
                 Vector3 dir0 = (hud.speedText.transform.position - head.position).normalized;
-                head.position += aircraft.transform.right * 0.06f + aircraft.transform.up * 0.04f;
-                hud.Render();
-                Vector3 dir1 = (hud.speedText.transform.position - head.position).normalized;
-                Assert.That(Vector3.Angle(dir0, dir1), Is.LessThan(0.05f), "airspeed readout keeps its direction (at infinity) as the head moves");
+                Vector3 alt0 = (hud.altitudeText.transform.position - head.position).normalized;
+                foreach (var move in new[] { aircraft.transform.right * 0.06f + aircraft.transform.up * 0.04f, aircraft.transform.forward * 0.08f, -aircraft.transform.forward * 0.05f - aircraft.transform.right * 0.05f })
+                {
+                    head.position = hud.eyeFallback.position + move;
+                    for (int k = 0; k < 3; k++) hud.Render();
+                    Vector3 dir1 = (hud.speedText.transform.position - head.position).normalized;
+                    Vector3 alt1 = (hud.altitudeText.transform.position - head.position).normalized;
+                    Assert.That(Vector3.Angle(dir0, dir1), Is.LessThan(0.05f), "airspeed readout keeps its direction (at infinity) as the head moves " + move);
+                    Assert.That(Vector3.Angle(alt0, alt1), Is.LessThan(0.05f), "altitude readout keeps its direction as the head moves " + move);
+                }
             }
-            finally { hud.eye = null; hud.projectFromSeatEye = false; Object.DestroyImmediate(head.gameObject); }
+            finally { hud.eye = null; Object.DestroyImmediate(head.gameObject); }
+        }
+
+        [Test]
+        public void HudSymbologyIsOnlyVisibleThroughTheGlass()
+        {
+            // 2026-12-10 (user: HUD symbology floated outside the combiner): the layout was larger than the glass and the
+            // far text was depth-tested, so labels below the horizon vanished behind the nose.
+            var sys = aircraft.GetComponent<AircraftSystems>();
+            sys.SetSwitch(SwitchFunction.Battery, 1); sys.SetSwitch(SwitchFunction.HudPower, 1);
+            var hud = aircraft.GetComponentInChildren<HudRenderer>();
+            Assert.That(hud.windowHalfExtents.x, Is.EqualTo(0.125f).Within(0.005f), "window = measured glass width");
+            Assert.That(hud.windowHalfExtents.y, Is.EqualTo(0.095f).Within(0.005f), "window = measured glass height");
+            Assert.That(hud.halfExtents.x, Is.LessThan(hud.windowHalfExtents.x - 0.02f), "glass-fixed layout inside the glass (both eyes)");
+            Assert.That(hud.halfExtents.y, Is.LessThan(hud.windowHalfExtents.y), "glass-fixed layout inside the glass");
+            Assert.That(hud.speedText.fontSharedMaterial.shader.name, Does.Contain("Overlay"), "HUD text drawn on top (ZTest Always)");
+            var head = new GameObject("TestHead").transform;
+            try
+            {
+                hud.eye = head;
+                hud.projectFromSeatEye = true;
+                head.position = hud.eyeFallback.position;
+                hud.Render();
+                Assert.That(Shader.GetGlobalVector("_AeroHudWinCentre").w, Is.EqualTo(1f), "window published to the overlay shader");
+                foreach (var t in new TMPro.TMP_Text[] { hud.speedText, hud.altitudeText, hud.headingText, hud.infoText, hud.configText })
+                {
+                    Assert.That(t.enabled, Is.True, t.name + " visible from the design eye");
+                    Assert.That(hud.InsideWindow(t), Is.True, t.name + " seen through the glass");
+                }
+                Assert.That(hud.ThroughWindow(head.position, head.position + (hud.transform.position - head.position) * 60f), Is.True,
+                            "a sight line through the glass centre");
+                Assert.That(hud.ThroughWindow(head.position, head.position + (hud.transform.position + hud.transform.up * 0.15f - head.position) * 60f), Is.False,
+                            "a sight line above the glass misses the window");
+                // Leaning 6 cm right slides the (near) glass left across the (far) symbology: the altitude readout at
+                // the right edge is cropped by the frame, the airspeed on the left stays visible.
+                head.position += hud.transform.right * 0.06f;
+                hud.Render();
+                Assert.That(hud.altitudeText.enabled, Is.False, "altitude cropped at the right frame when leaning right");
+                Assert.That(hud.speedText.enabled, Is.True, "airspeed still seen through the glass");
+            }
+            finally { hud.eye = null; Object.DestroyImmediate(head.gameObject); }
         }
 
         [Test]
@@ -462,8 +515,9 @@ namespace AeroSimVR.Tests
             hud.Render();
             Assert.That(hud.LastSegmentCount, Is.Zero, "no symbology with the battery off");
             sys.SetSwitch(SwitchFunction.Battery, 1);
+            sys.SetSwitch(SwitchFunction.HudPower, 0);
             hud.Render();
-            Assert.That(hud.LastSegmentCount, Is.Zero, "HUD power switch still off");
+            Assert.That(hud.LastSegmentCount, Is.Zero, "HUD power switched off");
             sys.SetSwitch(SwitchFunction.HudPower, 1);
             hud.Render();
             Assert.That(hud.LastSegmentCount, Is.GreaterThan(30), "ladder, boxes, tape and markers drawn");

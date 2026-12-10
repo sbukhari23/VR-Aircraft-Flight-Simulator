@@ -62,11 +62,13 @@ namespace AeroSimVR.Flight
             GearPosition = 1f;
             Set(SwitchFunction.ParkingBrake, hotStart ? 0 : 1, true);
             Set(SwitchFunction.NoseWheelSteering, hotStart ? 1 : 0, true);
+            // HUD and MFD switches are left ON (as in a parked jet): the displays come alive with the battery and can
+            // still be switched off on their own (2026-12-10b, user: needing both switches on top of BATT was "weird").
+            Set(SwitchFunction.HudPower, 1, true);
+            Set(SwitchFunction.MfdPower, 1, true);
             if (hotStart)
             {
                 Set(SwitchFunction.Battery, 1, true);
-                Set(SwitchFunction.HudPower, 1, true);
-                Set(SwitchFunction.MfdPower, 1, true);
                 Set(SwitchFunction.Engine1, 1, true);
                 Set(SwitchFunction.Engine2, 1, true);
                 if (flight != null) { flight.startEnginesRunning = true; }

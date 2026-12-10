@@ -11,6 +11,8 @@ GameObject:
   - component: {fileID: 5160866123164468117}
   - component: {fileID: 4937979891859924958}
   - component: {fileID: 7171644194565957683}
+  - component: {fileID: 7192965843672829030}
+  - component: {fileID: 2050368888588998511}
   m_Layer: 0
   m_Name: Flap_L
   m_TagString: Untagged
@@ -90,6 +92,53 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &7192965843672829030
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 159869220317689265}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 2.4220676, y: 0.11409007, z: 1.1611383}
+  m_Center: {x: -0.060309827, y: 0.0002982784, z: -0.6150367}
+--- !u!114 &2050368888588998511
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 159869220317689265}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85d15c4f6f10da34798ab1dcdf5c9bf0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.BreakablePart
+  displayName: L FLAP
+  massKg: 110
+  surfaces: []
+  linkedSurfaces:
+  - {fileID: 4153367183634511979}
+  linkedAreaShare: 0.2
+  controlLabel: Flap_L
+  jamBelowHealth: 0.3
+  children: []
+  ultimateLoadFactor: 0
+  maxDynamicPressure: 120000
+  impactBreakSpeed: 7
+  minimumLiftFraction: 0.35
+  stubDragArea: 0.04
 --- !u!1 &502675755797533320
 GameObject:
   m_ObjectHideFlags: 0
@@ -506,6 +555,9 @@ MonoBehaviour:
   controlEffectiveness: 0.55
   controlDrag: 0.08
   integrity: 1
+  controlIntegrity: 1
+  missingArea: 0
+  damageDrag: 0.05
 --- !u!1 &869463214186724192
 GameObject:
   m_ObjectHideFlags: 0
@@ -772,6 +824,9 @@ MonoBehaviour:
   controlEffectiveness: 0.55
   controlDrag: 0.08
   integrity: 1
+  controlIntegrity: 1
+  missingArea: 0
+  damageDrag: 0.05
 --- !u!1 &907177531925230908
 GameObject:
   m_ObjectHideFlags: 0
@@ -812,7 +867,7 @@ Transform:
   - {fileID: 4303341507203070098}
   - {fileID: 569893389532260406}
   - {fileID: 2686065173590673124}
-  - {fileID: 5598226866649577081}
+  - {fileID: 3508937081857845403}
   - {fileID: 7312412564756788122}
   m_Father: {fileID: 8494965423343930054}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -1339,6 +1394,8 @@ GameObject:
   - component: {fileID: 8659735351763466002}
   - component: {fileID: 8422552680245032650}
   - component: {fileID: 2036689136717573098}
+  - component: {fileID: 1224836951492814696}
+  - component: {fileID: 1460332594954715428}
   m_Layer: 0
   m_Name: Rudder_R
   m_TagString: Untagged
@@ -1418,6 +1475,192 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &1224836951492814696
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1100653561317679179}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.08, y: 2.7953463, z: 0.7936233}
+  m_Center: {x: 0.000000018626451, y: 0.07697737, z: 0.41092986}
+--- !u!114 &1460332594954715428
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1100653561317679179}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85d15c4f6f10da34798ab1dcdf5c9bf0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.BreakablePart
+  displayName: R RUDDER
+  massKg: 45
+  surfaces: []
+  linkedSurfaces:
+  - {fileID: 2608818896853819246}
+  linkedAreaShare: 0.25
+  controlLabel: Rudder_R
+  jamBelowHealth: 0.3
+  children: []
+  ultimateLoadFactor: 0
+  maxDynamicPressure: 112000
+  impactBreakSpeed: 7
+  minimumLiftFraction: 0.35
+  stubDragArea: 0.04
+--- !u!1 &1214819293777369396
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3508937081857845403}
+  - component: {fileID: 3781525045213281511}
+  - component: {fileID: 7504194391340058789}
+  - component: {fileID: 6679346972984088795}
+  - component: {fileID: 2497871381215286425}
+  m_Layer: 0
+  m_Name: Stabilator_L
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3508937081857845403
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1214819293777369396}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -1, y: -0.12, z: -6.1843395}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 297291920439774985}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &3781525045213281511
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1214819293777369396}
+  m_Mesh: {fileID: 1499982808737539639, guid: c4370d4fd03b2914da75bb0046a04011, type: 3}
+--- !u!23 &7504194391340058789
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1214819293777369396}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 194c21a5450782c4abe9d3a198f8f979, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &6679346972984088795
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1214819293777369396}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 2.6499999, y: 0.11234001, z: 3.7499995}
+  m_Center: {x: -1.275, y: -0.0000000037252903, z: -0.84066033}
+--- !u!114 &2497871381215286425
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1214819293777369396}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85d15c4f6f10da34798ab1dcdf5c9bf0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.BreakablePart
+  displayName: L STAB
+  massKg: 250
+  surfaces:
+  - {fileID: 8536433666801952061}
+  linkedSurfaces: []
+  linkedAreaShare: 0.15
+  controlLabel: 
+  jamBelowHealth: 0.3
+  children: []
+  ultimateLoadFactor: 0
+  maxDynamicPressure: 110000
+  impactBreakSpeed: 7
+  minimumLiftFraction: 0.35
+  stubDragArea: 0.25
 --- !u!1 &1234536218553859771
 GameObject:
   m_ObjectHideFlags: 0
@@ -1436,6 +1679,7 @@ GameObject:
   - component: {fileID: 5673195171708987966}
   - component: {fileID: 7712265671444222846}
   - component: {fileID: 837675232435348877}
+  - component: {fileID: 3234222125902455963}
   - component: {fileID: 401839204428415605}
   - component: {fileID: 7720917519627268239}
   - component: {fileID: 8842342335459599875}
@@ -1529,7 +1773,7 @@ MonoBehaviour:
     minDegrees: -45
     maxDegrees: 0
   - label: Stabilator_L
-    target: {fileID: 5598226866649577081}
+    target: {fileID: 3508937081857845403}
     localAxis: {x: 1, y: 0, z: 0}
     pitchGain: 20
     rollGain: -8
@@ -1668,13 +1912,15 @@ MonoBehaviour:
   surfaces:
   - {fileID: 4153367183634511979}
   - {fileID: 5373188718062560773}
-  - {fileID: 2888674568531263458}
+  - {fileID: 8536433666801952061}
   - {fileID: 6012317849546501432}
   - {fileID: 2263425244183044264}
   - {fileID: 9144573682425345223}
-  - {fileID: 5789575308741898794}
+  - {fileID: 4022526676397874791}
   - {fileID: 2608818896853819246}
-  - {fileID: 636994411417035290}
+  - {fileID: 3441558085722834401}
+  - {fileID: 7081744758759363735}
+  - {fileID: 6549322760675872192}
   engines:
   - name: Engine_L
     nozzle: {fileID: 7512258808882966973}
@@ -1768,6 +2014,23 @@ MonoBehaviour:
   range: {x: 0.15, y: 0.12}
   speed: 0.08
   prefsKey: AeroSim.Seat.FA18Inspired
+--- !u!114 &3234222125902455963
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1234536218553859771}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9f5f63875f340184da52e88402b509e7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.XR.CockpitPilotRig
+  seatPilotOnStart: 1
+  useSceneXrOrigin: 1
+  farClip: 25500
+  cameraYOffset: 1.2
+  disableOtherMainCameras: 1
 --- !u!114 &401839204428415605
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1815,18 +2078,25 @@ MonoBehaviour:
   parts:
   - {fileID: 1547389043014178200}
   - {fileID: 776429129012426552}
-  - {fileID: 8082503253184065265}
+  - {fileID: 2050368888588998511}
+  - {fileID: 8529182505500457095}
+  - {fileID: 2497871381215286425}
   - {fileID: 6847211713552525400}
+  - {fileID: 5026874090192637170}
   - {fileID: 6933273570852879098}
   - {fileID: 873291763907033256}
+  - {fileID: 4410299548142473139}
+  - {fileID: 7274961940547970285}
   - {fileID: 4453137393931388851}
   - {fileID: 2143714934216120875}
+  - {fileID: 1460332594954715428}
   fuselageColliders:
   - {fileID: 2619124865605786527}
   crashImpactSpeed: 14
   overstressDamagePerG: 0.12
   overspeedDamageRate: 0.25
   debrisLifetimeSeconds: 45
+  separationKick: 3
   reloadAfterCrashSeconds: 8
 --- !u!1 &1278168364987596780
 GameObject:
@@ -1862,7 +2132,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0.0858, y: 0}
+  m_AnchoredPosition: {x: 0.078, y: 0}
   m_SizeDelta: {x: 0.034, y: 0.01}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!23 &8719117199749026678
@@ -2727,6 +2997,9 @@ MonoBehaviour:
   controlEffectiveness: 0.45
   controlDrag: 0.08
   integrity: 1
+  controlIntegrity: 1
+  missingArea: 0
+  damageDrag: 0.05
 --- !u!1 &2071741655579086924
 GameObject:
   m_ObjectHideFlags: 0
@@ -2781,6 +3054,9 @@ MonoBehaviour:
   controlEffectiveness: 0.45
   controlDrag: 0.08
   integrity: 1
+  controlIntegrity: 1
+  missingArea: 0
+  damageDrag: 0.05
 --- !u!1 &2107826111098580085
 GameObject:
   m_ObjectHideFlags: 0
@@ -3511,7 +3787,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -0.0858, y: 0}
+  m_AnchoredPosition: {x: -0.078, y: 0}
   m_SizeDelta: {x: 0.03, y: 0.01}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!23 &8049533547952950099
@@ -4020,6 +4296,63 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_renderer: {fileID: 1662522708590563044}
   m_maskType: 0
+--- !u!1 &2572523353742155765
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8822887894268913954}
+  - component: {fileID: 8536433666801952061}
+  m_Layer: 0
+  m_Name: Stabilator_L
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8822887894268913954
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2572523353742155765}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -2.3, y: -0.12, z: -6.74}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7213513203682959702}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8536433666801952061
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2572523353742155765}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dddd458308c370d4bb9ce3d99d816f2b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.AeroSurface
+  areaSquareMetres: 4.67
+  liftSlope: 3.8
+  stallAngleDegrees: 16
+  zeroLiftDrag: 0.008
+  inducedDragFactor: 0.12
+  zeroAngleLift: 0
+  controlLabel: Stabilator_L
+  controlEffectiveness: 1
+  controlDrag: 0.08
+  integrity: 1
+  controlIntegrity: 1
+  missingArea: 0
+  damageDrag: 0.05
 --- !u!1 &2609545821112605809
 GameObject:
   m_ObjectHideFlags: 0
@@ -4359,14 +4692,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 85d15c4f6f10da34798ab1dcdf5c9bf0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.BreakablePart
-  massKg: 220
+  displayName: R FIN
+  massKg: 175
   surfaces:
   - {fileID: 2608818896853819246}
-  children: []
+  linkedSurfaces: []
+  linkedAreaShare: 0.15
+  controlLabel: 
+  jamBelowHealth: 0.3
+  children:
+  - {fileID: 1460332594954715428}
   ultimateLoadFactor: 0
   maxDynamicPressure: 110000
   impactBreakSpeed: 7
   minimumLiftFraction: 0.35
+  stubDragArea: 0.3
 --- !u!1 &2854313986679243438
 GameObject:
   m_ObjectHideFlags: 0
@@ -4643,60 +4983,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2395579910279821772}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &3345659117877368962
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 6594521314923376899}
-  - component: {fileID: 636994411417035290}
-  m_Layer: 0
-  m_Name: Body_LEX
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &6594521314923376899
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3345659117877368962}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0, y: 0.27, z: 1.2}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 7213513203682959702}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &636994411417035290
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3345659117877368962}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: dddd458308c370d4bb9ce3d99d816f2b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.AeroSurface
-  areaSquareMetres: 14
-  liftSlope: 2.4
-  stallAngleDegrees: 35
-  zeroLiftDrag: 0.025
-  inducedDragFactor: 0.16
-  zeroAngleLift: 0
-  controlLabel: 
-  controlEffectiveness: 0
-  controlDrag: 0.08
-  integrity: 1
 --- !u!1 &3374173318817672563
 GameObject:
   m_ObjectHideFlags: 0
@@ -4960,6 +5246,8 @@ GameObject:
   - component: {fileID: 6858212555699420429}
   - component: {fileID: 4873190455869400730}
   - component: {fileID: 8706655711006146595}
+  - component: {fileID: 8726765460930576778}
+  - component: {fileID: 8529182505500457095}
   m_Layer: 0
   m_Name: Aileron_L
   m_TagString: Untagged
@@ -5039,6 +5327,110 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &8726765460930576778
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3619955373097689211}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 2.2241359, y: 0.08, z: 0.81068915}
+  m_Center: {x: -0.035968065, y: 0.00020731613, z: -0.42571178}
+--- !u!114 &8529182505500457095
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3619955373097689211}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85d15c4f6f10da34798ab1dcdf5c9bf0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.BreakablePart
+  displayName: L AILERON
+  massKg: 60
+  surfaces: []
+  linkedSurfaces:
+  - {fileID: 5373188718062560773}
+  linkedAreaShare: 0.18
+  controlLabel: Aileron_L
+  jamBelowHealth: 0.3
+  children: []
+  ultimateLoadFactor: 0
+  maxDynamicPressure: 118000
+  impactBreakSpeed: 7
+  minimumLiftFraction: 0.35
+  stubDragArea: 0.04
+--- !u!1 &3666709262950333262
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1233202178580081344}
+  - component: {fileID: 6549322760675872192}
+  m_Layer: 0
+  m_Name: Body_Side
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1233202178580081344
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3666709262950333262}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0, z: -0.7071068, w: 0.7071068}
+  m_LocalPosition: {x: -0, y: 0.2, z: 4}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7213513203682959702}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6549322760675872192
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3666709262950333262}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dddd458308c370d4bb9ce3d99d816f2b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.AeroSurface
+  areaSquareMetres: 5
+  liftSlope: 2
+  stallAngleDegrees: 30
+  zeroLiftDrag: 0
+  inducedDragFactor: 0.05
+  zeroAngleLift: 0
+  controlLabel: 
+  controlEffectiveness: 0
+  controlDrag: 0.08
+  integrity: 1
+  controlIntegrity: 1
+  missingArea: 0
+  damageDrag: 0
 --- !u!1 &3713652925252791411
 GameObject:
   m_ObjectHideFlags: 0
@@ -5405,60 +5797,6 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_renderer: {fileID: 2604310681821575927}
   m_maskType: 0
---- !u!1 &4309600753737690602
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1958971571513976624}
-  - component: {fileID: 2888674568531263458}
-  m_Layer: 0
-  m_Name: Stabilator_L
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1958971571513976624
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4309600753737690602}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -2.3, y: -0.12, z: -6.74}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 7213513203682959702}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &2888674568531263458
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4309600753737690602}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: dddd458308c370d4bb9ce3d99d816f2b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.AeroSurface
-  areaSquareMetres: 4.67
-  liftSlope: 3.8
-  stallAngleDegrees: 16
-  zeroLiftDrag: 0.008
-  inducedDragFactor: 0.12
-  zeroAngleLift: 0
-  controlLabel: Stabilator_L
-  controlEffectiveness: 1
-  controlDrag: 0.08
-  integrity: 1
 --- !u!1 &4362922461837106779
 GameObject:
   m_ObjectHideFlags: 0
@@ -5655,14 +5993,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 85d15c4f6f10da34798ab1dcdf5c9bf0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.BreakablePart
+  displayName: R STAB
   massKg: 250
   surfaces:
-  - {fileID: 5789575308741898794}
+  - {fileID: 4022526676397874791}
+  linkedSurfaces: []
+  linkedAreaShare: 0.15
+  controlLabel: 
+  jamBelowHealth: 0.3
   children: []
   ultimateLoadFactor: 0
   maxDynamicPressure: 110000
   impactBreakSpeed: 7
   minimumLiftFraction: 0.35
+  stubDragArea: 0.25
 --- !u!1 &4844694777177040873
 GameObject:
   m_ObjectHideFlags: 0
@@ -5949,7 +6293,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0.077, y: -0.0651}
+  m_AnchoredPosition: {x: 0.07, y: -0.051831987}
   m_SizeDelta: {x: 0.045, y: 0.03}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!23 &45302498063450050
@@ -6158,6 +6502,63 @@ Transform:
   m_Children: []
   m_Father: {fileID: 6607978725690875851}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &5097179306195578308
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1679652216829837519}
+  - component: {fileID: 7081744758759363735}
+  m_Layer: 0
+  m_Name: Body_LEX_R
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1679652216829837519
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5097179306195578308}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.55, y: 0.27, z: 1.2}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7213513203682959702}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7081744758759363735
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5097179306195578308}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dddd458308c370d4bb9ce3d99d816f2b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.AeroSurface
+  areaSquareMetres: 7
+  liftSlope: 2.4
+  stallAngleDegrees: 35
+  zeroLiftDrag: 0.025
+  inducedDragFactor: 0.16
+  zeroAngleLift: 0
+  controlLabel: 
+  controlEffectiveness: 0
+  controlDrag: 0.08
+  integrity: 1
+  controlIntegrity: 1
+  missingArea: 0
+  damageDrag: 0.05
 --- !u!1 &5191583713129752137
 GameObject:
   m_ObjectHideFlags: 0
@@ -6393,6 +6794,9 @@ MonoBehaviour:
   controlEffectiveness: 0.2
   controlDrag: 0.12
   integrity: 1
+  controlIntegrity: 1
+  missingArea: 0
+  damageDrag: 0.05
 --- !u!1 &5294084722898621491
 GameObject:
   m_ObjectHideFlags: 0
@@ -6420,8 +6824,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5294084722898621491}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.08715571, y: 0, z: -0, w: 0.9961947}
-  m_LocalPosition: {x: 0, y: 0.9446527, z: 4.71303}
+  m_LocalRotation: {x: -0.056692794, y: 0, z: -0, w: 0.9983917}
+  m_LocalPosition: {x: 0, y: 0.92677355, z: 4.8510127}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -6519,8 +6923,9 @@ MonoBehaviour:
   systems: {fileID: 4457329863819146597}
   eye: {fileID: 0}
   eyeFallback: {fileID: 2818453980287606100}
-  projectFromSeatEye: 0
-  halfExtents: {x: 0.11, y: 0.105}
+  projectFromSeatEye: 1
+  halfExtents: {x: 0.1, y: 0.08359998}
+  windowHalfExtents: {x: 0.125, y: 0.09499998}
   collimationDistance: 40
   designEyeFollowSeconds: 2
   lineWidth: 0.0007
@@ -6757,9 +7162,11 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 1958971571513976624}
-  - {fileID: 7538194660929061700}
-  - {fileID: 6594521314923376899}
+  - {fileID: 8822887894268913954}
+  - {fileID: 2367232663991665467}
+  - {fileID: 4095867036633377459}
+  - {fileID: 1679652216829837519}
+  - {fileID: 1233202178580081344}
   m_Father: {fileID: 8788070112974524116}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &5680808609589676743
@@ -7548,6 +7955,63 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_renderer: {fileID: 3545265043950916552}
   m_maskType: 0
+--- !u!1 &6189906673368200181
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2367232663991665467}
+  - component: {fileID: 4022526676397874791}
+  m_Layer: 0
+  m_Name: Stabilator_R
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2367232663991665467
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6189906673368200181}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 2.3, y: -0.12, z: -6.74}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7213513203682959702}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4022526676397874791
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6189906673368200181}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dddd458308c370d4bb9ce3d99d816f2b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.AeroSurface
+  areaSquareMetres: 4.67
+  liftSlope: 3.8
+  stallAngleDegrees: 16
+  zeroLiftDrag: 0.008
+  inducedDragFactor: 0.12
+  zeroAngleLift: 0
+  controlLabel: Stabilator_R
+  controlEffectiveness: 1
+  controlDrag: 0.08
+  integrity: 1
+  controlIntegrity: 1
+  missingArea: 0
+  damageDrag: 0.05
 --- !u!1 &6297475996992314229
 GameObject:
   m_ObjectHideFlags: 0
@@ -7676,14 +8140,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 85d15c4f6f10da34798ab1dcdf5c9bf0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.BreakablePart
-  massKg: 350
+  displayName: L OUTER WING
+  massKg: 290
   surfaces:
   - {fileID: 5373188718062560773}
-  children: []
+  linkedSurfaces: []
+  linkedAreaShare: 0.15
+  controlLabel: 
+  jamBelowHealth: 0.3
+  children:
+  - {fileID: 8529182505500457095}
   ultimateLoadFactor: 16
   maxDynamicPressure: 125000
   impactBreakSpeed: 9
   minimumLiftFraction: 0.35
+  stubDragArea: 0.35
 --- !u!1 &6317562853077656196
 GameObject:
   m_ObjectHideFlags: 0
@@ -7811,147 +8282,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 85d15c4f6f10da34798ab1dcdf5c9bf0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.BreakablePart
-  massKg: 220
+  displayName: L FIN
+  massKg: 175
   surfaces:
   - {fileID: 6012317849546501432}
-  children: []
+  linkedSurfaces: []
+  linkedAreaShare: 0.15
+  controlLabel: 
+  jamBelowHealth: 0.3
+  children:
+  - {fileID: 5026874090192637170}
   ultimateLoadFactor: 0
   maxDynamicPressure: 110000
   impactBreakSpeed: 7
   minimumLiftFraction: 0.35
---- !u!1 &6493808484563886912
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 5598226866649577081}
-  - component: {fileID: 6437256633618577262}
-  - component: {fileID: 2759446360621981441}
-  - component: {fileID: 3560454691583549481}
-  - component: {fileID: 8082503253184065265}
-  m_Layer: 0
-  m_Name: Stabilator_L
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &5598226866649577081
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6493808484563886912}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -1, y: -0.12, z: -6.1843395}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 297291920439774985}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!33 &6437256633618577262
-MeshFilter:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6493808484563886912}
-  m_Mesh: {fileID: 1499982808737539639, guid: c4370d4fd03b2914da75bb0046a04011, type: 3}
---- !u!23 &2759446360621981441
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6493808484563886912}
-  m_Enabled: 1
-  m_CastShadows: 1
-  m_ReceiveShadows: 1
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 2100000, guid: 194c21a5450782c4abe9d3a198f8f979, type: 2}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 0
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
---- !u!65 &3560454691583549481
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6493808484563886912}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 2.6499999, y: 0.11234001, z: 3.7499995}
-  m_Center: {x: -1.275, y: -0.0000000037252903, z: -0.84066033}
---- !u!114 &8082503253184065265
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6493808484563886912}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 85d15c4f6f10da34798ab1dcdf5c9bf0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.BreakablePart
-  massKg: 250
-  surfaces:
-  - {fileID: 2888674568531263458}
-  children: []
-  ultimateLoadFactor: 0
-  maxDynamicPressure: 110000
-  impactBreakSpeed: 7
-  minimumLiftFraction: 0.35
+  stubDragArea: 0.3
 --- !u!1 &6568002951316636379
 GameObject:
   m_ObjectHideFlags: 0
@@ -8351,15 +8696,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 85d15c4f6f10da34798ab1dcdf5c9bf0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.BreakablePart
-  massKg: 900
+  displayName: L WING
+  massKg: 790
   surfaces:
   - {fileID: 4153367183634511979}
+  linkedSurfaces:
+  - {fileID: 3441558085722834401}
+  linkedAreaShare: 0.4
+  controlLabel: 
+  jamBelowHealth: 0.3
   children:
   - {fileID: 776429129012426552}
+  - {fileID: 2050368888588998511}
   ultimateLoadFactor: 13.5
   maxDynamicPressure: 130000
   impactBreakSpeed: 10
   minimumLiftFraction: 0.35
+  stubDragArea: 1.4
 --- !u!1 &6904931245236486850
 GameObject:
   m_ObjectHideFlags: 0
@@ -8776,6 +9129,9 @@ MonoBehaviour:
   controlEffectiveness: 0.2
   controlDrag: 0.12
   integrity: 1
+  controlIntegrity: 1
+  missingArea: 0
+  damageDrag: 0.05
 --- !u!1 &7395962664161005192
 GameObject:
   m_ObjectHideFlags: 0
@@ -9478,15 +9834,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 85d15c4f6f10da34798ab1dcdf5c9bf0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.BreakablePart
-  massKg: 900
+  displayName: R WING
+  massKg: 790
   surfaces:
   - {fileID: 2263425244183044264}
+  linkedSurfaces:
+  - {fileID: 7081744758759363735}
+  linkedAreaShare: 0.4
+  controlLabel: 
+  jamBelowHealth: 0.3
   children:
   - {fileID: 873291763907033256}
+  - {fileID: 4410299548142473139}
   ultimateLoadFactor: 13.5
   maxDynamicPressure: 130000
   impactBreakSpeed: 10
   minimumLiftFraction: 0.35
+  stubDragArea: 1.4
 --- !u!1 &7726984729402695436
 GameObject:
   m_ObjectHideFlags: 0
@@ -9615,14 +9979,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 85d15c4f6f10da34798ab1dcdf5c9bf0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.BreakablePart
-  massKg: 350
+  displayName: R OUTER WING
+  massKg: 290
   surfaces:
   - {fileID: 9144573682425345223}
-  children: []
+  linkedSurfaces: []
+  linkedAreaShare: 0.15
+  controlLabel: 
+  jamBelowHealth: 0.3
+  children:
+  - {fileID: 7274961940547970285}
   ultimateLoadFactor: 16
   maxDynamicPressure: 125000
   impactBreakSpeed: 9
   minimumLiftFraction: 0.35
+  stubDragArea: 0.35
 --- !u!1 &7836458794560290386
 GameObject:
   m_ObjectHideFlags: 0
@@ -10326,6 +10697,8 @@ GameObject:
   - component: {fileID: 324961684070055000}
   - component: {fileID: 5494230348433997061}
   - component: {fileID: 2098653343813809729}
+  - component: {fileID: 6652842328578373870}
+  - component: {fileID: 7274961940547970285}
   m_Layer: 0
   m_Name: Aileron_R
   m_TagString: Untagged
@@ -10405,6 +10778,53 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &6652842328578373870
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8317673982798131290}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 2.2241359, y: 0.08, z: 0.81068915}
+  m_Center: {x: -0.035968065, y: 0.00020731613, z: 0.42571178}
+--- !u!114 &7274961940547970285
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8317673982798131290}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85d15c4f6f10da34798ab1dcdf5c9bf0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.BreakablePart
+  displayName: R AILERON
+  massKg: 60
+  surfaces: []
+  linkedSurfaces:
+  - {fileID: 9144573682425345223}
+  linkedAreaShare: 0.18
+  controlLabel: Aileron_R
+  jamBelowHealth: 0.3
+  children: []
+  ultimateLoadFactor: 0
+  maxDynamicPressure: 118000
+  impactBreakSpeed: 7
+  minimumLiftFraction: 0.35
+  stubDragArea: 0.04
 --- !u!1 &8385368651290413048
 GameObject:
   m_ObjectHideFlags: 0
@@ -10416,6 +10836,8 @@ GameObject:
   - component: {fileID: 6544999432506669057}
   - component: {fileID: 1535567989539532468}
   - component: {fileID: 7080509275604948359}
+  - component: {fileID: 1913680363147580797}
+  - component: {fileID: 5026874090192637170}
   m_Layer: 0
   m_Name: Rudder_L
   m_TagString: Untagged
@@ -10495,6 +10917,53 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &1913680363147580797
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8385368651290413048}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.08, y: 2.7953463, z: 0.7936233}
+  m_Center: {x: 0.000000018626451, y: 0.07697737, z: -0.41092986}
+--- !u!114 &5026874090192637170
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8385368651290413048}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85d15c4f6f10da34798ab1dcdf5c9bf0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.BreakablePart
+  displayName: L RUDDER
+  massKg: 45
+  surfaces: []
+  linkedSurfaces:
+  - {fileID: 6012317849546501432}
+  linkedAreaShare: 0.25
+  controlLabel: Rudder_L
+  jamBelowHealth: 0.3
+  children: []
+  ultimateLoadFactor: 0
+  maxDynamicPressure: 112000
+  impactBreakSpeed: 7
+  minimumLiftFraction: 0.35
+  stubDragArea: 0.04
 --- !u!1 &8409870981291747698
 GameObject:
   m_ObjectHideFlags: 0
@@ -10922,7 +11391,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: -0.03675}
+  m_AnchoredPosition: {x: 0, y: -0.02925999}
   m_SizeDelta: {x: 0.05, y: 0.012}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!23 &8238216312896016091
@@ -11497,6 +11966,8 @@ GameObject:
   - component: {fileID: 7646432197672946744}
   - component: {fileID: 307261369536733866}
   - component: {fileID: 8743343168524378948}
+  - component: {fileID: 4394401922753297728}
+  - component: {fileID: 4410299548142473139}
   m_Layer: 0
   m_Name: Flap_R
   m_TagString: Untagged
@@ -11576,6 +12047,53 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &4394401922753297728
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8879992148993108305}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 2.4220676, y: 0.11409007, z: 1.1611383}
+  m_Center: {x: -0.060309827, y: 0.0002982784, z: 0.6150367}
+--- !u!114 &4410299548142473139
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8879992148993108305}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85d15c4f6f10da34798ab1dcdf5c9bf0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.BreakablePart
+  displayName: R FLAP
+  massKg: 110
+  surfaces: []
+  linkedSurfaces:
+  - {fileID: 2263425244183044264}
+  linkedAreaShare: 0.2
+  controlLabel: Flap_R
+  jamBelowHealth: 0.3
+  children: []
+  ultimateLoadFactor: 0
+  maxDynamicPressure: 120000
+  impactBreakSpeed: 7
+  minimumLiftFraction: 0.35
+  stubDragArea: 0.04
 --- !u!1 &8883339216789930750
 GameObject:
   m_ObjectHideFlags: 0
@@ -11610,7 +12128,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -0.077, y: -0.0651}
+  m_AnchoredPosition: {x: -0.07, y: -0.051831987}
   m_SizeDelta: {x: 0.045, y: 0.03}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!23 &5977475753186701909
@@ -11791,7 +12309,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 0.0773}
+  m_AnchoredPosition: {x: 0, y: 0.058895983}
   m_SizeDelta: {x: 0.03, y: 0.01}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!23 &706421830598770570
@@ -12512,60 +13030,6 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_renderer: {fileID: 6186168673510249526}
   m_maskType: 0
---- !u!1 &9194506779097505687
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 7538194660929061700}
-  - component: {fileID: 5789575308741898794}
-  m_Layer: 0
-  m_Name: Stabilator_R
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &7538194660929061700
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9194506779097505687}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 2.3, y: -0.12, z: -6.74}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 7213513203682959702}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &5789575308741898794
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9194506779097505687}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: dddd458308c370d4bb9ce3d99d816f2b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.AeroSurface
-  areaSquareMetres: 4.67
-  liftSlope: 3.8
-  stallAngleDegrees: 16
-  zeroLiftDrag: 0.008
-  inducedDragFactor: 0.12
-  zeroAngleLift: 0
-  controlLabel: Stabilator_R
-  controlEffectiveness: 1
-  controlDrag: 0.08
-  integrity: 1
 --- !u!1 &9199864605793063782
 GameObject:
   m_ObjectHideFlags: 0
@@ -12747,6 +13211,63 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_renderer: {fileID: 9021434900959774941}
   m_maskType: 0
+--- !u!1 &9211182791074299093
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4095867036633377459}
+  - component: {fileID: 3441558085722834401}
+  m_Layer: 0
+  m_Name: Body_LEX_L
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4095867036633377459
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9211182791074299093}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.55, y: 0.27, z: 1.2}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7213513203682959702}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3441558085722834401
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9211182791074299093}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dddd458308c370d4bb9ce3d99d816f2b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Flight.AeroSurface
+  areaSquareMetres: 7
+  liftSlope: 2.4
+  stallAngleDegrees: 35
+  zeroLiftDrag: 0.025
+  inducedDragFactor: 0.16
+  zeroAngleLift: 0
+  controlLabel: 
+  controlEffectiveness: 0
+  controlDrag: 0.08
+  integrity: 1
+  controlIntegrity: 1
+  missingArea: 0
+  damageDrag: 0.05
 --- !u!1001 &3988829486694665265
 PrefabInstance:
   m_ObjectHideFlags: 0

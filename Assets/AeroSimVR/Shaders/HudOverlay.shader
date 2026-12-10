@@ -1,5 +1,9 @@
 // HUD symbology overlay for the collimated HUD (HudRenderer pushes the symbology out to ~40 m). Drawn after all
 // geometry with ZTest Always so terrain or buildings in front of the far symbols cannot hide them.
+// 2026-12-10: every fragment is clipped to the combiner glass as seen from the eye that renders it (per eye in
+// single-pass instanced stereo): the ray from the eye to the far symbol must pass through the glass rectangle, so the
+// symbology is only ever visible through the HUD glass, like a real combiner, whatever the head position.
+// The window is set by HudRenderer as globals; _AeroHudWinCentre.w = 0 turns the clip off.
 // URP, single-pass instanced stereo safe (Quest). Unlit, one colour.
 Shader "AeroSim/HudOverlay"
 {
@@ -28,6 +32,12 @@ Shader "AeroSim/HudOverlay"
                 half4 _BaseColor;
             CBUFFER_END
 
+            // Combiner window (world space): centre (w = 1 enables the clip), right axis (w = half width),
+            // up axis (w = half height).
+            float4 _AeroHudWinCentre;
+            float4 _AeroHudWinRight;
+            float4 _AeroHudWinUp;
+
             struct Attributes
             {
                 float4 positionOS : POSITION;
@@ -37,6 +47,7 @@ Shader "AeroSim/HudOverlay"
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -45,13 +56,26 @@ Shader "AeroSim/HudOverlay"
                 Varyings o;
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-                o.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                o.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                o.positionCS = TransformWorldToHClip(o.positionWS);
                 return o;
             }
 
             half4 frag (Varyings i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                if (_AeroHudWinCentre.w > 0.5)
+                {
+                    float3 cam = GetCameraPositionWS();
+                    float3 d = i.positionWS - cam;
+                    float3 n = cross(_AeroHudWinRight.xyz, _AeroHudWinUp.xyz);
+                    float denom = dot(d, n);
+                    float t = dot(_AeroHudWinCentre.xyz - cam, n) / (abs(denom) > 1e-6 ? denom : 1e-6);
+                    float3 l = cam + d * t - _AeroHudWinCentre.xyz;
+                    float inside = min(_AeroHudWinRight.w - abs(dot(l, _AeroHudWinRight.xyz)),
+                                       _AeroHudWinUp.w - abs(dot(l, _AeroHudWinUp.xyz)));
+                    clip(t > 0.0 && t < 1.0 ? inside : -1.0);
+                }
                 return _BaseColor;
             }
             ENDHLSL

@@ -69,6 +69,9 @@ CONSOLE_X0, CONSOLE_X1 = 0.245, 0.405
 MAIN_HW = 0.29                 # half-width of the main instrument panel (0.35 before 2026-11-25b)
 CONSOLE_Y0, CONSOLE_Y1 = EY - 0.58, EY + 0.55
 GLARE_Z = PANEL_Z + 0.245
+# HUD placement (2026-12-10c, from the user's move in Unity): 13.8 cm further forward and 1.8 cm lower than the first
+# position (eye-0.62 m), housing flush in the glare shield, combiner 6.5° from vertical (was 10°).
+HUD_FWD, HUD_DROP, HUD_TILT_DEG = 0.138, 0.018, 83.5
 TILT = math.radians(20)
 
 
@@ -163,6 +166,7 @@ M = {
     "metal": mat("Cockpit_Metal", (0.62, 0.63, 0.64), 0.35, 0.8),
     "screen": mat("Cockpit_Screen", (0.01, 0.02, 0.015), 0.2, emit=(0.02, 0.06, 0.03)),
     "glass": mat("Cockpit_HUDGlass", (0.2, 0.35, 0.3), 0.05),
+    "lens": mat("Cockpit_HUDLens", (0.02, 0.035, 0.045), 0.06, 0.7),     # HUD projector lens: dark, mirror-like
     "red": mat("Cockpit_Red", (0.72, 0.04, 0.03), 0.45),
     "stripe": mat("Cockpit_Stripe", (0.88, 0.72, 0.08), 0.55),
     "cushion": mat("Cockpit_Cushion", (0.09, 0.08, 0.06), 0.95),
@@ -564,16 +568,53 @@ def build():
     lamps = [plamp("IND_HudPower", UFC, -0.097, -0.0445, 0.005), plamp("IND_MfdPower", UFC, -0.058, -0.0445, 0.005)]   # below the labels
     statics.append(join("Panel_Upfront", up))
 
-    # ---------- topless HUD on the glare shield ----------
+    # ---------- HUD on the glare shield ----------
+    # 2026-12-10 (user: "fix this entire assembly, it's busted"): the glass is now a framed combiner. The two side posts
+    # lean with the glass (10° back toward the pilot) and run from the projector housing to just above the glass, with a
+    # thin rail along the top and bottom edge, so the glass reads as one display. Before, plain vertical posts stopped
+    # 2.4 cm below the glass top and the glass floated 5 cm above the housing. The glass itself is unchanged
+    # (0.25 x 0.19 m, centre at eye height, 0.62 m ahead); the Unity HUD fits and clips its symbology to it.
+    # 2026-12-10b (user: "why is it floating ... like an actual plane, no top bar, the reflective thing in the bottom"):
+    # the old base box lay wholly aft of the glare shield's rear edge, 3 cm above the up-front panel, with nothing under
+    # it. Now the projector housing is a wedge sunk into the glare shield that rests on the up-front panel, with a dark
+    # reflective projector lens on its top; the combiner glass is held only at its two lower corners (short brackets
+    # rising from the housing) and by a slim clamp along its bottom edge. The top edge of the glass is free.
+    # 2026-12-10c (user moved the frame and glass in the flight-test scene): the whole HUD sits 13.8 cm further forward
+    # and 1.8 cm lower, entirely over the glare shield; the housing is flush with the glare shield top (recessed
+    # projector) and the combiner stands 6.5° from vertical.
     hy = PANEL_Y + 0.08
-    hz0 = GLARE_Z
+    glass_c = Vector((0, hy + 0.005 - HUD_FWD, EZ - 0.005 - HUD_DROP))
+    GLASS_HW, GLASS_HH = 0.125, 0.095
+    gtilt = math.radians(HUD_TILT_DEG)
+    GF = frame(glass_c, (1, 0, 0), (0, math.cos(gtilt), math.sin(gtilt)))    # glass plane: u right, v up the glass
+    # housing side profile (y, z): front sunk into the glare shield, aft end resting on the up-front panel; the aft
+    # underside stays just above the pilot's sight line to the top of the up-front panel
+    ya, yf = hy - 0.005 - HUD_FWD + 0.005, hy - 0.22 - HUD_FWD + 0.005
+    za_b, zf_b, za_t, zf_t = GLARE_Z - 0.035, GLARE_Z - 0.035, GLARE_Z + 0.006, GLARE_Z + 0.003
+    wa, wf = 0.15, 0.13
+    hv = [Vector(p) for p in ((-wa, ya, za_b), (wa, ya, za_b), (wa, ya, za_t), (-wa, ya, za_t),
+                              (-wf, yf, zf_b), (wf, yf, zf_b), (wf, yf, zf_t), (-wf, yf, zf_t))]
+    housing = mesh_obj("hud_housing", hv, [(0, 1, 2, 3), (5, 4, 7, 6), (4, 0, 3, 7), (1, 5, 6, 2), (3, 2, 6, 7), (4, 5, 1, 0)], M["shell"])
+    housing = finish(housing, M["shell"], 0.004)
+    def top_z(y): return za_t + (zf_t - za_t) * (y - ya) / (yf - ya)
+    lv = []
+    for dz in (0.0005, 0.003):
+        for (x, y) in ((-0.115, ya - 0.018), (0.115, ya - 0.018), (0.115, yf + 0.02), (-0.115, yf + 0.02)):
+            lv.append(Vector((x, y, top_z(y) + dz)))
+    lens = mesh_obj("hud_lens", lv, [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], M["lens"])
+    v_base = (top_z(glass_c.y - 0.03) - glass_c.z) / math.sin(gtilt) - 0.004   # brackets sink 4 mm into the housing
+    v_clamp = -GLASS_HH + 0.055                                                  # brackets hold the lowest 5.5 cm of the glass edge
+    br_len, br_mid = v_clamp - v_base, (v_clamp + v_base) / 2
     statics.append(join("HUD_Frame", [
-        box("pL", (0.135, hy, hz0 + 0.12), (0.016, 0.028, 0.24), M["shell"], 0.004),
-        box("pR", (-0.135, hy, hz0 + 0.12), (0.016, 0.028, 0.24), M["shell"], 0.004),
-        box("base", (0, hy - 0.02, hz0 + 0.012), (0.30, 0.09, 0.024), M["shell"], 0.005)]))
-    glass_c = Vector((0, hy + 0.005, EZ - 0.005))
-    bpy.ops.mesh.primitive_plane_add(size=1, location=glass_c, rotation=(math.radians(80), 0, 0))
-    g = bpy.context.active_object; g.name = g.data.name = "HUD_Glass"; g.scale = (0.25, 0.19, 1)
+        housing, lens,
+        pbox("bracket_L", GF, GLASS_HW + 0.007, br_mid, 0.0, (0.012, br_len, 0.02), M["shell"], 0.003),
+        pbox("bracket_R", GF, -(GLASS_HW + 0.007), br_mid, 0.0, (0.012, br_len, 0.02), M["shell"], 0.003),
+        # slim side edges up to the glass top (no top bar): they outline the combiner against the sky
+        pbox("edge_L", GF, GLASS_HW + 0.005, (v_clamp + GLASS_HH) / 2, 0.0, (0.008, GLASS_HH - v_clamp, 0.012), M["shell"], 0.002),
+        pbox("edge_R", GF, -(GLASS_HW + 0.005), (v_clamp + GLASS_HH) / 2, 0.0, (0.008, GLASS_HH - v_clamp, 0.012), M["shell"], 0.002),
+        pbox("clamp_bottom", GF, 0, -GLASS_HH - 0.003, 0.0, (2 * GLASS_HW + 0.026, 0.008, 0.014), M["shell"], 0.002)]))
+    bpy.ops.mesh.primitive_plane_add(size=1, location=glass_c, rotation=(gtilt, 0, 0))
+    g = bpy.context.active_object; g.name = g.data.name = "HUD_Glass"; g.scale = (2 * GLASS_HW, 2 * GLASS_HH, 1)
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
     statics.append(finish(g, M["glass"]))
 
@@ -783,8 +824,12 @@ def fit_report():
         checks[f"{nm}_side_gap"] = f"{gap:.3f} ({where})"
         checks[f"{nm}_console_gap"] = round(console_gap, 3) if console_gap < 9 else "not over console"
     hy = PANEL_Y + 0.08
-    checks["hud_post_top"] = round(canopy_z(0.135, hy) - (GLARE_Z + 0.24), 3)
-    checks["hud_glass_top"] = round(canopy_z(0.125, hy) - (EZ - 0.005 + 0.095), 3)
+    s80, c80 = math.sin(math.radians(80)), math.cos(math.radians(80))
+    st, ct_ = math.sin(math.radians(HUD_TILT_DEG)), math.cos(math.radians(HUD_TILT_DEG))
+    gy, gz = hy + 0.005 - HUD_FWD, EZ - 0.005 - HUD_DROP                 # combiner centre
+    glass_top_y = gy + 0.095 * ct_                                      # free top edge of the combiner (no top rail)
+    checks["hud_glass_top"] = round(canopy_z(0.125, glass_top_y) - (gz + 0.095 * st), 3)
+    checks["hud_edge_top"] = round(canopy_z(0.135, glass_top_y + 0.006 * ct_) - (gz + 0.095 * st + 0.006 * ct_), 3)
     checks["head_clear"] = round(canopy_z(0.0, EY + 0.05) - (EZ + 0.15), 3)
     checks["eye_to_panel"] = round(EY - PANEL_Y, 3)
     ped_top = pt(PED, 0, PED_H / 2, 0); main_bottom = pt(MAIN, 0, -0.22, 0)

@@ -20,24 +20,12 @@ namespace AeroSimVR.XR
         public string prefsKey = "AeroSim.Seat.FA18Inspired";
 
         public Vector2 Offset { get; private set; }   // x = forward (+), y = up (+)
-        Vector3 originRest, eyeRest, seatRest;
-        bool hasRest;
 
         Transform Frame => aircraftFrame != null ? aircraftFrame : transform;
 
         void Start()
         {
-            EnsureRest();
             Apply(new Vector2(PlayerPrefs.GetFloat(prefsKey + ".x", 0f), PlayerPrefs.GetFloat(prefsKey + ".y", 0f)));
-        }
-
-        void EnsureRest()
-        {
-            if (hasRest) return;
-            if (origin != null) originRest = Frame.InverseTransformPoint(origin.transform.position);
-            if (eyeAnchor != null) eyeRest = Frame.InverseTransformPoint(eyeAnchor.position);
-            if (seatVisual != null) seatRest = Frame.InverseTransformPoint(seatVisual.position);
-            hasRest = true;
         }
 
         /// <summary>Moves the seat by direction × speed × dt (x fore/aft, y up/down), clamped to range.</summary>
@@ -45,12 +33,13 @@ namespace AeroSimVR.XR
 
         public void Apply(Vector2 offset)
         {
-            EnsureRest();
-            Offset = new Vector2(Mathf.Clamp(offset.x, -range.x, range.x), Mathf.Clamp(offset.y, -range.y, range.y));
-            Vector3 d = new(0f, Offset.y, Offset.x);
-            if (origin != null) origin.transform.position = Frame.TransformPoint(originRest + d);
-            if (eyeAnchor != null) eyeAnchor.position = Frame.TransformPoint(eyeRest + d);
-            if (seatVisual != null) seatVisual.position = Frame.TransformPoint(seatRest + d);
+            var clamped = new Vector2(Mathf.Clamp(offset.x, -range.x, range.x), Mathf.Clamp(offset.y, -range.y, range.y));
+            // Moved by the change only, so a recenter (SeatCalibration moves the XR Origin) is kept, not undone.
+            Vector3 d = Frame.TransformVector(new Vector3(0f, clamped.y - Offset.y, clamped.x - Offset.x));
+            Offset = clamped;
+            if (origin != null) origin.transform.position += d;
+            if (eyeAnchor != null) eyeAnchor.position += d;
+            if (seatVisual != null) seatVisual.position += d;
             if (Application.isPlaying)
             {
                 PlayerPrefs.SetFloat(prefsKey + ".x", Offset.x);

@@ -52,5 +52,5 @@ features exist. Do not mark their requirements complete from this fixture.
 | Right A | Nose-wheel steering on/off |
 | Right B | Recenter the view to the seat |
 
-Cold start: BATT → HUD + MFD power (up-front panel) → APU → at APU 100 % ENG 1 and ENG 2 (lift the covers) → APU off.
+Cold start: BATT (the HUD and MFD switches on the up-front panel start ON, so the displays come up with it) → APU → at APU 100 % ENG 1 and ENG 2 (lift the covers) → APU off.
 Seat: UP/DN and FWD/AFT rockers on the left console behind the throttle (press the forward half = up / forward).

@@ -30,7 +30,17 @@ namespace AeroSimVR.Flight
         public float controlDrag = 0.08f;
 
         [Header("Damage")]
+        [Tooltip("Structural health of this panel (set by its BreakablePart): scales lift, adds drag, lowers the stall angle and weakens the control surface on it.")]
         [Range(0, 1)] public float integrity = 1f;
+        [Tooltip("Share of the control effect left (set by the BreakablePart of the aileron/flap/rudder on this panel): 0 = control surface gone.")]
+        [Range(0, 1)] public float controlIntegrity = 1f;
+        [Tooltip("Share of the panel area torn away (a lost control surface, or the body lift carried by a lost wing).")]
+        [Range(0, 1)] public float missingArea = 0f;
+        [Tooltip("Extra zero-lift drag of a fully damaged panel (holed, buckled skin).")]
+        public float damageDrag = 0.05f;
+
+        /// <summary>Stall angle after damage: a damaged panel stalls up to 30 % earlier.</summary>
+        public float EffectiveStallDegrees => stallAngleDegrees * Mathf.Lerp(0.7f, 1f, integrity);
 
         public float LastAlphaDegrees { get; private set; }
         public bool Stalled { get; private set; }
@@ -61,10 +71,12 @@ namespace AeroSimVR.Flight
             if (speedSq < 0.25f || integrity <= 0f) { LastAlphaDegrees = 0f; return Vector3.zero; }
 
             float alpha = Mathf.Atan2(-local.y, local.z);          // air from below = positive
+            // Damage (2026-12-10b): a damaged panel's aileron/flap/rudder is weaker, a lost one gives nothing.
+            controlRadians *= controlIntegrity * Mathf.Lerp(0.5f, 1f, integrity);
             float effective = alpha - controlEffectiveness * controlRadians;
-            float stallRad = stallAngleDegrees * Mathf.Deg2Rad;
+            float stallRad = EffectiveStallDegrees * Mathf.Deg2Rad;
             float cl = LiftCoefficient(effective, liftSlope * integrity, stallRad, zeroAngleLift);
-            float cd = DragCoefficient(effective, cl, zeroLiftDrag + controlDrag * Mathf.Abs(controlRadians), inducedDragFactor);
+            float cd = DragCoefficient(effective, cl, zeroLiftDrag + damageDrag * (1f - integrity) + controlDrag * Mathf.Abs(controlRadians), inducedDragFactor);
             stalled = Mathf.Abs(effective) > stallRad;
             LastAlphaDegrees = alpha * Mathf.Rad2Deg;
             Stalled = stalled;
@@ -72,7 +84,7 @@ namespace AeroSimVR.Flight
             Vector3 moveDir = transform.TransformDirection(local).normalized;   // surface motion through the air
             Vector3 liftDir = Vector3.Cross(moveDir, transform.right).normalized;
             float q = 0.5f * density * speedSq;
-            return q * areaSquareMetres * (cl * liftDir - cd * moveDir);
+            return q * areaSquareMetres * (1f - missingArea) * (cl * liftDir - cd * moveDir);
         }
 
         void OnDrawGizmosSelected()

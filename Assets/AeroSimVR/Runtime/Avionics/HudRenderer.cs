@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using AeroSimVR.Flight;
 using TMPro;
 using UnityEngine;
@@ -10,6 +11,10 @@ namespace AeroSimVR.Avionics
     /// the pilot). World directions are projected from the seat eye through the glass, then every vertex and label is
     /// pushed out along its sight line to collimationDistance (40 m), so the symbology is seen at distance by both
     /// eyes and floats over the world (approximate collimation; drawn on top with an overlay shader).
+    /// Since 2026-12-10 the symbology is confined to the combiner glass (windowHalfExtents): the overlay shader discards
+    /// every line fragment whose sight line from the rendering eye misses the glass, and text is shown only while both
+    /// eyes see all of it through the glass. Leaning sideways therefore crops the display at the frame, as with a real
+    /// HUD, instead of leaving symbols floating outside it.
     /// Line geometry is rebuilt every frame into one mesh (thin quads); text refreshes at textHz.
     /// </summary>
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
@@ -20,17 +25,23 @@ namespace AeroSimVR.Avionics
         [Tooltip("Eye used for projection (the XR camera). Falls back to Camera.main, then eyeFallback.")]
         public Transform eye;
         public Transform eyeFallback;
-        [Tooltip("Project from eyeFallback (the seat's design eye) instead of the live head, so symbology does not move on the glass with head motion.")]
-        public bool projectFromSeatEye = false;   // 2026-11-25b: with collimation the live head keeps symbology on the glass
+        [Tooltip("Lay the symbology out from eyeFallback (the seat's design eye, fixed in the aircraft) instead of a design " +
+                 "eye that follows the head. With collimation every symbol then keeps a fixed direction in the aircraft " +
+                 "frame, like a real HUD: moving the head never moves the boxes, tapes or text against the outside world.")]
+        public bool projectFromSeatEye = true;    // 2026-12-10b (user: the HUD text "moves left right, forward back" with the head)
+        [Tooltip("Half size (m) of the area the glass-fixed symbology (tape, boxes, text) is laid out in. Keep it inside windowHalfExtents.")]
         public Vector2 halfExtents = new(0.085f, 0.07f);
+        [Tooltip("Half size (m) of the combiner glass (this transform's local XY). The symbology is only visible through " +
+                 "this window: lines are clipped per eye by the overlay shader, text is hidden unless all of it is seen " +
+                 "through the glass from the head centre. Zero turns the window off.")]
+        public Vector2 windowHalfExtents = Vector2.zero;
         [Tooltip("Collimation: symbology is laid out on the glass as seen from the seat eye, then pushed out along the " +
                  "same sight lines to this distance (m), so both eyes see it at distance, floating over the world like " +
                  "a real HUD. 0 draws on the glass plane.")]
         [Min(0)] public float collimationDistance = 40f;
-        [Tooltip("Collimated HUD (2026-11-25d): the layout is projected from a design eye that follows the live head only " +
-                 "slowly (this time constant, s), and every symbol is then placed along that fixed direction from the live " +
-                 "head. Quick head motion leaves all symbology fixed at infinity (text no longer sweeps with the head); a " +
-                 "lasting change of head position re-centres the layout on the glass.")]
+        [Tooltip("Only when projectFromSeatEye is off: the layout is projected from a design eye that follows the live head " +
+                 "with this time constant (s). A lasting change of head position then slides the layout after the head, " +
+                 "which the user found wrong (2026-12-10b); the seat eye is the default.")]
         [Min(0)] public float designEyeFollowSeconds = 2f;
         [Min(0.0001f)] public float lineWidth = 0.0007f;
         [Range(1, 60)] public float textHz = 20f;
@@ -55,10 +66,66 @@ namespace AeroSimVR.Avionics
         Vector3 layoutEye;       // design eye: origin the symbology directions are laid out from
         Vector3 layoutEyeLocal;  // design eye in the aircraft frame (smoothed there, so the jet's own motion does not lag)
         bool hasLayoutEye;
+        AircraftDamage damage;
 
         public Vector3 LayoutEye => layoutEye;
+        public bool WindowActive => windowHalfExtents.x > 0f && windowHalfExtents.y > 0f && collimationDistance > 0f;
+
+        static readonly int WinCentreId = Shader.PropertyToID("_AeroHudWinCentre");
+        static readonly int WinRightId = Shader.PropertyToID("_AeroHudWinRight");
+        static readonly int WinUpId = Shader.PropertyToID("_AeroHudWinUp");
 
         void Awake() => EnsureMesh();
+
+        void OnDisable() => Shader.SetGlobalVector(WinCentreId, Vector4.zero);
+
+        /// <summary>Publishes the glass rectangle to the overlay shader, which clips every fragment to it per eye.</summary>
+        void PublishWindow()
+        {
+            if (!WindowActive) { Shader.SetGlobalVector(WinCentreId, Vector4.zero); return; }
+            Vector3 c = transform.position, r = transform.right, u = transform.up;
+            Shader.SetGlobalVector(WinCentreId, new Vector4(c.x, c.y, c.z, 1f));
+            Shader.SetGlobalVector(WinRightId, new Vector4(r.x, r.y, r.z, windowHalfExtents.x));
+            Shader.SetGlobalVector(WinUpId, new Vector4(u.x, u.y, u.z, windowHalfExtents.y));
+        }
+
+        /// <summary>True if the line of sight from eyePos to worldPoint passes through the glass window.</summary>
+        public bool ThroughWindow(Vector3 eyePos, Vector3 worldPoint)
+        {
+            if (!WindowActive) return true;
+            Vector3 n = transform.forward, d = worldPoint - eyePos;
+            float denom = Vector3.Dot(d, n);
+            if (Mathf.Abs(denom) < 1e-6f) return false;
+            float t = Vector3.Dot(transform.position - eyePos, n) / denom;
+            if (t <= 0f || t >= 1f) return false;
+            Vector3 l = transform.InverseTransformPoint(eyePos + d * t);
+            return Mathf.Abs(l.x) <= windowHalfExtents.x && Mathf.Abs(l.y) <= windowHalfExtents.y;
+        }
+
+        /// <summary>True if every corner of the label's text, seen from the head centre, lies inside the glass window.
+        /// (Text cannot be cut per eye like the lines, so a label is shown whole or not at all.)</summary>
+        public bool InsideWindow(TMP_Text t)
+        {
+            if (t == null || !WindowActive) return true;
+            // textBounds is only valid once the text has been generated while enabled (a never-shown label reports
+            // ±4.3e9); fall back to the label's layout box, which holds the text.
+            Bounds b = t.textBounds;
+            Vector3 s = b.size;
+            if (!(s.x >= 0f && s.y >= 0f && s.x < 1e3f && s.y < 1e3f) || float.IsNaN(b.center.x) || Mathf.Abs(b.center.x) > 1e3f)
+            {
+                Rect r = t.rectTransform.rect;
+                b = new Bounds(r.center, new Vector3(r.width, r.height, 0f));
+            }
+            Vector3 ext = b.extents;
+            for (int k = 0; k < 4; k++)
+            {
+                Vector3 corner = t.transform.TransformPoint(b.center + new Vector3((k & 1) == 0 ? -ext.x : ext.x, (k & 2) == 0 ? -ext.y : ext.y, 0f));
+                if (!ThroughWindow(eyeNow, corner)) return false;
+            }
+            return true;
+        }
+
+        static void Show(TMP_Text t, bool on) { if (t != null && t.enabled != on) t.enabled = on; }
 
         Transform Frame => flight != null ? flight.transform : transform.root;
 
@@ -112,9 +179,10 @@ namespace AeroSimVR.Avionics
             EnsureMesh();
             verts.Clear(); tris.Clear();
             bool on = Powered && flight != null;
-            SetTextVisible(on);
+            if (!on) SetTextVisible(false);
             eyeNow = EyePosition();
             layoutEye = LayoutEyePosition(eyeNow);
+            PublishWindow();
             CacheFixedTexts();
             if (on) Draw(flight.State, layoutEye);
             if (collimationDistance > 0f)
@@ -123,6 +191,8 @@ namespace AeroSimVR.Avionics
                 for (int i = 0; i < fixedTexts.Length; i++)
                     if (fixedTexts[i] != null) PlaceFar(fixedTexts[i].transform, fixedGlassPos[i], fixedGlassScale[i]);
             }
+            if (on)   // glass-fixed text: shown only while both eyes see all of it through the combiner
+                foreach (var t in fixedTexts) Show(t, InsideWindow(t));
             mesh.Clear();
             mesh.SetVertices(verts);
             mesh.SetTriangles(tris, 0);
@@ -184,7 +254,7 @@ namespace AeroSimVR.Avionics
                     // end tick points toward the horizon
                     Vector2 tick = (deg > 0 ? -1f : 1f) * Perp(b - a) * 0.003f * side;
                     Seg(b, b + tick, true);
-                    if (side == 1) Label(ref ladderUsed, ladderLabels, b + (b - a).normalized * 0.006f, Mathf.Abs(deg).ToString());
+                    if (side == 1) Label(ref ladderUsed, ladderLabels, b + (b - a).normalized * 0.006f, Numbers[Mathf.Min(Mathf.Abs(deg), Numbers.Length - 1)]);
                 }
             }
             for (int i = ladderUsed; i < ladderLabels.Length; i++) if (ladderLabels[i] != null) ladderLabels[i].enabled = false;
@@ -200,7 +270,7 @@ namespace AeroSimVR.Avionics
                 if (Mathf.Abs(x) > halfExtents.x * 0.55f) continue;
                 bool major = Mathf.RoundToInt(mark) % 10 == 0;
                 Seg(new Vector2(x, yTop), new Vector2(x, yTop - (major ? 0.004f : 0.002f)));
-                if (major) Label(ref headingUsed, headingLabels, new Vector2(x, yTop + 0.004f), (((Mathf.RoundToInt(mark) % 360) + 360) % 360 / 10).ToString("00"));
+                if (major) Label(ref headingUsed, headingLabels, new Vector2(x, yTop + 0.004f), HeadingMarks[((Mathf.RoundToInt(mark) % 360) + 360) % 360 / 10]);
             }
             for (int i = headingUsed; i < headingLabels.Length; i++) if (headingLabels[i] != null) headingLabels[i].enabled = false;
             Seg(new Vector2(0, yTop - 0.0065f), new Vector2(-0.0015f, yTop - 0.0085f));
@@ -225,8 +295,9 @@ namespace AeroSimVR.Avionics
                 string nws = systems != null && systems.Get(SwitchFunction.NoseWheelSteering) == 1 && s.onGround ? "NWS" : "";
                 string wing = systems != null && systems.WingsFolded ? "WING FOLD" : "";
                 SetText(configText, string.Join("\n", System.Array.FindAll(new[] { gear, flaps, brk, nws, wing }, x => x.Length > 0)));
+                if (damage == null) damage = flight.GetComponent<AircraftDamage>();
                 string warn = s.stallWarning ? "STALL" : s.loadFactor > (flight.config != null ? flight.config.positiveGLimit : 7.5f) ? "OVER G" :
-                              s.afterburner ? "AB" : "";
+                              damage != null && damage.AnyDamage ? "DAMAGE" : s.afterburner ? "AB" : "";
                 SetText(warningText, warn);
             }
         }
@@ -266,21 +337,28 @@ namespace AeroSimVR.Avionics
         void Label(ref int used, TMP_Text[] pool, Vector2 pos, string text)
         {
             if (used >= pool.Length || pool[used] == null) return;
-            if (Mathf.Abs(pos.x) > halfExtents.x || Mathf.Abs(pos.y) > halfExtents.y) return;
+            Vector2 lim = WindowActive ? windowHalfExtents : halfExtents;
+            if (Mathf.Abs(pos.x) > lim.x || Mathf.Abs(pos.y) > lim.y) return;
             var l = pool[used++];
-            l.enabled = true;
             var glassPos = new Vector3(pos.x, pos.y, -0.0005f);
             if (collimationDistance > 0f) { l.rectTransform.localPosition = Far(glassPos, out float k); l.rectTransform.localScale = Vector3.one * k; }
             else l.rectTransform.localPosition = glassPos;
             if (l.text != text) l.text = text;
+            Show(l, InsideWindow(l));
         }
+
+        static void SetEnabled(TMP_Text t, bool on) { if (t != null && t.enabled != on) t.enabled = on; }
 
         void SetText(TMP_Text t, string value) { if (t != null && t.text != value) t.text = value; }
 
+        // Per-frame label text without allocating (ladder degrees, heading tape "00".."35").
+        static readonly string[] Numbers = System.Linq.Enumerable.Range(0, 91).Select(i => i.ToString()).ToArray();
+        static readonly string[] HeadingMarks = System.Linq.Enumerable.Range(0, 36).Select(i => i.ToString("00")).ToArray();
+
         void SetTextVisible(bool on)
         {
-            foreach (var t in new[] { speedText, altitudeText, headingText, infoText, configText, warningText })
-                if (t != null && t.enabled != on) t.enabled = on;
+            SetEnabled(speedText, on); SetEnabled(altitudeText, on); SetEnabled(headingText, on);
+            SetEnabled(infoText, on); SetEnabled(configText, on); SetEnabled(warningText, on);
             if (!on)
             {
                 foreach (var t in ladderLabels) if (t != null) t.enabled = false;
@@ -326,17 +404,23 @@ namespace AeroSimVR.Avionics
         {
             float t0 = 0f, t1 = 1f;
             Vector2 d = b - a;
-            float[] p = { -d.x, d.x, -d.y, d.y };
-            float[] q = { a.x + halfExtents.x, halfExtents.x - a.x, a.y + halfExtents.y, halfExtents.y - a.y };
-            for (int i = 0; i < 4; i++)
-            {
-                if (Mathf.Approximately(p[i], 0f)) { if (q[i] < 0f) return false; continue; }
-                float r = q[i] / p[i];
-                if (p[i] < 0f) { if (r > t1) return false; if (r > t0) t0 = r; }
-                else { if (r < t0) return false; if (r < t1) t1 = r; }
-            }
+            // With the window on, conformal lines run out past the glass (by 40 %, room for the lagging design eye) and the
+            // overlay shader cuts them exactly at the glass edge for each eye; without it, clip to the layout area.
+            Vector2 h = WindowActive ? windowHalfExtents * 1.4f : halfExtents;
+            if (!ClipEdge(-d.x, a.x + h.x, ref t0, ref t1) || !ClipEdge(d.x, h.x - a.x, ref t0, ref t1) ||
+                !ClipEdge(-d.y, a.y + h.y, ref t0, ref t1) || !ClipEdge(d.y, h.y - a.y, ref t0, ref t1)) return false;
             Vector2 a0 = a;
             a = a0 + d * t0; b = a0 + d * t1;
+            return true;
+        }
+
+        // One Liang–Barsky edge test (no per-segment allocations: this runs for every HUD line every frame).
+        static bool ClipEdge(float p, float q, ref float t0, ref float t1)
+        {
+            if (Mathf.Approximately(p, 0f)) return q >= 0f;
+            float r = q / p;
+            if (p < 0f) { if (r > t1) return false; if (r > t0) t0 = r; }
+            else { if (r < t0) return false; if (r < t1) t1 = r; }
             return true;
         }
     }

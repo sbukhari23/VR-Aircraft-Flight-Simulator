@@ -1,0 +1,7 @@
+{
+  "name": "AeroSimVR.Editor.Portable",
+  "rootNamespace": "AeroSimVR.EditorTools",
+  "references": ["AeroSimVR.Runtime", "Unity.XR.CoreUtils", "Unity.InputSystem", "Unity.TextMeshPro"],
+  "includePlatforms": ["Editor"],
+  "autoReferenced": true
+}

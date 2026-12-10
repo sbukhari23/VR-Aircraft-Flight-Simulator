@@ -18,6 +18,7 @@ namespace AeroSimVR.Avionics
         public string LastText { get; private set; } = "";
         readonly StringBuilder sb = new(512);
         float next;
+        AircraftDamage damage;
 
         void Update()
         {
@@ -54,6 +55,10 @@ namespace AeroSimVR.Avionics
             sb.Append(Tick(!sys.WingsFolded)).Append(" WINGS SPREAD\n");
             sb.Append(Tick(sys.Get(SwitchFunction.ParkingBrake) == 0)).Append(" BRAKE LOCK OFF\n");
             sb.Append(Tick(sys.Get(SwitchFunction.NoseWheelSteering) == 1)).Append(" NWS ON");
+            // Structural damage (2026-12-10b): damaged, jammed and missing parts, shown only when there is any.
+            if (damage == null && flight != null) damage = flight.GetComponent<AircraftDamage>();
+            if (damage != null && damage.AnyDamage)
+                sb.Append("\n\n<color=#ff5040>DAMAGE</color>\n").Append(damage.DamageSummary());
             return sb.ToString();
         }
     }

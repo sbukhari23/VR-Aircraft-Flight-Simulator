@@ -38,7 +38,7 @@ namespace AeroSimVR.Avionics
             sb.Append("THR ").Append(Mathf.RoundToInt(s.throttle * 100f)).Append('%').Append(s.afterburner ? " AB" : "   ")
               .Append("  FLAP ").Append(s.flaps < 0.25f ? "UP" : s.flaps < 0.75f ? "HALF" : "FULL").Append('\n');
             if (s.stallWarning) sb.Append("<color=#ff5040>STALL</color>  ");
-            if (s.structureHealth < 0.99f) sb.Append("<color=#ffb030>OVERSTRESS ").Append(Mathf.RoundToInt(s.structureHealth * 100f)).Append("%</color>  ");
+            if (s.structureHealth < 0.99f) sb.Append("<color=#ffb030>STRUCT ").Append(Mathf.RoundToInt(s.structureHealth * 100f)).Append("%</color>  ");
             if (s.onGround) sb.Append("GND");
             return sb.ToString();
         }

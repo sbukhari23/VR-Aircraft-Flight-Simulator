@@ -1,6 +1,6 @@
 {
   "name": "AeroSimVR.EditorTests",
-  "references": ["AeroSimVR.Runtime", "Unity.XR.CoreUtils", "Unity.XR.Interaction.Toolkit", "Unity.TextMeshPro", "Unity.InputSystem"],
+  "references": ["AeroSimVR.Runtime", "AeroSimVR.Editor.Portable", "Unity.XR.CoreUtils", "Unity.XR.Interaction.Toolkit", "Unity.TextMeshPro", "Unity.InputSystem"],
   "includePlatforms": ["Editor"],
   "optionalUnityReferences": ["TestAssemblies"],
   "autoReferenced": false

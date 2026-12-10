@@ -271,13 +271,17 @@ namespace AeroSimVR.Flight
             state.afterburner = ab;
             state.stallWarning = !onGround && airspeed > 20f && (anyStall || alphaDeg > config.aoaLimitDegrees * 0.9f);
             state.bodyRatesDegPerSec = new Vector3(pitchRateUp, yawRateRight, rollRateRight);
-            if (!onGround && (state.loadFactor > config.positiveGLimit || state.loadFactor < -config.negativeGLimit))
+            if (damage == null) damage = GetComponent<AircraftDamage>();
+            if (damage != null) state.structureHealth = damage.WeakestAttachedHealth();   // one source of truth with the parts
+            else if (!onGround && (state.loadFactor > config.positiveGLimit || state.loadFactor < -config.negativeGLimit))
             {
                 float excess = state.loadFactor > 0 ? state.loadFactor - config.positiveGLimit : -config.negativeGLimit - state.loadFactor;
                 state.structureHealth = Mathf.Max(0f, state.structureHealth - excess * 0.04f * dt);
             }
             RecordFlightEvents(dt);
         }
+
+        AircraftDamage damage;
 
         // ---- flight event recorder (device diagnosis: `adb logcat -s Unity | findstr "[AeroSim] Flight"`) ----
         readonly float[] speedHistory = new float[8];   // airspeed every 0.25 s over the last 2 s
