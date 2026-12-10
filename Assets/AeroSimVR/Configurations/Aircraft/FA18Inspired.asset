@@ -1,0 +1,68 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7586c4418aa30746bb3e69c8f1d7758, type: 3}
+  m_Name: FA18Inspired
+  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Config.AircraftConfig
+  aircraftId: fa18-inspired
+  displayName: F/A-18E-inspired
+  developmentNotes: 'Conventional twin-engine jet. Numerical defaults are provisional
+    tuning inputs, not validated aircraft data. Visual: FA18Inspired.fbx, airframe
+    v2 built by script in Blender (build_airframe_v2.py) to F/A-18E/F-class proportions
+    (13.6 m span, 18.3 m length, 4.9 m height): wing root trailing edge 13.55 m from
+    the nose, raked intakes under the LEX, nozzles inside the stabilator tips. Uses
+    the existing paint atlas (2K ASTC on Quest); hinge pivots on ailerons, flaps,
+    stabilators, rudders and canopy driven by ControlSurfaceRig. Model origin is
+    the fuselage datum; wheels touch down 1.75 m below it. The earlier Assets/fa18.fbx
+    and FA18_VisualReview prefab are kept but no longer referenced.'
+  designConfirmed: 1
+  visualPrefab: {fileID: 1234536218553859771, guid: 8d31c77feef709f488d136a278accb29, type: 3}
+  engineCount: 2
+  massKg: 21000
+  wingAreaSquareMetres: 46
+  maxThrustPerEngineNewtons: 62000
+  centreOfMassMetres: {x: 0, y: 0, z: -1.57}
+  inertiaKgM2: {x: 287000, y: 322000, z: 43400}
+  afterburnerThrustFactor: 1.58
+  afterburnerThreshold: 0.92
+  spoolUpSeconds: 1.6
+  spoolDownSeconds: 1.8
+  idleSpool: 0.12
+  thrustAtMachOne: 0.85
+  assistedControl: 1
+  maxPitchRateDegPerSec: 30
+  maxRollRateDegPerSec: 160
+  pitchRateKp: 0.08
+  pitchRateKi: 0.12
+  rollRateKp: 0.012
+  yawDamping: 0.03
+  controlFadeDynamicPressure: 40000
+  aoaLimitDegrees: 26
+  negativeAoaLimitDegrees: 12
+  aoaFadeDegrees: 2.5
+  pathHoldGain: 0.8
+  pathHoldStickThreshold: 0.05
+  approachModeFlaps: 0.25
+  approachAoaDegrees: 8.1
+  approachTrimAoaRange: 4
+  approachAoaGain: 2
+  flapLimitSpeed: 125
+  flapBlowbackRange: 15
+  flapTravelSeconds: 4
+  fcsGLimit: 7.5
+  fcsNegativeGLimit: 3
+  gLimiterGain: 0.15
+  transonicDragAreaM2: 1.4
+  maxBrakeTorqueNm: 13000
+  noseWheelMaxSteerDegrees: 40
+  noseWheelSteerFadeSpeed: 30
+  positiveGLimit: 9
+  negativeGLimit: 4.5

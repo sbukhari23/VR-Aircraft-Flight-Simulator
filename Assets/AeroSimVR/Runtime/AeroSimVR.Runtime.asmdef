@@ -1,0 +1,6 @@
+{
+  "name": "AeroSimVR.Runtime",
+  "rootNamespace": "AeroSimVR",
+  "references": ["Unity.XR.CoreUtils", "Unity.XR.Interaction.Toolkit", "Unity.InputSystem", "Unity.TextMeshPro"],
+  "autoReferenced": true
+}
