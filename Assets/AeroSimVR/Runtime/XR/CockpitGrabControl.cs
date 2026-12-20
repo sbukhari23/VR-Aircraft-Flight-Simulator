@@ -46,7 +46,7 @@ namespace AeroSimVR.XR
                 float d = Vector3.Distance(handPosition, c.GrabCentre);
                 if (d > c.grabRadius) continue;
                 float score = d - c.priority * 0.01f;
-                if (score < bestScore || (Mathf.Approximately(score, bestScore) && c.GetInstanceID() < best.GetInstanceID()))
+                if (score < bestScore || (Mathf.Approximately(score, bestScore) && c.GetHashCode() < best.GetHashCode()))
                 { best = c; bestScore = score; }
             }
             return best;

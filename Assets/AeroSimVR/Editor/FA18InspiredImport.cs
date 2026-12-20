@@ -542,7 +542,7 @@ namespace AeroSimVR.Editor
             ((RectTransform)go.transform).sizeDelta = box;
             var t = go.GetComponent<TMPro.TextMeshPro>();
             t.font = TMPro.TMP_Settings.defaultFontAsset;
-            t.fontSize = size; t.enableWordWrapping = false; t.alignment = align; t.color = colour; t.text = initial;
+            t.fontSize = size; t.textWrappingMode = TMPro.TextWrappingModes.NoWrap; t.alignment = align; t.color = colour; t.text = initial;
             t.richText = true;
             return t;
         }
