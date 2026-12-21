@@ -1687,6 +1687,7 @@ GameObject:
   - component: {fileID: 4399399864614693951}
   - component: {fileID: 104927750868435436}
   - component: {fileID: 8678196074139391928}
+  - component: {fileID: 8907561233243895857}
   m_Layer: 0
   m_Name: FA18Inspired
   m_TagString: Untagged
@@ -2203,6 +2204,34 @@ MonoBehaviour:
   startupMute: 1
   warningAnchorName: HUD_Warning
   warningLocal: {x: 0, y: 0.85, z: 4.8}
+--- !u!114 &8907561233243895857
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1234536218553859771}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 62b7b470ff8928348bef9b756453219b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Audio.EnvironmentAudio
+  ambienceLoop: {fileID: 8300000, guid: 5c5c07664cc888a408818253c09fbdaa, type: 3}
+  towerRadio:
+  - {fileID: 8300000, guid: fe17dc51efeb6a5418427d04682b7cc4, type: 3}
+  output: {fileID: 0}
+  ambienceVolume: 0.5
+  radioVolume: 0.55
+  fullBelow: 30
+  silentAbove: 600
+  closedCanopyCutoff: 1400
+  openCanopyCutoff: 22000
+  groundMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  radioInterval: {x: 15, y: 40}
+  radioMaxHeight: 1500
+  radioLocal: {x: 0.25, y: 0.95, z: 4}
 --- !u!1 &1278168364987596780
 GameObject:
   m_ObjectHideFlags: 0
