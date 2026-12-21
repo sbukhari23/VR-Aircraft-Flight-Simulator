@@ -1688,6 +1688,7 @@ GameObject:
   - component: {fileID: 104927750868435436}
   - component: {fileID: 8678196074139391928}
   - component: {fileID: 8907561233243895857}
+  - component: {fileID: 6673837425183000991}
   m_Layer: 0
   m_Name: FA18Inspired
   m_TagString: Untagged
@@ -2232,6 +2233,26 @@ MonoBehaviour:
   radioInterval: {x: 15, y: 40}
   radioMaxHeight: 1500
   radioLocal: {x: 0.25, y: 0.95, z: 4}
+--- !u!114 &6673837425183000991
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1234536218553859771}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bdeb0a352a906ca49818ec6c96fe282b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Audio.PressurizationAudio
+  hissLoop: {fileID: 8300000, guid: b7a97631c2af56a48acf1aa96f46957f, type: 3}
+  output: {fileID: 0}
+  baseVolume: 0.12
+  maxVolume: 0.45
+  fullAtVerticalSpeed: 60
+  pitchRange: {x: 0.95, y: 1.2}
+  smoothing: 0.6
+  ventLocal: {x: 0, y: 0.55, z: 4.3}
 --- !u!1 &1278168364987596780
 GameObject:
   m_ObjectHideFlags: 0
