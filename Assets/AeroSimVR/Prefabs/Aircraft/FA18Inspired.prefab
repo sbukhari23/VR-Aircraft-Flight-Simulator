@@ -1686,6 +1686,7 @@ GameObject:
   - component: {fileID: 2385483418506413429}
   - component: {fileID: 4399399864614693951}
   - component: {fileID: 104927750868435436}
+  - component: {fileID: 8678196074139391928}
   m_Layer: 0
   m_Name: FA18Inspired
   m_TagString: Untagged
@@ -2179,6 +2180,29 @@ MonoBehaviour:
   canopyOpenMultiplier: 1.8
   smoothing: 0.25
   sourceLocal: {x: 0, y: 1.25, z: 4.5}
+--- !u!114 &8678196074139391928
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1234536218553859771}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c06e5f99ba0ac94cbf68bbc0990db85, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Audio.WarningAudio
+  stallLoop: {fileID: 8300000, guid: 8a4b08330228b5849a23f1a504e053e8, type: 3}
+  masterCautionLoop: {fileID: 8300000, guid: 8b2c8e5ed9bd54144951abbc7c10aee5, type: 3}
+  crashImpact: {fileID: 8300000, guid: 68d3ac7dad51dc84aa3affe5c2f7d8bd, type: 3}
+  output: {fileID: 0}
+  stallVolume: 0.7
+  cautionVolume: 0.5
+  crashVolume: 1
+  stallDelay: 0.2
+  startupMute: 1
+  warningAnchorName: HUD_Warning
+  warningLocal: {x: 0, y: 0.85, z: 4.8}
 --- !u!1 &1278168364987596780
 GameObject:
   m_ObjectHideFlags: 0
