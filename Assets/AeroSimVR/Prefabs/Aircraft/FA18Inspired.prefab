@@ -1685,6 +1685,7 @@ GameObject:
   - component: {fileID: 8842342335459599875}
   - component: {fileID: 2385483418506413429}
   - component: {fileID: 4399399864614693951}
+  - component: {fileID: 104927750868435436}
   m_Layer: 0
   m_Name: FA18Inspired
   m_TagString: Untagged
@@ -2156,6 +2157,28 @@ MonoBehaviour:
   volume: 0.8
   guardClosePitch: 0.85
   startupMute: 0.5
+--- !u!114 &104927750868435436
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1234536218553859771}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7126ff06cd1a1e04ea1af95105c4e48e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Audio.AirflowAudio
+  airflowLoop: {fileID: 8300000, guid: c63693661ca6636479b97d739801f562, type: 3}
+  output: {fileID: 0}
+  silentBelow: 12
+  fullAt: 250
+  maxVolume: 0.75
+  pitchRange: {x: 0.7, y: 1.45}
+  speedBrakeBoost: 0.25
+  canopyOpenMultiplier: 1.8
+  smoothing: 0.25
+  sourceLocal: {x: 0, y: 1.25, z: 4.5}
 --- !u!1 &1278168364987596780
 GameObject:
   m_ObjectHideFlags: 0
