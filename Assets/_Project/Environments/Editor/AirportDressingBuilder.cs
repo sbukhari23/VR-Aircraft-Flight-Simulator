@@ -614,10 +614,8 @@ namespace FlightSim.EnvironmentTools
                 lamps.SetTexture("_BaseMap", palette);
                 lamps.SetTexture("_EmissionMap", palette);
                 lamps.SetColor("_EmissionColor", Color.white * 1.2f);
-                lamps.EnableKeyword("_EMISSION");
-                lamps.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
-                EditorUtility.SetDirty(lamps);
             }
+            AirportLayoutBuilder.Glow(lamps);
             Material metal = Lit("Airport_Metal", new Color(0.78f, 0.8f, 0.81f), 0.3f);
             AirportTextures.Assign(metal, "Metal_Corrugated", 2f);
             return new[] { props, lamps, metal };

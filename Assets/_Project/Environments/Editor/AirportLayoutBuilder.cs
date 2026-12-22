@@ -222,6 +222,14 @@ namespace FlightSim.EnvironmentTools
             return m;
         }
 
+        /// <summary>Switches emission on. URP removes the keyword again on import when the flags are None or EmissiveIsBlack.</summary>
+        internal static void Glow(Material m)
+        {
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+            m.EnableKeyword("_EMISSION");
+            EditorUtility.SetDirty(m);
+        }
+
         internal static void EnsureFolder(string path)
         {
             if (AssetDatabase.IsValidFolder(path)) return;
