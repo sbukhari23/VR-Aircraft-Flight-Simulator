@@ -4,8 +4,8 @@ Budget per frame on Quest 3 (plan, task 4.3) and where the project stands.
 
 | Metric | Budget | Status |
 |---|---|---|
-| Draw calls | at most 150 to 200 | 180 at most in the measured views (Unity editor, 2026-12-22) |
-| Triangles | at most 750,000 | about 95,000 at most (Unity editor, 2026-12-22) |
+| Draw calls | at most 150 to 200 | 183 at most in the measured views, day and dusk (Unity editor, 2026-12-22) |
+| Triangles | at most 750,000 | about 97,000 at most (Unity editor, 2026-12-22) |
 | Frame rate | at least 72 FPS, never below 60 | **not measured yet: needs the headset** |
 | GPU frame time | at most 13.8 ms | **not measured yet: needs the headset** |
 | Memory | well under the Quest 3 limit | **not measured yet: needs the headset** |
@@ -45,6 +45,11 @@ which is far slower.
   Terrain, editor included), so nothing leaks.
 - **Scene changes:** the first frame of Terrain takes about 105 ms and used to land in the fade-in. The screen now stays black for four
   more frames. Longest frame with anything visible: 107 ms before, 21 ms after.
+
+- **Dusk:** at most 3 to 6 draw calls more than by day (183 beside the jet), the same in Terrain.
+- **Crash and scene changes:** each of these ends with one undamaged, parked jet at the airport and time running: crash at the airport,
+  crash in Terrain at dusk, crash while the switch fades out, is black or fades in, several requests at once, a scene that does not
+  exist, crash then menu then airport, two crashes in a row. Climbing through 500 m keeps heading and speed.
 
 ## Measuring on the Quest
 
