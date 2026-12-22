@@ -1,0 +1,41 @@
+# Performance
+
+Budget per frame on Quest 3 (plan, task 4.3) and where the project stands.
+
+| Metric | Budget | Status |
+|---|---|---|
+| Draw calls | at most 150 to 200 | 180 at most in the measured views (Unity editor, 2026-12-22) |
+| Triangles | at most 750,000 | about 95,000 at most (Unity editor, 2026-12-22) |
+| Frame rate | at least 72 FPS, never below 60 | **not measured yet: needs the headset** |
+| GPU frame time | at most 13.8 ms | **not measured yet: needs the headset** |
+| Memory | well under the Quest 3 limit | **not measured yet: needs the headset** |
+| Scene changes | no hitches | **not measured yet: needs the headset** |
+
+## Draw calls before and after task 4.1
+
+Unity editor, one 96 degree eye, from **Flight Sim > Environment > Measure Rendering**.
+
+| View | Before | After | Triangles after |
+|---|---|---|---|
+| Airport, standing by the jet | 345 | 180 | 94,415 |
+| Airport, behind the jet | 355 | 174 | 95,449 |
+| Airport, beside the cockpit | - | 173 | 84,653 |
+| Airport, seat, forward | 69 | 39 | 66,787 |
+| Airport, seat, left | 65 | 57 | 55,933 |
+| Airport, runway start | 53 | 27 | 52,063 |
+| Airport, climbing out, looking back | 248 | 91 | 73,761 |
+| Terrain, 600 m, north | 27 | 27 | 41,815 |
+| Terrain, 600 m, south-west | 205 | 88 | 51,297 |
+| Terrain, 3000 m, down | 21 | 21 | 22,833 |
+
+## Measuring on the Quest
+
+1. Close other programs: the first Android build needs several GB of free memory.
+2. **Flight Sim > Environment > Build Quest Profiling App** makes `Builds/Quest3/FlightSim-Profiling.apk`. It switches the
+   editor to Android; switch back in Build Profiles afterwards.
+3. Connect the headset by USB with developer mode on, then `adb install -r Builds/Quest3/FlightSim-Profiling.apk`.
+4. Start the app, wear the headset and look straight ahead for about 90 seconds. No buttons are needed: it visits each view,
+   flies the switch to Terrain and restarts at the airport.
+5. `adb pull /sdcard/Android/data/com.nustseecs.vraircraftflightsim/files/performance.md`
+
+This is a development build, so CPU times are a little higher than in a release build.
