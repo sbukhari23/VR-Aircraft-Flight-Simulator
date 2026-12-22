@@ -21,6 +21,8 @@ namespace FlightSim.Core
         public static SceneFlow Instance { get; private set; }
         public static bool Busy => Instance != null && Instance.busy;
 
+        const int SettleFrames = 4;
+
         [Tooltip("Seconds for each half of the fade.")]
         public float fadeSeconds = 0.4f;
 
@@ -117,6 +119,9 @@ namespace FlightSim.Core
             }
             SceneManager.SetActiveScene(env);
             currentEnvironment = environment;
+
+            // The first frames of a new world are slow (terrain, lighting). Stay black until they are over.
+            for (int i = 0; i < SettleFrames; i++) yield return null;
 
             yield return fader.Fade(0f, fadeSeconds);
             busy = false;
