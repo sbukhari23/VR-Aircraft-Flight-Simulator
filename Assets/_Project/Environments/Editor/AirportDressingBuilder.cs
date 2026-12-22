@@ -53,6 +53,8 @@ namespace FlightSim.EnvironmentTools
                 GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.BatchingStatic
                     | StaticEditorFlags.OccludeeStatic | StaticEditorFlags.OccluderStatic);
 
+            RenderingOptimiser.CombineAirport();
+
             BoardingStand();   // not static: the walkthrough may need to hide or move it before taxiing
 
             AssetDatabase.SaveAssets();
