@@ -58,7 +58,7 @@ namespace FlightSim.EnvironmentTools
             Sea(world);
             Airport(world, ground);
             Towns(world, data);
-            Atmosphere();
+            LightingBuilder.SetUp();   // sun, sky and the fog that hides the 40 km edge
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(scene);
@@ -400,31 +400,6 @@ namespace FlightSim.EnvironmentTools
                 k.Quad(V(-hw, h, s * hd), V(hw, h, s * hd), V(hw, ridge, 0), V(-hw, ridge, 0), q * new Vector3(0, 1, s), roof);
                 k.Quad(V(s * hw, h, -hd), V(s * hw, h, hd), V(s * hw, ridge, 0), V(s * hw, ridge, 0), q * new Vector3(s, 0, 0), wall);
             }
-        }
-
-        // ---------- Atmosphere ----------
-
-        /// <summary>Fog that hides the 40 km edge, as in the flight-test scene. The sky fades to the fog colour below the horizon, which
-        /// shows from high up where the world ends before the horizon. Sun and dusk belong to the lighting task.</summary>
-        static void Atmosphere()
-        {
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Linear;
-            var haze = new Color(0.72f, 0.82f, 0.89f);
-            RenderSettings.fogColor = haze;
-            RenderSettings.fogStartDistance = 15000f;
-            RenderSettings.fogEndDistance = 40000f;
-
-            string path = Folder + "/Materials/Terrain_Sky.mat";
-            var sky = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (sky == null)
-            {
-                sky = new Material(Shader.Find("Skybox/Procedural"));
-                AssetDatabase.CreateAsset(sky, path);
-            }
-            sky.SetColor("_GroundColor", haze);
-            EditorUtility.SetDirty(sky);
-            RenderSettings.skybox = sky;
         }
 
         // ---------- Helpers ----------

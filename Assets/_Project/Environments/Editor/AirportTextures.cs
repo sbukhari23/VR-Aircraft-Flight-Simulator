@@ -23,7 +23,7 @@ namespace FlightSim.EnvironmentTools
         [MenuItem("Flight Sim/Environment/Redraw Generated Textures")]
         static void RedrawAll()
         {
-            foreach (string name in new[] { "Ground_Grass", "Ground_Concrete", "Ground_Asphalt", "Metal_Corrugated", "Palette_Props", "Palette_Lamps",
+            foreach (string name in new[] { "Ground_Grass", "Ground_Concrete", "Ground_Asphalt", "Metal_Corrugated", "Palette_Props", "Palette_PropsGlow", "Palette_Lamps",
                 "Terrain_Fields", "Terrain_Forest", "Terrain_Rock", "Terrain_Snow" })
                 Draw(name);
             Debug.Log("[Environment] Textures redrawn.");
@@ -98,6 +98,7 @@ namespace FlightSim.EnvironmentTools
                     return Shade(new Color(0.41f, 0.38f, 0.34f), 0.6f + 0.6f * strata + 0.25f * (grain - 0.5f));
                 case "Terrain_Snow": return Shade(new Color(0.9f, 0.93f, 0.97f), 0.9f + 0.12f * Fbm(u, v, 6, 5, 41));
                 case "Palette_Props": return Props[CellIndex(u, v)];
+                case "Palette_PropsGlow": return CellIndex(u, v) == MeshKit.Glass ? new Color(1f, 0.78f, 0.45f) : Color.black;   // lit windows
                 case "Palette_Lamps": return Lamps[Mathf.Min(CellIndex(u, v), Lamps.Length - 1)];
                 default: throw new ArgumentException("Unknown texture " + name);
             }
