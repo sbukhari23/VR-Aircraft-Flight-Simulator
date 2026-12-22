@@ -3,6 +3,7 @@ using System.Linq;
 using AeroSimVR.Flight;
 using AeroSimVR.XR;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -127,8 +128,10 @@ namespace FlightSim.EnvironmentTests
         [Test]
         public void JetSettlesTaxisAndTakesOff()
         {
-            GameObject jet = Find("Walkthrough/FA18Inspired");
-            Assert.That(jet, Is.Not.Null, "jet is in the scene");
+            // The jet lives in the Cockpit scene (see CockpitSceneTests); put one at the same parking spot here.
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/AeroSimVR/Prefabs/Aircraft/FA18Inspired.prefab");
+            var jet = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
+            jet.transform.position = new Vector3(0f, 1.76f, 0f);
             foreach (var input in jet.GetComponentsInChildren<ControllerFlightInput>()) input.enabled = false;
             var sys = jet.GetComponent<AircraftSystems>();
             var flight = jet.GetComponent<FlightModel>();

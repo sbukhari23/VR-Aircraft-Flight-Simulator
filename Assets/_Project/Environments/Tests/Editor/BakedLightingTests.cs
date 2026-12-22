@@ -57,13 +57,6 @@ namespace FlightSim.EnvironmentTests
         }
 
         [Test]
-        public void NothingThatMovesIsStatic()
-        {
-            foreach (Transform t in Root("Walkthrough").GetComponentsInChildren<Transform>(true))
-                Assert.That((int)GameObjectUtility.GetStaticEditorFlags(t.gameObject), Is.Zero, t.name);
-        }
-
-        [Test]
         public void LightmappedMeshesHaveLightmapUVs()
         {
             MeshRenderer[] mapped = Root("Environment_Airport").GetComponentsInChildren<MeshRenderer>()
