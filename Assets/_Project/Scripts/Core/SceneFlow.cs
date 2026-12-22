@@ -57,6 +57,12 @@ namespace FlightSim.Core
             if (!busy) StartCoroutine(LoadEnvironment(environment));
         }
 
+        /// <summary>Starts again in this environment with a fresh Cockpit scene (e.g. a new jet after a crash).</summary>
+        public void RestartEnvironment(string environment)
+        {
+            if (!busy) StartCoroutine(LoadEnvironment(environment, true));
+        }
+
         public string CurrentEnvironment => currentEnvironment;
 
         // ---------- Internals ----------
@@ -76,14 +82,14 @@ namespace FlightSim.Core
             busy = false;
         }
 
-        IEnumerator LoadEnvironment(string environment)
+        IEnumerator LoadEnvironment(string environment, bool freshCockpit = false)
         {
             busy = true;
             yield return fader.Fade(1f, fadeSeconds);
             if (!CanLoad(environment) || !CanLoad(Cockpit)) { yield return Recover(environment); yield break; }
 
-            // Coming from a menu: start fresh with the Cockpit as the base scene.
-            if (!SceneManager.GetSceneByName(Cockpit).isLoaded)
+            // Coming from a menu, or restarting: start fresh with the Cockpit as the base scene.
+            if (freshCockpit || !SceneManager.GetSceneByName(Cockpit).isLoaded)
             {
                 var c = SceneManager.LoadSceneAsync(Cockpit, LoadSceneMode.Single);
                 if (c == null) { yield return Recover(environment); yield break; }

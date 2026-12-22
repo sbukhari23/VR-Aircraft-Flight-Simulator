@@ -16,7 +16,7 @@ namespace AeroSimVR.Flight
     /// A separated part takes its mass with it (the centre of mass shifts), its aerodynamic sections stop acting, the
     /// panels it was attached to lose its area, its torn root adds drag and the jet gets a jolt as it tears away, so the
     /// flight model feels the missing wing, tail or control surface. Control surfaces (ailerons, flaps, rudders) are
-    /// parts of their own since 2026-12-10b: damage weakens them, heavy damage jams them, losing one removes its control. After a crash the scene reloads (<see cref="reloadAfterCrashSeconds"/>).
+    /// parts of their own since 2026-12-10b: damage weakens them, heavy damage jams them, losing one removes its control. After a crash the scene reloads, or <see cref="CrashReset"/> is raised (<see cref="reloadAfterCrashSeconds"/>).
     /// </summary>
     [RequireComponent(typeof(FlightModel))]
     public sealed class AircraftDamage : MonoBehaviour
@@ -43,6 +43,8 @@ namespace AeroSimVR.Flight
         [Min(0)] public float reloadAfterCrashSeconds = 8f;
 
         public bool Crashed { get; private set; }
+        /// <summary>Raised when the crash reset is due. With no listener the active scene reloads instead.</summary>
+        public event System.Action CrashReset;
         /// <summary>Parts no longer on the aircraft (children that left with their parent included).</summary>
         public int SeparatedCount { get { int n = 0; foreach (var p in parts) if (p != null && p.Separated) n++; return n; } }
         public string LastEvent { get; private set; } = "";
@@ -95,7 +97,8 @@ namespace AeroSimVR.Flight
                 if (crashTimer >= reloadAfterCrashSeconds && !reloadRequested)
                 {
                     reloadRequested = true;
-                    UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+                    if (CrashReset != null) CrashReset();
+                    else UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
                 }
             }
         }
