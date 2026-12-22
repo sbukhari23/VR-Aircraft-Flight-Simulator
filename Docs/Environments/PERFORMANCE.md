@@ -9,7 +9,7 @@ Budget per frame on Quest 3 (plan, task 4.3) and where the project stands.
 | Frame rate | at least 72 FPS, never below 60 | **not measured yet: needs the headset** |
 | GPU frame time | at most 13.8 ms | **not measured yet: needs the headset** |
 | Memory | well under the Quest 3 limit | **not measured yet: needs the headset** |
-| Scene changes | no hitches | **not measured yet: needs the headset** |
+| Scene changes | no visible hitches | PC: slow frames all fall behind the black fade; longest visible frame 21 ms. **Headset not measured yet** |
 
 ## Draw calls before and after task 4.1
 
@@ -28,7 +28,28 @@ Unity editor, one 96 degree eye, from **Flight Sim > Environment > Measure Rende
 | Terrain, 600 m, south-west | 205 | 88 | 51,297 |
 | Terrain, 3000 m, down | 21 | 21 | 22,833 |
 
+## Tests on the PC
+
+Unity editor, 2026-12-22, laptop with an RTX A2000. These find leaks and hitches; the frame rates say nothing about the Quest,
+which is far slower.
+
+| View | CPU (ms) | GPU (ms) | Triangles |
+|---|---|---|---|
+| Airport, standing by the jet | 1.6 | 0.9 | 88,111 |
+| Airport, pilot's seat, parked | 1.1 | 0.7 | 81,631 |
+| Airport, low over the runway | 1.1 | 0.7 | 69,503 |
+| Terrain, 500 m | 1.1 | 0.6 | 76,099 |
+| Terrain, 3000 m | 1.1 | 0.6 | 55,235 |
+
+- **Memory:** 13 readings while swapping between Airport and Terrain. The totals repeat each time (1,700 MB in Airport, 1,848 MB in
+  Terrain, editor included), so nothing leaks.
+- **Scene changes:** the first frame of Terrain takes about 105 ms and used to land in the fade-in. The screen now stays black for four
+  more frames. Longest frame with anything visible: 107 ms before, 21 ms after.
+
 ## Measuring on the Quest
+
+Whoever has the headset only needs the APK and steps 3 to 5, not Unity.
+
 
 1. Close other programs: the first Android build needs several GB of free memory.
 2. **Flight Sim > Environment > Build Quest Profiling App** makes `Builds/Quest3/FlightSim-Profiling.apk`. It switches the
