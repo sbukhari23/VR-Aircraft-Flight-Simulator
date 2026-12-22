@@ -28,6 +28,8 @@ namespace FlightSim.EnvironmentTests
             Assert.That(jet.transform.position, Is.EqualTo(new Vector3(0f, 1.76f, 0f)), "parked on the apron");
             Assert.That(Count("XROrigin"), Is.EqualTo(1));
             Assert.That(Count("XRInteractionManager"), Is.EqualTo(1));
+            // Must be saved here: one created while boarding would belong to the Airport scene and vanish with it.
+            Assert.That(Count("SeatCalibration"), Is.EqualTo(1), "recentering survives the switch");
             foreach (Transform t in All<Transform>())
                 Assert.That((int)GameObjectUtility.GetStaticEditorFlags(t.gameObject), Is.Zero, t.name + " can move");
         }
