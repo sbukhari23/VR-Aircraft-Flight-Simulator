@@ -1,3 +1,4 @@
+using System.Collections;
 using FlightSim.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -16,6 +17,11 @@ namespace FlightSim.Environments
         [Tooltip("Building material, and the version with lit windows that replaces it in looks with litWindows.")]
         public Material buildings, buildingsLit;
 
+        [Header("Baked light (optional; the Terrain scene has none)")]
+        public BakedLighting dayBaked;
+        public BakedLighting duskBaked;
+        public ReflectionProbe canopyProbe;
+
         void OnEnable()
         {
             SceneManager.activeSceneChanged += OnActiveSceneChanged;
@@ -29,7 +35,28 @@ namespace FlightSim.Environments
             SessionState.Loaded -= OnSessionLoaded;
         }
 
-        void OnActiveSceneChanged(Scene from, Scene to) { if (to == gameObject.scene) Apply(); }
+        /// <summary>Unity keeps swapped lightmaps in memory after the scene is gone, so take ours out of the list.</summary>
+        void OnDestroy()
+        {
+            if (dayBaked == null || duskBaked == null) return;
+            LightmapSettings.lightmaps = System.Array.FindAll(LightmapSettings.lightmaps, m =>
+                System.Array.IndexOf(dayBaked.lightmaps, m.lightmapColor) < 0 && System.Array.IndexOf(duskBaked.lightmaps, m.lightmapColor) < 0);
+        }
+
+        void OnActiveSceneChanged(Scene from, Scene to)
+        {
+            if (to != gameObject.scene) return;
+            Apply();
+            StartCoroutine(ApplyNextFrame());
+        }
+
+        /// <summary>Unity reloads the scene's own (day) lightmaps just after activeSceneChanged, so apply once more.</summary>
+        IEnumerator ApplyNextFrame()
+        {
+            yield return null;
+            Apply();
+        }
+
         void OnSessionLoaded(SessionData data) => Apply(data.timeOfDay == TimeOfDay.Dusk ? dusk : day);
 
         /// <summary>Applies the session's time of day. Call after changing timeOfDay while the scene is loaded.</summary>
@@ -49,6 +76,7 @@ namespace FlightSim.Environments
                 sun.intensity = look.sunIntensity;
             }
             SwapBuildings(look.litWindows);
+            SwapBaked(look == dusk ? duskBaked : dayBaked, look == dusk ? dayBaked : duskBaked);
 
             if (SceneManager.GetActiveScene() != gameObject.scene) return;
             RenderSettings.sun = sun;
@@ -64,6 +92,28 @@ namespace FlightSim.Environments
             RenderSettings.fogColor = look.fogColor;
             RenderSettings.fogStartDistance = look.fogStart;
             RenderSettings.fogEndDistance = look.fogEnd;
+        }
+
+        void SwapBaked(BakedLighting to, BakedLighting from)
+        {
+            if (to == null) return;
+            if (canopyProbe != null) canopyProbe.customBakedTexture = to.canopyReflection;
+
+            // Replace our own maps only: another loaded scene may have lightmaps in the same list.
+            LightmapData[] maps = LightmapSettings.lightmaps;
+            bool changed = false;
+            for (int i = 0; from != null && i < maps.Length; i++)
+            {
+                int n = System.Array.IndexOf(from.lightmaps, maps[i].lightmapColor);
+                if (n < 0 || n >= to.lightmaps.Length) continue;
+                maps[i].lightmapColor = to.lightmaps[n];
+                changed = true;
+            }
+            if (changed) LightmapSettings.lightmaps = maps;
+
+            // Set the values in place: Unity ignores them on a copy, and this object is already a copy of the baked asset.
+            LightProbes probes = LightmapSettings.lightProbes;
+            if (probes != null && probes.count == to.ProbeCount) probes.bakedProbes = to.LoadProbes();
         }
 
         void SwapBuildings(bool lit)

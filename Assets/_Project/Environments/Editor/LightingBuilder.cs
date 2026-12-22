@@ -14,7 +14,7 @@ namespace FlightSim.EnvironmentTools
     /// </summary>
     static class LightingBuilder
     {
-        const string Folder = "Assets/_Project/Environments/Lighting";
+        internal const string Folder = "Assets/_Project/Environments/Lighting";
         const string RootName = "Lighting";
 
         [MenuItem("Flight Sim/Environment/Set Up Lighting")]
@@ -40,7 +40,8 @@ namespace FlightSim.EnvironmentTools
             if (sun == null) sun = new GameObject("Sun").AddComponent<Light>();
             sun.name = "Sun";
             sun.type = LightType.Directional;
-            sun.lightmapBakeType = LightmapBakeType.Realtime;
+            // Mixed (airport, after baking) is just as real-time; it only adds the sun's bounced light to the bake.
+            if (sun.lightmapBakeType == LightmapBakeType.Baked) sun.lightmapBakeType = LightmapBakeType.Realtime;
             sun.shadows = LightShadows.Soft;
             sun.useColorTemperature = false;
             sun.transform.SetParent(root.transform, false);
@@ -60,18 +61,22 @@ namespace FlightSim.EnvironmentTools
             }
             EditorUtility.SetDirty(lighting);
 
-            // Back in daylight the buildings match their prefabs again, so drop the overrides left by the swap.
-            foreach (GameObject go in scene.GetRootGameObjects())
+            DropOverrides(lighting);
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(scene);
+            Debug.Log("[Lighting] Day and dusk set up in " + scene.name + ".");
+        }
+
+        /// <summary>Back in daylight the buildings match their prefabs again, so drop the overrides left by the material swap.</summary>
+        internal static void DropOverrides(EnvironmentLighting lighting)
+        {
+            foreach (GameObject go in lighting.gameObject.scene.GetRootGameObjects())
                 foreach (MeshRenderer r in go.GetComponentsInChildren<MeshRenderer>(true))
                 {
                     if (!PrefabUtility.IsPartOfPrefabInstance(r) || System.Array.IndexOf(r.sharedMaterials, lighting.buildings) < 0) continue;
                     SerializedProperty materials = new SerializedObject(r).FindProperty("m_Materials");
                     if (materials.prefabOverride) PrefabUtility.RevertPropertyOverride(materials, InteractionMode.AutomatedAction);
                 }
-
-            AssetDatabase.SaveAssets();
-            EditorSceneManager.MarkSceneDirty(scene);
-            Debug.Log("[Lighting] Day and dusk set up in " + scene.name + ".");
         }
 
         [MenuItem("Flight Sim/Environment/Preview Day")]
