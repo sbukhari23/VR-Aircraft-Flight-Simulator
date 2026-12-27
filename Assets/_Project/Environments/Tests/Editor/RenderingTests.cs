@@ -64,6 +64,54 @@ namespace FlightSim.EnvironmentTests
             Assert.That(names.Any(n => n.StartsWith("Jet_") || n.StartsWith("Gear_")), Is.False, "the airframe is always drawn");
         }
 
+        [TestCase("FA18Inspired"), TestCase("F22Inspired")]
+        public void JetIsDrawnAsOneSkin(string aircraft)
+        {
+            var jet = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/AeroSimVR/Prefabs/Aircraft/" + aircraft + ".prefab"));
+            MeshRenderer[] visible = jet.GetComponentsInChildren<MeshRenderer>();
+            System.Type type = System.Type.GetType("FlightSim.Environments.JetSkinRenderer, Assembly-CSharp");
+            object skin = type.GetMethod("Apply").Invoke(null, new object[] { jet });
+            Assert.That(skin, Is.Not.Null, "the jet's model changed: run Flight Sim > Environment > Build Jet Skins");
+            var renderer = ((Component)skin).GetComponent<SkinnedMeshRenderer>();
+            MeshRenderer[] joined = visible.Where(r => r.forceRenderingOff).ToArray();
+            Assert.That(joined.Length, Is.GreaterThan(35).And.EqualTo(renderer.bones.Length));
+            Assert.That(joined, Has.None.Matches<MeshRenderer>(r => r.name.StartsWith("Gear_") || r.name.StartsWith("Lamp_") || r.name == "Jet_Canopy"));
+            Assert.That(renderer.sharedMesh.vertexCount, Is.EqualTo(joined.Sum(r => r.GetComponent<MeshFilter>().sharedMesh.vertexCount)));
+
+            // Same size and place as the parts it replaces, also after a flap moved.
+            joined.Single(r => r.name == "Flap_L").transform.Rotate(30f, 0f, 0f);
+            var baked = new Mesh();
+            renderer.BakeMesh(baked);
+            Bounds parts = joined[0].bounds;
+            foreach (MeshRenderer r in joined) parts.Encapsulate(r.bounds);
+            Assert.That(Vector3.Distance(baked.bounds.min, parts.min), Is.LessThan(0.15f));
+            Assert.That(Vector3.Distance(baked.bounds.max, parts.max), Is.LessThan(0.15f));
+            Object.DestroyImmediate(baked);
+            Assert.That(renderer.bounds.Contains(parts.min) && renderer.bounds.Contains(parts.max), "culled too early");
+        }
+
+        [Test]
+        public void CloudsStayInPlaceWhenTheWorldSwitches()
+        {
+            Mesh[] meshes = new[] { "Airport", "Terrain" }.Select(scene =>
+                Open(scene).SelectMany(g => g.GetComponentsInChildren<MeshFilter>()).Single(f => f.name == "Clouds").sharedMesh).ToArray();
+            Assert.That(meshes[0], Is.Not.Null.And.SameAs(meshes[1]));
+            foreach (Vector3 cloud in meshes[0].vertices)
+            {
+                Assert.That(cloud.y, Is.GreaterThan(600f), "clouds lie above the height where the worlds switch");
+                Assert.That(new Vector2(cloud.x, cloud.z).magnitude, Is.GreaterThan(1500f), "not above the parked jet");
+            }
+        }
+
+        [TestCase("Airport_Concrete"), TestCase("Airport_Asphalt"), TestCase("Airport_Metal")]
+        public void SurfaceHasRelief(string material)
+        {
+            var m = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Environments/Airport/Materials/" + material + ".mat");
+            Assert.That(m.IsKeywordEnabled("_NORMALMAP"));
+            var importer = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(m.GetTexture("_BumpMap")));
+            Assert.That(importer.textureType, Is.EqualTo(TextureImporterType.NormalMap));
+        }
+
         [TestCase("FoveatedRenderingFeature Android")]
         [TestCase("AutomaticDynamicResolutionFeature Android")]
         public void HeadsetFeatureIsOn(string feature)
