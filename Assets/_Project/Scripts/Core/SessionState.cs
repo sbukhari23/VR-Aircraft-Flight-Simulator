@@ -25,6 +25,7 @@ namespace FlightSim.Core
         public bool vignette = true;
         public bool snapTurn = true;
         public float snapTurnDegrees = 45f;
+        public bool smoothMove;             // left-stick walking; off by default (report: point-and-teleport for comfort)
         [Range(0, 1)] public float masterVolume = 1f;
         public bool haptics = true;
 
