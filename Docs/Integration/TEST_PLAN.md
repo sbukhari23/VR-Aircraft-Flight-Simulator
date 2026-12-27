@@ -95,6 +95,7 @@ Run in order. **E** = verified in the Editor (27 Dec 2026), **Q** = must be chec
 | M2 Settings saved | Smooth, angle -, Walk On, Volume -2, Vibration Off | Session: smooth, 30 deg, smoothMove, 0.8, haptics off; written to session.json; panel shows 30 deg / 80% | Pass |
 | M3 Back and Start | Back -> Start flight | Selection menu loads | Pass |
 | M4 Selection -> Fly | F-22, Dusk, Free flight -> Fly | Airport + Cockpit loaded, F-22 spawned, dusk sun, no walkthrough, 0 errors | Pass |
+| M6 Failure choice | Selection menu → Failure → Engine failure → Fly, take off | One engine stops after 30 s in the air, HUD shows ENGINE, jet stays flyable | See `FailureAndRigTests`; to do on Quest |
 | M5 Headset | Point and pull trigger on every button | Ray hits, click sound, readable at arm's length | To do on Quest |
 
 ## 4. Real-user validation (XR guideline: validate with the user)
@@ -147,7 +148,7 @@ for more than 60 s or feels unwell (then stop immediately).
 
 | ID | Issue | Owner | Status |
 |---|---|---|---|
-| K1 | CockpitPilotRig adds a CockpitHand (and glove) to 8 points on the XRI rig (4 per hand): likely duplicate gloves and repeated presses on Quest | Mustafa | Reported |
+| K1 | CockpitPilotRig adds a CockpitHand (and glove) to 8 points on the XRI rig (4 per hand): likely duplicate gloves and repeated presses on Quest | Mustafa | Fixed: one per controller, covered by `FailureAndRigTests`. Quest check Q4 still to do |
 | K2 | Two XR Interaction Managers active (Cockpit scene + auto-created); everything uses the auto-created one | Akhtar | Harmless, tidy later |
 | K3 | Jet paint and canopy show white/cyan speckles in the Editor | Mustafa / Akhtar | Reported |
 | K4 | `GearAnimator.cs:59` NullReferenceException once, in a broken Editor session | Mustafa | Not reproduced |

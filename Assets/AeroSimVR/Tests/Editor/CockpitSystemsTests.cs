@@ -396,7 +396,7 @@ namespace AeroSimVR.Tests
                 var hud = jet.GetComponentInChildren<HudRenderer>(); hud.Render();
                 Assert.That(hud.headingLabels.Count(l => l.enabled), Is.GreaterThanOrEqualTo(3), "heading numbers under the top of the glass");
                 var texts = new (TMPro.TMP_Text text, string longest)[] { (hud.speedText, "1240"), (hud.altitudeText, "43210"), (hud.headingText, "047"), (hud.infoText, "G -3.0\nM 1.62\nα -12"),
-                    (hud.configText, "GEAR TRANS\nFLAP FULL\nSB TRANS"), (hud.warningText, "OVER G"), (hud.cueText, "RUNWAY 36  12.3 KM"), (hud.statusText, "FUEL 6000 KG") };
+                    (hud.configText, "GEAR TRANS\nFLAP FULL\nSB TRANS"), (hud.warningText, "ENGINE"), (hud.cueText, "RUNWAY 36  12.3 KM"), (hud.statusText, "FUEL 6000 KG") };
                 var areas = new System.Collections.Generic.List<(string name, Rect area)>();
                 foreach (var (t, longest) in texts)
                 {

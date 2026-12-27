@@ -109,7 +109,8 @@ Two layers work together:
   engine down to starve the fire), fuel leaks, frozen controls without hydraulics, direct law without the flight computer,
   flickering displays, and a burning fuselage tank that finally explodes.
 
-A failure for a scenario: `internals.Wound(internals.components[0], 0.5f, true)` (0 = first engine, 1 = lost completely), or
+A failure to practise: `FailureScenario.Arm(flight, FailureKind.Engine)` (also Hydraulics, Electrical, ControlJam) strikes once after 30 s
+in the air and leaves the jet flyable. By hand: `internals.Wound(internals.components[0], 0.5f, true)` (0 = first engine, 1 = lost completely), or
 `flight.engines[0].Fail()`. `AircraftDamage.Crashed` and `CrashReset` tell the scene about a crash.
 
 Landings are graded by sink rate: up to 5 m/s is fine, from 6.5 m/s legs collapse and the jet slides on its

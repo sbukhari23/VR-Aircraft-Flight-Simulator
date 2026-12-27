@@ -68,14 +68,30 @@ File: `%USERPROFILE%\AppData\LocalLow\NUST SEECS BESE-14-A\VR Aircraft Flight Si
 | Setting / state | Direction | Target |
 |---|---|---|
 | `snapTurn`, `snapTurnDegrees`, `smoothMove` | session → rig | XRI `ControllerInputActionManager` (smooth turn / smooth motion) and `SnapTurnProvider.turnAmount` |
-| `masterVolume` | session → audio | `AudioListener.volume` |
+| `masterVolume` | both ways | `SessionControls.Volume` (the jet's pause board), which sets `AudioListener.volume`. Default 0.7 |
+| `failure` | session → jet | `FailureScenario` on the jet (see below) |
 | `haptics` | session → walkthrough | `WalkthroughGuide.hapticAmplitude` (the jet's own switch pulses are separate) |
 | `seatOffset` | both ways | Jet's `SeatAdjuster` (restored once per load, then copied back) |
 | `enginesRunning`, `airborne` | jet → session | `AircraftSystems`, `FlightModel` |
 
 Settings apply within 0.5 s of changing, also to controllers that are not tracked yet.
-**Not wired yet (no consumer):** `scenarioId`, `weather`, `failure` (waiting for scenario/failure support and the
-Selection Menu).
+**Not wired yet (no consumer):** `weather`.
+
+The pause board's way out leads to the main menu (`SessionControls.Exit`), unless a scene sets its own.
+
+### Failure to practise (`failure` + `FailureScenario`)
+
+Chosen in the Selection Menu ("Failure", default None). It strikes once per flight, after 30 seconds in the air; touching the
+ground starts the count again. The jet stays flyable in every case.
+
+| `FailureType` | What happens |
+|---|---|
+| `EngineFailure` | One engine (left or right by chance) stops: half the thrust, the jet yaws |
+| `HydraulicFailure` | One of the two circuits loses its pressure: the control surfaces move slower |
+| `ElectricalFailure` | The generator fails: the displays drop out in bursts |
+| `ControlSurfaceJam` | One aileron stays where it is: the jet wants to roll |
+
+The HUD names it for ten seconds (ENGINE, HYD, GEN, JAM) and the damage and caution pages keep it.
 
 ### Aircraft choice (`AircraftCatalog` + `AircraftSelector`)
 

@@ -62,6 +62,11 @@ namespace AeroSimVR.Flight
         public bool TyresHot { get; private set; }
         public bool TyreBurst(int i) => burstTyres[i];
 
+        string notice = ""; float noticeLeft;
+        /// <summary>Short text for the HUD while a failure is new ("ENGINE"), else empty.</summary>
+        public string Notice => noticeLeft > 0f ? notice : "";
+        public void Announce(string text, float seconds = 10f) { notice = text; noticeLeft = seconds; }
+
         public void Report(string what)
         {
             LastEvent = what;
@@ -115,6 +120,7 @@ namespace AeroSimVR.Flight
             if (f == null || f.config == null) return;
             var s = f.State;
             float q = 0.5f * Atmosphere.Density(s.altitude) * s.airspeed * s.airspeed;
+            if (noticeLeft > 0f) noticeLeft -= dt;
             if (f.rig != null)
                 foreach (var p in parts)
                     if (p != null && p.isCanopy && !p.Separated) p.Openness = Mathf.Abs(f.rig.CurrentAngleDegrees(f.rig.IndexOf(p.name))) / 30f;
@@ -317,14 +323,23 @@ namespace AeroSimVR.Flight
             foreach (var p in parts)
             {
                 if (p == null || !p.IsControlSurface || p.Separated || p.Jammed || p.Health >= p.jamBelowHealth) continue;
-                int i = rig.IndexOf(p.controlLabel);
-                if (i < 0) continue;
-                float a = rig.CurrentAngleDegrees(i);
-                rig.surfaces[i].minDegrees = rig.surfaces[i].maxDegrees = a;
-                p.Jammed = true;
-                LastEvent = $"JAM {p.name} at {a:0}°";
-                if (Application.isPlaying) Debug.Log($"[AeroSim] Damage {LastEvent}");
+                Jam(p);
             }
+        }
+
+        /// <summary>Freezes one control surface where it is. False if it has no hinge or is stuck or gone already.</summary>
+        public bool Jam(BreakablePart p)
+        {
+            var rig = Flight != null ? Flight.rig : null;
+            if (rig == null || p == null || !p.IsControlSurface || p.Separated || p.Jammed) return false;
+            int i = rig.IndexOf(p.controlLabel);
+            if (i < 0) return false;
+            float a = rig.CurrentAngleDegrees(i);
+            rig.surfaces[i].minDegrees = rig.surfaces[i].maxDegrees = a;
+            p.Jammed = true;
+            LastEvent = $"JAM {p.name} at {a:0}°";
+            if (Application.isPlaying) Debug.Log($"[AeroSim] Damage {LastEvent}");
+            return true;
         }
 
         /// <summary>Drag of the torn roots left on the airframe by separated parts.</summary>
@@ -349,7 +364,7 @@ namespace AeroSimVR.Flight
             var sb = new System.Text.StringBuilder();
             foreach (var p in parts)
             {
-                if (p == null || p.Health >= 0.995f) continue;
+                if (p == null || (p.Health >= 0.995f && !p.Jammed)) continue;
                 if (p.ParentPart != null && p.ParentPart.Separated) continue;   // went with its parent
                 string n = string.IsNullOrEmpty(p.displayName) ? p.name : p.displayName;
                 sb.Append(n).Append(' ').Append(p.Separated ? "OFF" : p.Jammed ? "JAM" : Mathf.RoundToInt(p.Health * 100f) + "%").Append('\n');
@@ -368,7 +383,7 @@ namespace AeroSimVR.Flight
             return h;
         }
 
-        public bool AnyDamage { get { foreach (var p in parts) if (p != null && p.Health < 0.995f) return true; return (Internals != null && internals.AnyDamage) || burstTyres[1] || burstTyres[2]; } }
+        public bool AnyDamage { get { foreach (var p in parts) if (p != null && (p.Health < 0.995f || p.Jammed)) return true; return (Internals != null && internals.AnyDamage) || burstTyres[1] || burstTyres[2]; } }
 
         /// <summary>Tears a part off now: removes its mass from the aircraft and spawns it as debris.</summary>
         public void Break(BreakablePart p, string reason)

@@ -5,8 +5,8 @@ namespace FlightSim.UI
 {
     /// <summary>
     /// Selection Menu scene (report §2.3: scenario selection). Only offers choices that work today: aircraft (from
-    /// AircraftCatalog), time of day (Akhtar's day/dusk lighting) and mode (guided walkthrough or free flight).
-    /// Weather and failure types are left out until something uses them.
+    /// AircraftCatalog), time of day (Akhtar's day/dusk lighting), mode (guided walkthrough or free flight) and a failure to
+    /// practise in the air. Weather is left out until something uses it.
     /// </summary>
     public sealed class SelectionMenuScreen : MonoBehaviour
     {
@@ -14,6 +14,9 @@ namespace FlightSim.UI
 
         [Tooltip("Optional click sound for buttons.")]
         public AudioClip clickSound;
+
+        /// <summary>In the order of FailureType.</summary>
+        public static readonly string[] Failures = { "None", "Engine failure", "Hydraulic failure", "Electrical failure", "Jammed aileron" };
 
         MenuKit.Page page;
         Canvas canvas;
@@ -25,7 +28,7 @@ namespace FlightSim.UI
         void Start()
         {
             catalog = AircraftCatalog.Load();
-            canvas = MenuKit.CreateCanvas("SelectionCanvas", transform, new Vector2(1100, 800));
+            canvas = MenuKit.CreateCanvas("SelectionCanvas", transform, new Vector2(1100, 950));
             click = canvas.gameObject.AddComponent<AudioSource>();
             click.playOnAwake = false; click.spatialBlend = 0.5f;
             MenuKit.Clicked += PlayClick;
@@ -45,6 +48,9 @@ namespace FlightSim.UI
                 i => { if (D != null) D.scenarioId = i == 1 ? Free : Guided; },
                 "Guided: step-by-step walk-around and engine start. Free: no guide.");
 
+            page.Stepper("Failure", () => D != null ? Failures[(int)D.failure] : "-", () => NextFailure(-1), () => NextFailure(1), "<", ">",
+                "Practise an emergency: it happens about 30 seconds after take-off.");
+
             page.Space(24);
             page.Button("Fly", Fly, primary: true);
             page.Button("Back", () => SceneFlow.Instance.GoTo(SceneFlow.MainMenu));
@@ -55,6 +61,8 @@ namespace FlightSim.UI
         }
 
         void OnDestroy() => MenuKit.Clicked -= PlayClick;
+
+        static void NextFailure(int step) { if (D != null) D.failure = (FailureType)(((int)D.failure + step + Failures.Length) % Failures.Length); }
 
         int AircraftIndex()
         {

@@ -124,16 +124,17 @@ namespace FlightSim.UI
             }
 
             /// <summary>Label, a − button, the value, a + button.</summary>
-            public void Stepper(string label, Func<string> value, Action minus, Action plus)
+            public void Stepper(string label, Func<string> value, Action minus, Action plus, string minusSign = "−", string plusSign = "+", string help = null)
             {
                 var row = Row(label);
-                var m = MakeButton(row, "−", () => { minus(); Refresh(); }, ButtonColour, TextColour);
+                var m = MakeButton(row, minusSign, () => { minus(); Refresh(); }, ButtonColour, TextColour);
                 m.gameObject.AddComponent<LayoutElement>().preferredWidth = 110;
                 var v = NewText(row, "", 38, TextColour, FontStyles.Bold, TextAlignmentOptions.Center);
                 v.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
-                var p = MakeButton(row, "+", () => { plus(); Refresh(); }, ButtonColour, TextColour);
+                var p = MakeButton(row, plusSign, () => { plus(); Refresh(); }, ButtonColour, TextColour);
                 p.gameObject.AddComponent<LayoutElement>().preferredWidth = 110;
                 refreshers.Add(() => v.text = value());
+                if (help != null) Help(help);
             }
 
             void Help(string text)

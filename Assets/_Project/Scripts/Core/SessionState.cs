@@ -26,13 +26,13 @@ namespace FlightSim.Core
         public bool snapTurn = true;
         public float snapTurnDegrees = 45f;
         public bool smoothMove;             // left-stick walking; off by default (report: point-and-teleport for comfort)
-        [Range(0, 1)] public float masterVolume = 1f;
+        [Range(0, 1)] public float masterVolume = 0.7f;
         public bool haptics = true;
 
         [Header("Scenario")]
         public string scenarioId = "guided";   // "guided" (walkthrough) or "free" (no guide), set in the Selection Menu
         public string weather = "clear";
-        public FailureType failure = FailureType.None;
+        public FailureType failure = FailureType.None;   // happens in the air (AeroSimVR FailureScenario), set in the Selection Menu
         public TimeOfDay timeOfDay = TimeOfDay.Day;
 
         [Header("View")]

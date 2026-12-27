@@ -348,7 +348,7 @@ namespace AeroSimVR.Avionics
                 string sb = s.speedBrake > 0.02f ? (s.speedBrake < 0.98f ? "SB TRANS" : "SPD BRK") : "";
                 SetText(configText, string.Join("\n", System.Array.FindAll(new[] { gear, flaps, sb, brk, nws, wing, flight.PostStall ? "HI ALPHA" : "" }, x => x.Length > 0)));
                 if (damage == null) damage = flight.GetComponent<AircraftDamage>();
-                string warn = !string.IsNullOrEmpty(PriorityWarning) ? PriorityWarning : damage != null && damage.TyresHot ? "ROTATE" : s.stallWarning ? "STALL" : s.loadFactor > (flight.config != null ? flight.config.positiveGLimit : 7.5f) ? "OVER G" :
+                string warn = !string.IsNullOrEmpty(PriorityWarning) ? PriorityWarning : damage != null && damage.Notice.Length > 0 ? damage.Notice : damage != null && damage.TyresHot ? "ROTATE" : s.stallWarning ? "STALL" : s.loadFactor > (flight.config != null ? flight.config.positiveGLimit : 7.5f) ? "OVER G" :
                               damage != null && damage.AnyDamage ? "DAMAGE" : s.afterburner ? "AB" : "";
                 SetText(warningText, warn);
             }

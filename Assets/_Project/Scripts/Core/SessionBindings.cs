@@ -11,7 +11,7 @@ namespace FlightSim.Core
     /// <summary>
     /// Connects SessionState to the running systems (report §2.3: one persistent object holding calibration, comfort
     /// settings, scenario, view and aircraft state). Settings flow out (comfort → XR rig, volume → audio, haptics →
-    /// walkthrough, seat offset → SeatAdjuster); live state flows back in (seat offset, engines running, airborne).
+    /// walkthrough, seat offset → SeatAdjuster, failure → FailureScenario on the jet); live state flows back in (seat offset, engines running, airborne).
     /// Created automatically like SessionState; nothing to add to a scene.
     /// </summary>
     public sealed class SessionBindings : MonoBehaviour
@@ -20,6 +20,7 @@ namespace FlightSim.Core
 
         const float Interval = 0.5f;
         float next;
+        float volume = -1f;             // level last seen on both sides
         string applied = "";            // snapshot of the settings last pushed out
         SeatAdjuster seat;
         bool seatRestored;
@@ -61,8 +62,9 @@ namespace FlightSim.Core
             if (session == null) return;
             var d = session.Data;
 
-            string snapshot = d.snapTurn + "|" + d.snapTurnDegrees + "|" + d.smoothMove + "|" + d.masterVolume + "|" + d.haptics;
+            string snapshot = d.snapTurn + "|" + d.snapTurnDegrees + "|" + d.smoothMove + "|" + d.haptics;
             if (snapshot != applied && ApplySettings(d)) applied = snapshot;
+            SyncVolume(d);
             SyncSeat(d);
             ReadAircraftState(d);
         }
@@ -70,8 +72,6 @@ namespace FlightSim.Core
         /// <summary>Pushes settings out. Returns false while the rig is not loaded yet (tries again later).</summary>
         bool ApplySettings(SessionData d)
         {
-            AudioListener.volume = Mathf.Clamp01(d.masterVolume);
-
             var guide = WalkthroughGuide.Instance;
             if (guide != null) guide.hapticAmplitude = d.haptics ? 0.35f : 0f;
 
@@ -85,6 +85,33 @@ namespace FlightSim.Core
                 snap.turnAmount = Mathf.Clamp(d.snapTurnDegrees, 15f, 90f);
             return managers.Length > 0;
         }
+
+        /// <summary>Back to the main menu; waits while the worlds are being swapped, because SceneFlow ignores a call then.</summary>
+        static System.Collections.IEnumerator Leave()
+        {
+            while (SceneFlow.Busy) yield return null;
+            if (SessionControls.Exit == null) yield break;      // pressed twice
+            SessionControls.Exit = null;
+            SceneFlow.Instance.GoTo(SceneFlow.MainMenu);
+        }
+
+        /// <summary>One volume for the settings menu and the pause board: whichever changed last wins.</summary>
+        void SyncVolume(SessionData d)
+        {
+            if (volume < 0f) d.masterVolume = SessionControls.Volume;      // at the start the last level the player set, not an older save
+            else if (!Mathf.Approximately(d.masterVolume, volume)) SessionControls.Volume = Mathf.Clamp01(d.masterVolume);
+            else if (!Mathf.Approximately(SessionControls.Volume, volume)) d.masterVolume = SessionControls.Volume;
+            volume = d.masterVolume;
+        }
+
+        static FailureKind KindOf(FailureType f) => f switch
+        {
+            FailureType.EngineFailure => FailureKind.Engine,
+            FailureType.HydraulicFailure => FailureKind.Hydraulics,
+            FailureType.ElectricalFailure => FailureKind.Electrical,
+            FailureType.ControlSurfaceJam => FailureKind.ControlJam,
+            _ => FailureKind.None,
+        };
 
         /// <summary>Seat offset: restore the saved one once the jet's SeatAdjuster exists, then keep the session updated.</summary>
         void SyncSeat(SessionData d)
@@ -103,6 +130,9 @@ namespace FlightSim.Core
         {
             if (systems == null) { systems = FindFirstObjectByType<AircraftSystems>(); if (systems != null) flight = systems.GetComponent<FlightModel>(); }
             if (systems == null) return;
+            FailureScenario.Arm(flight, KindOf(d.failure));      // strikes once, some time after take-off
+            if (SessionControls.Exit == null && !SceneFlow.Busy && systems.gameObject.scene.name == SceneFlow.Cockpit)
+                SessionControls.Exit = () => StartCoroutine(Leave());      // button on the pause board
             d.enginesRunning = systems.EngineStateOf(0) == EngineState.Running || systems.EngineStateOf(1) == EngineState.Running;
             d.airborne = flight != null && !flight.State.onGround;
         }

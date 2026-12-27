@@ -87,20 +87,48 @@ namespace AeroSimVR.XR
         }
 
         /// <summary>Seats someone else's rig: no walking, no body collider, cockpit hands on its controllers.</summary>
-        static void PrepareSceneRig(XROrigin origin)
+        public static void PrepareSceneRig(XROrigin origin)
         {
             var character = origin.GetComponent<CharacterController>();
             if (character != null) character.enabled = false;
             foreach (var b in origin.GetComponentsInChildren<UnityEngine.XR.Interaction.Toolkit.Locomotion.LocomotionProvider>(true))
                 b.enabled = false;
+            QuietInteractors(origin);
             if (origin.GetComponentInChildren<CockpitHand>(true) != null) return;
+            foreach (var hand in new[] { Hand.Left, Hand.Right })
+            {
+                var controller = FindController(origin, hand);
+                if (controller != null) controller.gameObject.AddComponent<CockpitHand>().hand = hand;
+                else Debug.LogWarning($"[AeroSim] CockpitPilotRig: no {hand} controller found on {origin.name}.", origin);
+            }
+        }
+
+        /// <summary>The one object of a rig that follows this controller. Rigs also hold helper objects with nearly the same name
+        /// ("Left Controller Teleport Stabilized Origin"), so the tracked one wins and otherwise the one nearest to the root.</summary>
+        public static Transform FindController(XROrigin origin, Hand hand)
+        {
+            string side = hand == Hand.Left ? "left" : "right"; Transform best = null; int bestScore = int.MaxValue;
             foreach (var t in origin.GetComponentsInChildren<Transform>(true))
             {
                 string n = t.name.ToLowerInvariant();
-                if (!n.Contains("controller") || n.Contains("visual") || n.Contains("model") || n.Contains("interactor")) continue;
-                if (n.Contains("left")) t.gameObject.AddComponent<CockpitHand>().hand = Hand.Left;
-                else if (n.Contains("right")) t.gameObject.AddComponent<CockpitHand>().hand = Hand.Right;
+                if (!n.Contains(side) || !n.Contains("controller")) continue;
+                if (n.Contains("visual") || n.Contains("model") || n.Contains("interactor") || n.Contains("stabilized") || n.Contains("attach")) continue;
+                int depth = 0; for (var p = t; p != null && p != origin.transform; p = p.parent) depth++;
+                int score = depth + (t.GetComponent<TrackedPoseDriver>() != null ? 0 : 1000);
+                if (score < bestScore) { best = t; bestScore = score; }
             }
+            return best;
+        }
+
+        /// <summary>Switches off the pointing, grabbing and teleport beams of someone else's rig: in the cockpit and on the walk to
+        /// the jet the sticks and triggers have other work, and a beam would show up with every push of a thumbstick.</summary>
+        public static void QuietInteractors(XROrigin origin)
+        {
+            // This one (from the XRI samples, so known by name only) would switch the teleport beam on again.
+            foreach (var b in origin.GetComponentsInChildren<MonoBehaviour>(true))
+                if (b != null && b.GetType().Name == "ControllerInputActionManager") b.enabled = false;
+            foreach (var i in origin.GetComponentsInChildren<UnityEngine.XR.Interaction.Toolkit.Interactors.XRBaseInteractor>(true))
+                if (i.GetComponent<TrackedPoseDriver>() != null) i.enabled = false; else i.gameObject.SetActive(false);
         }
 
         XROrigin BuildRig()
