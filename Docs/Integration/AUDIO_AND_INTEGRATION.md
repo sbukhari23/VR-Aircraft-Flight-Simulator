@@ -21,8 +21,9 @@
 
 ## 2. Spatial audio (report §3.2.3)
 
-All sources are 3D (`spatialBlend` 1, `spatialize` on, so HRTF applies once the Meta XR Audio spatializer is selected
-in Project Settings › Audio). Own-aircraft sources have Doppler off; the fly-by aircraft has it on.
+All sources are 3D (`spatialBlend` 1, `spatialize` on). The **Meta XR Audio SDK** (`com.meta.xr.sdk.audio` 209.0.0,
+from Meta's scoped registry) is installed and selected in Project Settings › Audio › Spatializer Plugin, so every source
+gets HRTF spatialisation. Own-aircraft sources have Doppler off; the fly-by aircraft has it on.
 
 | Component | Layer | Driven by | Behaviour |
 |---|---|---|---|
@@ -73,8 +74,21 @@ File: `%USERPROFILE%\AppData\LocalLow\NUST SEECS BESE-14-A\VR Aircraft Flight Si
 | `enginesRunning`, `airborne` | jet → session | `AircraftSystems`, `FlightModel` |
 
 Settings apply within 0.5 s of changing, also to controllers that are not tracked yet.
-**Not wired yet (no consumer):** `aircraftId` (needs the Selection Menu to pick FA-18 or F-22), `scenarioId`,
-`weather`, `failure`.
+**Not wired yet (no consumer):** `scenarioId`, `weather`, `failure` (waiting for scenario/failure support and the
+Selection Menu).
+
+### Aircraft choice (`AircraftCatalog` + `AircraftSelector`)
+
+`Resources/FlightSim/AircraftCatalog.asset` lists the jets the player can choose: `FA18Inspired` (default) and
+`F22Inspired`. When the Cockpit scene loads, `AircraftSelector` spawns the jet named in `SessionState.Data.aircraftId`
+in place of the scene's F/A-18 (same pose, auto-seat off) and points Akhtar's `EnvironmentSwitch` at it. The Cockpit
+scene file is not changed. Both jets work with the walkthrough (same control names).
+
+```csharp
+// Selection Menu: list catalog.aircraft (displayName), then on choice:
+FlightSim.Core.SessionState.Instance.Data.aircraftId = "F22Inspired";
+FlightSim.Core.SceneFlow.Instance.EnterEnvironment(FlightSim.Core.SceneFlow.Airport);
+```
 
 ---
 
@@ -138,6 +152,7 @@ takeoff tutorial, voice narration, translations.
 | `walkthrough` → `walkthrough-viewpoints` | Airport set-up, then the full guided walkthrough (on top of Akhtar's `env-airport`) |
 | `integration-jets` | Merge of `walkthrough-viewpoints` with Mustafa's `flight/jets-fa18-f22`: no conflicts, walkthrough unchanged |
 | `session-bindings` | SessionBindings, fly-by aircraft in the Airport scene (`Audio` root object), this documentation and the test plan |
+| `audio-spatializer` | Meta XR Audio SDK as spatializer, aircraft choice (catalog + selector) |
 
 Compile fixes made for Unity 6000.6 in Mustafa's module: `GetInstanceID` → `GetHashCode` (grab tie-break),
 `enableWordWrapping` → `textWrappingMode`.

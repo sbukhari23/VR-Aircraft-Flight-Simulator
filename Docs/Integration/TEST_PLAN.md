@@ -57,7 +57,8 @@ Run in order. **E** = verified in the Editor (27 Dec 2026), **Q** = must be chec
 | A9 | Fly-by (FlightTest scene) | Pitch about ×1.78 approaching, ×0.70 receding | ✅ E |
 | A9b | Fly-by (Airport scene) | Passes the apron 169 m away at 60 m, clearly audible (about 0.24) | ✅ E |
 | A10 | Pressurization | Silent cold; quiet hiss with APU; louder in a climb; silent with canopy open | ✅ E |
-| A11 | Spatialisation on Quest | Sounds come from the right direction with the Meta XR Audio spatializer | ☐ Q |
+| A11 | Spatializer | Meta XR Audio installed and selected; sources play with spatialize on | ✅ E |
+| A12 | Spatialisation on Quest | Sounds come from the right direction (HRTF) | ☐ Q |
 
 ### 3.2 SessionState, SceneFlow, SessionBindings (`Assets/_Project/Scripts/Core/`)
 
@@ -72,6 +73,7 @@ Run in order. **E** = verified in the Editor (27 Dec 2026), **Q** = must be chec
 | S7 | Volume / haptics | Master volume 100→50%; walkthrough vibration off | ✅ E |
 | S8 | Seat offset | SeatAdjuster offset copied into the session and restored next run | ✅ E |
 | S9 | Aircraft state | enginesRunning / airborne / view kept up to date | ✅ E |
+| S10 | Aircraft choice | `aircraftId = F22Inspired` → F-22 parked at the stand, player standing on the apron, boarding and walkthrough work on it; default stays F/A-18 | ✅ E (auto-seat bug found and fixed) |
 
 ### 3.3 Quest-only checks
 
@@ -140,4 +142,4 @@ for more than 60 s or feels unwell (then stop immediately).
 | K3 | Jet paint and canopy show white/cyan speckles in the Editor | Mustafa / Akhtar | Reported |
 | K4 | `GearAnimator.cs:59` NullReferenceException once, in a broken Editor session | Mustafa | Not reproduced |
 | K5 | Placeholder sounds (wind, warnings, ambience, radio, hiss, chime) | Muneeb | Replace with recordings, same file names |
-| K6 | Settings have no UI yet (values only change in code / session file) | UI (Sohaib Sarwar) | Waiting for the settings screen |
+| K6 | Settings and aircraft choice have no UI yet (values only change in code / session file) | UI (Sohaib Sarwar) | Waiting for the Settings and Selection screens |

@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 418906b41e4f482449d6874b2c775d42, type: 3}
+  m_Name: AircraftCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::FlightSim.Core.AircraftCatalog
+  aircraft:
+  - id: FA18Inspired
+    displayName: F/A-18 (FA18-Inspired)
+    prefab: {fileID: 1234536218553859771, guid: 8d31c77feef709f488d136a278accb29, type: 3}
+  - id: F22Inspired
+    displayName: F-22A (F22-Inspired)
+    prefab: {fileID: 2794336003627045676, guid: ada6ce14ce4ca9143aaf9efb6f3d5bdb, type: 3}
