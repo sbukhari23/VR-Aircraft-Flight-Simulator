@@ -20,11 +20,51 @@ namespace FlightSim.EnvironmentTools
             EditorUtility.SetDirty(m);
         }
 
+        /// <summary>
+        /// Bumps that match the colour texture, and slow light and dark patches (much larger than one tile) that hide the repetition.
+        /// </summary>
+        public static void AddRelief(Material m, string normalMap, float patchMetres)
+        {
+            if (normalMap != null)
+            {
+                m.SetTexture("_BumpMap", Get(normalMap));   // follows the tiling of the colour texture
+                m.SetFloat("_BumpScale", 1f);
+                m.EnableKeyword("_NORMALMAP");
+            }
+            if (patchMetres > 0f)
+            {
+                m.SetTexture("_DetailAlbedoMap", Get("Ground_Patches"));
+                m.SetTextureScale("_DetailAlbedoMap", Vector2.one / patchMetres);
+                m.EnableKeyword("_DETAIL_MULX2");
+            }
+            EditorUtility.SetDirty(m);
+        }
+
+        [MenuItem("Flight Sim/Environment/Add Surface Relief")]
+        public static void AddRelief()
+        {
+            Material Load(string name) => AssetDatabase.LoadAssetAtPath<Material>(AirportLayoutBuilder.Folder + "/Materials/" + name + ".mat");
+            AddRelief(Load("Airport_Concrete"), "Ground_Concrete_Normal", 170f);
+            AddRelief(Load("Airport_Asphalt"), "Ground_Asphalt_Normal", 130f);
+            AddRelief(Load("Airport_Grass"), null, 610f);
+            AddRelief(Load("Airport_Metal"), "Metal_Corrugated_Normal", 0f);
+            // Normal maps need tangents. MeshKit adds them to new meshes; this is for meshes saved before.
+            foreach (string name in new[] { "Ground_Apron", "Ground_Runway", "Ground_Taxiway_A", "Ground_Taxiway_B", "Ground_Taxiway_C", "Ground_Taxiway_Parallel", "Hangar", "Warehouse" })
+            {
+                var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(AirportLayoutBuilder.Folder + "/Meshes/" + name + ".asset");
+                mesh.RecalculateTangents();
+                EditorUtility.SetDirty(mesh);
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Environment] Surface relief added.");
+        }
+
         [MenuItem("Flight Sim/Environment/Redraw Generated Textures")]
         static void RedrawAll()
         {
             foreach (string name in new[] { "Ground_Grass", "Ground_Concrete", "Ground_Asphalt", "Metal_Corrugated", "Palette_Props", "Palette_PropsGlow", "Palette_Lamps",
-                "Terrain_Fields", "Terrain_Forest", "Terrain_Rock", "Terrain_Snow" })
+                "Terrain_Fields", "Terrain_Forest", "Terrain_Rock", "Terrain_Snow",
+                "Ground_Concrete_Normal", "Ground_Asphalt_Normal", "Metal_Corrugated_Normal", "Ground_Patches" })
                 Draw(name);
             Debug.Log("[Environment] Textures redrawn.");
         }
@@ -41,24 +81,26 @@ namespace FlightSim.EnvironmentTools
             string path = FolderOf(name) + "/" + name + ".png";
             AirportLayoutBuilder.EnsureFolder(FolderOf(name));
 
-            bool palette = name.StartsWith("Palette");
+            bool palette = name.StartsWith("Palette"), normal = name.EndsWith("_Normal");
             int size = palette ? 16 : name == "Terrain_Fields" ? 1024 : 512;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             var pixels = new Color[size * size];
             for (int y = 0; y < size; y++)
                 for (int x = 0; x < size; x++)
-                    pixels[y * size + x] = Pixel(name, x, y, size);
+                    pixels[y * size + x] = normal ? Bump(name, x, y, size) : Pixel(name, x, y, size);
             tex.SetPixels(pixels);
             File.WriteAllBytes(path, tex.EncodeToPNG());
             UnityEngine.Object.DestroyImmediate(tex);
             AssetDatabase.ImportAsset(path);
 
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            if (normal) importer.textureType = TextureImporterType.NormalMap;
+            if (name == "Ground_Patches") importer.sRGBTexture = false;   // 0.5 means unchanged
             importer.maxTextureSize = size < 32 ? 32 : size;
             importer.wrapMode = palette ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
             importer.filterMode = palette ? FilterMode.Point : FilterMode.Trilinear;
             importer.mipmapEnabled = !palette;
-            if (!palette) importer.alphaSource = TextureImporterAlphaSource.None;
+            if (!palette && !normal) importer.alphaSource = TextureImporterAlphaSource.None;
             importer.anisoLevel = palette ? 0 : 4;
             if (palette) importer.textureCompression = TextureImporterCompression.Uncompressed;
             else importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings
@@ -85,6 +127,8 @@ namespace FlightSim.EnvironmentTools
                     return Grey(c);
                 case "Ground_Asphalt":
                     return Grey(0.72f + 0.35f * Fbm(u, v, 8, 6, 3));
+                case "Ground_Patches":
+                    return Grey(0.5f + 0.95f * (Fbm(u, v, 3, 6, 51) - 0.5f));
                 case "Metal_Corrugated":   // 2 m tile, ribs every 0.25 m, panel seam every 2 m
                     float rib = Mathf.Sin(u * Mathf.PI * 2f * 8f);
                     float s = 0.88f + 0.1f * rib + 0.05f * (Fbm(u, v, 4, 4, 4) - 0.5f);
@@ -100,6 +144,34 @@ namespace FlightSim.EnvironmentTools
                 case "Palette_Props": return Props[CellIndex(u, v)];
                 case "Palette_PropsGlow": return CellIndex(u, v) == MeshKit.Glass ? new Color(1f, 0.78f, 0.45f) : Color.black;   // lit windows
                 case "Palette_Lamps": return Lamps[Mathf.Min(CellIndex(u, v), Lamps.Length - 1)];
+                default: throw new ArgumentException("Unknown texture " + name);
+            }
+        }
+
+        // ---------- Normal maps: the slope of a height in metres ----------
+
+        static Color Bump(string name, int x, int y, int size)
+        {
+            float step = 1f / size, u = (x + 0.5f) * step, v = (y + 0.5f) * step;
+            float metres = name == "Ground_Concrete_Normal" ? 10f : name == "Ground_Asphalt_Normal" ? 8f : 2f;   // size of one tile
+            float dx = Height(name, Mathf.Repeat(u + step, 1f), v) - Height(name, Mathf.Repeat(u - step, 1f), v);
+            float dy = Height(name, u, Mathf.Repeat(v + step, 1f)) - Height(name, u, Mathf.Repeat(v - step, 1f));
+            float run = 2f * step * metres;
+            Vector3 n = new Vector3(-dx / run, -dy / run, 1f).normalized;
+            return new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f, 1f);
+        }
+
+        static float Height(string name, float u, float v)
+        {
+            switch (name)
+            {
+                case "Ground_Concrete_Normal":   // same joints as the colour texture, rounded and 1.5 cm deep, in slightly uneven slabs
+                    float ju = Mathf.Abs(Mathf.Repeat(u * 2f, 1f) - 0.5f), jv = Mathf.Abs(Mathf.Repeat(v * 2f, 1f) - 0.5f);
+                    float joint = Mathf.InverseLerp(0.488f, 0.497f, Mathf.Max(ju, jv));
+                    return 0.05f * Fbm(u, v, 6, 3, 2) + 0.006f * Fbm(u, v, 96, 2, 6) - 0.015f * Mathf.SmoothStep(0f, 1f, joint);
+                case "Ground_Asphalt_Normal": return 0.05f * Fbm(u, v, 8, 3, 3) + 0.012f * Fbm(u, v, 128, 2, 7);
+                case "Metal_Corrugated_Normal":   // ribs every 0.25 m, 2.4 cm deep; panel seam every 2 m
+                    return 0.012f * Mathf.Sin(u * Mathf.PI * 2f * 8f) - (v < 0.008f ? 0.006f : 0f);
                 default: throw new ArgumentException("Unknown texture " + name);
             }
         }
