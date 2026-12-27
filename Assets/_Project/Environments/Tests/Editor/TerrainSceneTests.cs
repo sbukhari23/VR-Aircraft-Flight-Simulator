@@ -117,14 +117,14 @@ namespace FlightSim.EnvironmentTests
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/AeroSimVR/Prefabs/Aircraft/FA18Inspired.prefab");
             var jet = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
             foreach (var input in jet.GetComponentsInChildren<ControllerFlightInput>()) input.enabled = false;
-            jet.transform.position = new Vector3(300f, 1.76f, 500f);
+            jet.transform.position = new Vector3(300f, 2.11f, 500f);
             var flight = jet.GetComponent<FlightModel>();
             var systems = jet.GetComponent<AircraftSystems>();
             flight.Initialise();
             Physics.SyncTransforms();
             for (float t = 0f; t < 4f; t += Dt) { systems.Step(Dt); flight.Step(Dt); physics.Simulate(Dt); }
             Assert.That(flight.State.onGround, "wheels on the runway");
-            Assert.That(jet.transform.position.y, Is.EqualTo(1.75f).Within(0.15f));
+            Assert.That(jet.transform.position.y, Is.EqualTo(2.10f).Within(0.15f));
         }
     }
 }

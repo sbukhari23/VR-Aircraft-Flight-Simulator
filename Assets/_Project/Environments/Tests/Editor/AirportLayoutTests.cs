@@ -131,7 +131,7 @@ namespace FlightSim.EnvironmentTests
             // The jet lives in the Cockpit scene (see CockpitSceneTests); put one at the same parking spot here.
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/AeroSimVR/Prefabs/Aircraft/FA18Inspired.prefab");
             var jet = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
-            jet.transform.position = new Vector3(0f, 1.76f, 0f);
+            jet.transform.position = new Vector3(0f, 2.11f, 0f);
             foreach (var input in jet.GetComponentsInChildren<ControllerFlightInput>()) input.enabled = false;
             var sys = jet.GetComponent<AircraftSystems>();
             var flight = jet.GetComponent<FlightModel>();
