@@ -42,14 +42,26 @@ namespace FlightSim.EnvironmentTests
             StringAssert.Contains("m_OcclusionCullingData: {fileID: 36300000, guid: " + guid, System.IO.File.ReadAllText("Assets/_Project/Scenes/Airport.unity"));
         }
 
-        [Test]
-        public void SmallCockpitPartsHideAtADistanceAndCastNoShadow()
+        /// <summary>The F/A-18 has its detail levels saved in the Cockpit scene; the F-22 gets them when AircraftSelector spawns it.</summary>
+        [TestCase("FA18Inspired"), TestCase("F22Inspired")]
+        public void CockpitPartsHideAtADistance(string name)
         {
             GameObject jet = Open("Cockpit").SelectMany(g => g.GetComponentsInChildren<FlightModel>()).Single().gameObject;
+            if (jet.name != name)
+            {
+                jet = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/AeroSimVR/Prefabs/Aircraft/" + name + ".prefab"), scene);
+                var apply = System.Type.GetType("FlightSim.Environments.CockpitDetail, Assembly-CSharp").GetMethod("Apply");
+                apply.Invoke(null, new object[] { jet });
+                apply.Invoke(null, new object[] { jet });   // a second call must change nothing
+            }
             Renderer[] managed = jet.GetComponentsInChildren<LODGroup>().SelectMany(g => g.GetLODs()).SelectMany(l => l.renderers).ToArray();
             Assert.That(managed.Length, Is.GreaterThan(80).And.EqualTo(managed.Distinct().Count()));
-            Assert.That(managed, Has.All.Matches<Renderer>(r => r.shadowCastingMode == ShadowCastingMode.Off));
-            Assert.That(managed.Any(r => r.name.StartsWith("Jet_") || r.name.StartsWith("Gear_")), Is.False, "the airframe is always drawn");
+            Assert.That(managed.Where(r => r.bounds.size.magnitude < 0.6f), Has.All.Matches<Renderer>(r => r.shadowCastingMode == ShadowCastingMode.Off));
+            string[] names = managed.Select(r => r.name).ToArray();
+            CollectionAssert.IsSubsetOf(new[] { "Cockpit_ConsoleL", "Cockpit_ConsoleR", "Stick_Base", "Throttle_Rail" }, names, "below the cockpit's edge");
+            CollectionAssert.DoesNotContain(names, "Cockpit_Tub", "visible from the ground");
+            CollectionAssert.DoesNotContain(names, "Cockpit_Seat", "visible from the ground");
+            Assert.That(names.Any(n => n.StartsWith("Jet_") || n.StartsWith("Gear_")), Is.False, "the airframe is always drawn");
         }
 
         [TestCase("FoveatedRenderingFeature Android")]
