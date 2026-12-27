@@ -22,6 +22,8 @@ namespace AeroSimVR.XR
 
         void Start() { flight = GetComponent<FlightModel>(); systems = GetComponent<AircraftSystems>(); }
 
+        void OnDisable() { foreach (var s in sides) if (s.text != null) s.text.gameObject.SetActive(false); }
+
         void LateUpdate()
         {
             var cam = OutsideView.Active || SessionControls.Paused ? null : Camera.main;

@@ -72,7 +72,7 @@ namespace AeroSimVR.XR
         /// otherwise a left hand made at run time listens to the right controller.</summary>
         public void Rebind()
         {
-            if (bound == hand) return;
+            if (grip == null || bound == hand) return;      // a controller that sleeps has not run Awake yet; it connects when it wakes up
             bool on = grip.enabled;
             if (on) Switch(false);
             Dispose(); Bind();
@@ -103,7 +103,12 @@ namespace AeroSimVR.XR
         }
 
         void OnEnable() { hands.Add(this); Switch(true); }
-        void OnDisable() { hands.Remove(this); ReleaseHeld(); EndPoke(); Switch(false); }
+        void OnDisable()
+        {
+            hands.Remove(this); ReleaseHeld(); EndPoke(); Switch(false);
+            if (HoverTarget != null && !HoverTarget.IsHeld && !AnyOtherHandHovers(HoverTarget)) HoverTarget.SetHovered(false);
+            HoverTarget = null; PokeTarget = null;
+        }
         void OnDestroy() => Dispose();
 
         public ControlContext Context => Held is VirtualFlightStick ? ControlContext.Stick : Held is VirtualThrottle ? ControlContext.Throttle : ControlContext.Free;

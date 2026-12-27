@@ -149,6 +149,7 @@ namespace FlightSim.Walkthrough
                 isDone = () => OnPad("View_Right"), dwellSeconds = 3f,
                 onDone = () => SetView(ViewPoint.AirportRight),
             });
+            boardStep = steps.Count;
             steps.Add(new Step
             {
                 title = "Board the jet",
@@ -170,6 +171,17 @@ namespace FlightSim.Walkthrough
             origin = FindFirstObjectByType<XROrigin>();
             startPosition = OriginPosition;
             Go(0);
+        }
+
+        int boardStep = -1, resumeStep;
+
+        /// <summary>The pilot climbed out again: asks to board, and goes on afterwards where the cockpit part stopped.</summary>
+        public void BackToBoarding()
+        {
+            if (!Running || boardStep < 0 || CurrentIndex <= boardStep) return;
+            resumeStep = CurrentIndex;
+            panel.transform.SetParent(transform, true);
+            Go(boardStep);
         }
 
         /// <summary>Ends the walkthrough now (Skip).</summary>
@@ -214,7 +226,7 @@ namespace FlightSim.Walkthrough
             if (s.isDone != null && s.isDone())
             {
                 dwell += Time.deltaTime;
-                if (dwell >= s.dwellSeconds) { s.onDone?.Invoke(); Celebrate(CurrentIndex + 1 >= steps.Count); Go(CurrentIndex + 1); }
+                if (dwell >= s.dwellSeconds) { s.onDone?.Invoke(); Celebrate(CurrentIndex + 1 >= steps.Count); Go(Mathf.Max(CurrentIndex + 1, CurrentIndex == boardStep ? resumeStep : 0)); }
             }
             else dwell = 0f;
         }

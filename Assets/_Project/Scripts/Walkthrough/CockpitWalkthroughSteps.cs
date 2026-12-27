@@ -34,7 +34,7 @@ namespace FlightSim.Walkthrough
                 {
                     title = "Centre your view",
                     body = "Sit back comfortably, as if in a real seat. Then press B on the RIGHT controller to line your view up with the pilot's eyes.",
-                    hint = "You can press B again at any time if the view feels off.",
+                    hint = "B works at any time. To get out again: left MENU button, then CLIMB OUT.",
                     isDone = Recentered,
                 },
                 new WalkthroughGuide.Step

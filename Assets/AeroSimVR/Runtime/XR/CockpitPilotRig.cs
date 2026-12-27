@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -31,7 +32,20 @@ namespace AeroSimVR.XR
         public bool BuiltRig { get; private set; }
         public SeatCalibration CreatedCalibration { get; private set; }
 
-        void Awake() { if (seatPilotOnStart) SeatPilot(); }
+        void Awake()
+        {
+            if (seatPilotOnStart) { SeatPilot(); return; }
+            var seat = GetComponent<SeatAdjuster>();
+            if (seat == null || seat.origin == null) Attend(false);      // the pilot is still on foot
+        }
+
+        /// <summary>Nobody in the seat: the thumbsticks and buttons of a pilot on foot must not work the parked jet.</summary>
+        void Attend(bool seated)
+        {
+            foreach (var b in new Behaviour[] { GetComponent<ControllerFlightInput>(), GetComponent<ContextControls>(), GetComponent<ControlHints>(), GetComponentInChildren<Avionics.HelmetDisplay>(true) })
+                if (b != null) b.enabled = seated;
+            Audio.CabinAcoustics.External = !seated;
+        }
         void Start() => WearGloves();      // also for a rig the scene seated itself
 
         /// <summary>Gives every hand in this cockpit its glove; safe to call again.</summary>
@@ -53,7 +67,7 @@ namespace AeroSimVR.XR
                 foreach (var o in FindObjectsByType<XROrigin>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
                     if (o.GetComponentInParent<CockpitPilotRig>() == null) { origin = o; break; }   // not already in another jet
             if (origin == null) { origin = BuildRig(); BuiltRig = true; }
-            else PrepareSceneRig(origin);
+            else { before = new RigMemory(origin); PrepareSceneRig(origin); }
 
             Seat(origin, eye);
             if (seat != null) seat.origin = origin;
@@ -65,8 +79,91 @@ namespace AeroSimVR.XR
                 if (hud.eye == null && origin.Camera != null) hud.eye = origin.Camera.transform;
             SeatedOrigin = origin;
             WearGloves();
+            before?.KeepChanges();
+            Attend(true);
             Debug.Log($"[AeroSim] Pilot seated in {name} ({(BuiltRig ? "built rig" : "scene XR Origin " + origin.name)}).");
             return true;
+        }
+
+        RigMemory before;
+
+        /// <summary>The pilot climbs out: the jet is left with idle throttle and the parking brake set, and the rig gets back everything
+        /// that <see cref="SeatPilot"/> changed on it (a rig that was built for the seat goes away). The pilot stands
+        /// at the given point next to the jet before the body becomes solid again: inside the cockpit it pushed the nose off the jet.
+        /// A frame later <see cref="StandAt"/> corrects for the head pose; SeatPilot seats the pilot again. False if nobody sat here.</summary>
+        public bool LeaveSeat(Vector3 ground, Quaternion facing)
+        {
+            var origin = SeatedOrigin;
+            if (origin == null) return false;
+            if (TryGetComponent(out OutsideView view)) view.Show(OutsideView.Mode.Cockpit);
+            foreach (var h in origin.GetComponentsInChildren<CockpitHand>(true))
+            {
+                h.ReleaseHeld(); h.EndPoke();
+                if (h.Glove != null) { var g = h.Glove.gameObject; h.Glove = null; Remove(g); }
+            }
+            Attend(false);
+            if (TryGetComponent(out Flight.AircraftCommandBuffer c)) { c.Throttle = 0f; c.pitch = c.roll = c.yaw = c.brake = 0f; }
+            if (TryGetComponent(out Flight.AircraftSystems systems)) systems.SetSwitch(Flight.SwitchFunction.ParkingBrake, 1);
+            if (TryGetComponent(out SeatAdjuster seat)) seat.origin = null;
+            foreach (var s in FindObjectsByType<SeatCalibration>(FindObjectsInactive.Include, FindObjectsSortMode.None)) if (s.origin == origin) s.origin = null;
+            if (BuiltRig) { origin.gameObject.SetActive(false); Remove(origin.gameObject); }
+            else before?.Restore(ground, facing);
+            before = null; SeatedOrigin = null; BuiltRig = false;
+            Debug.Log($"[AeroSim] Pilot climbed out of {name}.");
+            return true;
+        }
+
+        static void Remove(Object o) { if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }
+
+        /// <summary>Puts a standing player with the head above this point of the ground, looking along the given direction.</summary>
+        public static void StandAt(XROrigin origin, Vector3 ground, Quaternion facing)
+        {
+            var body = origin.GetComponent<CharacterController>(); bool solid = body != null && body.enabled;
+            if (solid) body.enabled = false;            // it would pull the rig back to where it was
+            origin.transform.rotation = facing;
+            if (origin.Camera != null) origin.MatchOriginUpCameraForward(Vector3.up, facing * Vector3.forward);
+            Vector3 head = origin.Camera != null ? origin.Camera.transform.position : origin.transform.position, p = origin.transform.position;
+            origin.transform.position = new Vector3(p.x + ground.x - head.x, ground.y, p.z + ground.z - head.z);
+            if (solid) body.enabled = true;
+        }
+
+        /// <summary>What a rig looked like before it was seated. Only what the seating itself changed is put back, because other
+        /// systems (controllers coming and going) keep working on the rig in the meantime.</summary>
+        sealed class RigMemory
+        {
+            readonly XROrigin origin; readonly Transform parent; readonly XROrigin.TrackingOriginMode mode; readonly float yOffset; readonly Vector3 floor;
+            readonly HashSet<CockpitHand> hands; readonly Dictionary<Object, bool> on;
+
+            public RigMemory(XROrigin o)
+            {
+                origin = o; parent = o.transform.parent; mode = o.RequestedTrackingOriginMode; yOffset = o.CameraYOffset;
+                if (o.CameraFloorOffsetObject != null) floor = o.CameraFloorOffsetObject.transform.localPosition;
+                hands = new HashSet<CockpitHand>(o.GetComponentsInChildren<CockpitHand>(true)); on = States();
+            }
+
+            Dictionary<Object, bool> States()
+            {
+                var d = new Dictionary<Object, bool>();
+                foreach (var t in origin.GetComponentsInChildren<Transform>(true)) d[t.gameObject] = t.gameObject.activeSelf;
+                foreach (var c in origin.GetComponentsInChildren<Component>(true))
+                    if (c is Behaviour b) d[b] = b.enabled; else if (c is Renderer r) d[r] = r.enabled; else if (c is Collider k) d[k] = k.enabled;
+                return d;
+            }
+
+            public void KeepChanges() { foreach (var s in States()) if (on.TryGetValue(s.Key, out bool was) && was == s.Value) on.Remove(s.Key); }
+
+            public void Restore(Vector3 ground, Quaternion facing)
+            {
+                foreach (var h in origin.GetComponentsInChildren<CockpitHand>(true)) if (!hands.Contains(h)) { h.enabled = false; Remove(h); }
+                origin.transform.SetParent(parent, true);
+                origin.CameraYOffset = yOffset; origin.RequestedTrackingOriginMode = mode;
+                if (origin.CameraFloorOffsetObject != null) origin.CameraFloorOffsetObject.transform.localPosition = floor;
+                StandAt(origin, ground, facing); Physics.SyncTransforms();
+                foreach (var s in on) if (s.Key is GameObject g && g != null) g.SetActive(s.Value);
+                foreach (var s in on)
+                    if (s.Key == null) continue;
+                    else if (s.Key is Behaviour b) b.enabled = s.Value; else if (s.Key is Renderer r) r.enabled = s.Value; else if (s.Key is Collider k) k.enabled = s.Value;
+            }
         }
 
         Transform EyeAnchor(SeatAdjuster seat)

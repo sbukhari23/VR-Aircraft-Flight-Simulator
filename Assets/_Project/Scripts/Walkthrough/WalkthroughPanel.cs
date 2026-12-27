@@ -96,6 +96,7 @@ namespace FlightSim.Walkthrough
             Vector3 right = Vector3.Cross(Vector3.up, fwd);
             transform.position = head.position + fwd * distance + right * sideOffset + Vector3.down * drop;
             transform.rotation = Quaternion.LookRotation(fwd, Vector3.up); // text faces the user
+            transform.localScale = Vector3.one * PixelsToMetres;            // it is smaller in the cockpit
         }
 
         /// <summary>Places the panel at a fixed world pose (used in the cockpit so it never blocks the HUD).</summary>

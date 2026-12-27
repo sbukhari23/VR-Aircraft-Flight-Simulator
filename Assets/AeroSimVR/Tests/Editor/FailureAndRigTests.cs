@@ -57,6 +57,38 @@ namespace AeroSimVR.Tests
             }
         }
 
+        /// <summary>Climbing out gives the rig back exactly as it was before boarding, and nobody on foot works the parked jet.</summary>
+        [TestCase("FA18Inspired"), TestCase("F22Inspired")]
+        public void ClimbingOutGivesTheRigBackAndBoardingWorksAgain(string name)
+        {
+            string path = AssetDatabase.FindAssets("t:Prefab XR Rig").Select(AssetDatabase.GUIDToAssetPath).FirstOrDefault(p => p.EndsWith("/XR Origin (XR Rig).prefab"));
+            if (path == null) Assert.Ignore("XR Interaction Toolkit Starter Assets are not in this project");
+            foreach (var o in Object.FindObjectsByType<XROrigin>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)) if (o.GetComponentInParent<CockpitPilotRig>() == null) Assert.Ignore("the open scene has a rig of its own");
+            rig = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(path)); var origin = rig.GetComponent<XROrigin>();
+            string State() => string.Join("\n", rig.GetComponentsInChildren<Transform>(true).Select(t => t.name + t.gameObject.activeSelf + string.Join(",", t.GetComponents<Component>()
+                .Where(c => c != null).Select(c => c.GetType().Name + (c is Behaviour b ? b.enabled : c is Renderer r ? r.enabled : c is Collider k && k.enabled)))));
+            string before = State(); var mode = origin.RequestedTrackingOriginMode;
+            var seat = Jet(name).GetComponent<CockpitPilotRig>(); var commands = jet.GetComponent<AircraftCommandBuffer>(); var systems = jet.GetComponent<AircraftSystems>(); systems.Initialise();
+            Assert.That(seat.LeaveSeat(Vector3.zero, Quaternion.identity), Is.False, "nobody sits there yet");
+            SeatCalibration made = null;
+            for (int i = 0; i < 2; i++)
+            {
+                Assert.That(seat.SeatPilot(), Is.True, "boarding " + i); if (seat.CreatedCalibration != null) made = seat.CreatedCalibration;
+                Assert.That(rig.transform.IsChildOf(jet.transform)); Assert.That(rig.GetComponentsInChildren<CockpitHand>(true).Length, Is.EqualTo(2)); Assert.That(jet.GetComponentsInChildren<PilotGlove>(true).Length, Is.EqualTo(2));
+                Assert.That(jet.GetComponent<ControllerFlightInput>().enabled && jet.GetComponent<ContextControls>().enabled, Is.True);
+                commands.Throttle = 0.8f; systems.SetSwitch(SwitchFunction.ParkingBrake, 0);
+                Vector3 beside = new(-4.3f, 0f, 4.1f); Assert.That(seat.LeaveSeat(beside, Quaternion.Euler(0f, 90f, 0f)), Is.True);
+                Vector3 now = origin.Camera.transform.position; Assert.That(new Vector2(now.x - beside.x, now.z - beside.z).magnitude, Is.LessThan(.01f), "never solid inside the cockpit");
+                Assert.That(rig.transform.parent, Is.Null); Assert.That(origin.RequestedTrackingOriginMode, Is.EqualTo(mode));
+                Assert.That(State(), Is.EqualTo(before)); Assert.That(jet.GetComponentsInChildren<PilotGlove>(true), Is.Empty);
+                Assert.That(jet.GetComponent<ControllerFlightInput>().enabled || jet.GetComponent<ContextControls>().enabled, Is.False);
+                Assert.That(commands.Throttle, Is.Zero); Assert.That(systems.Get(SwitchFunction.ParkingBrake), Is.EqualTo(1));
+            }
+            CockpitPilotRig.StandAt(origin, new Vector3(5f, 1f, -7f), Quaternion.Euler(0f, 90f, 0f));
+            Vector3 head = origin.Camera.transform.position; Assert.That(head.x, Is.EqualTo(5f).Within(.01f)); Assert.That(head.z, Is.EqualTo(-7f).Within(.01f)); Assert.That(rig.transform.position.y, Is.EqualTo(1f).Within(.01f));
+            AeroSimVR.Audio.CabinAcoustics.External = false; if (made != null) Object.DestroyImmediate(made.gameObject);
+        }
+
         [Test]
         public void AHelperObjectNeverStandsInForTheController()
         {

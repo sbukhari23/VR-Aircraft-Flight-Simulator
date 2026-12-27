@@ -1,7 +1,10 @@
 using System.Collections;
 using AeroSimVR.XR;
+using AeroSimVR.XR;
 using FlightSim.Core;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation;
 
 namespace FlightSim.Walkthrough
@@ -10,13 +13,21 @@ namespace FlightSim.Walkthrough
     /// Boarding point (report §2.3: "At the boarding point, one teleport enters the pilot seat").
     /// When the player teleports onto this anchor, the screen fades to black, the jet's CockpitPilotRig seats the
     /// player (it turns walking/teleport off and moves the rig to the pilot's eye), and the screen fades back in.
-    /// Uses the jet's own seating code; nothing in AeroSimVR is changed.
+    /// The pads and the stairs are taken away while the pilot is seated, so that nothing stands in the way of the jet. "CLIMB OUT"
+    /// on the pause board puts the pilot back on the ground, with pads and stairs around the jet wherever it is parked.
     /// </summary>
     [RequireComponent(typeof(TeleportationAnchor))]
     public sealed class BoardingPad : MonoBehaviour
     {
+        /// <summary>Layer that only teleport targets are on (and the only one the teleport beam looks for).</summary>
+        public const int TeleportLayer = 31;
+
         [Tooltip("Seconds for each half of the fade.")]
         public float fadeSeconds = 0.35f;
+        [Tooltip("Launch speed of the teleport arc (m/s). It reaches about v²/10 metres: 16 = 25 m, enough for every pad from its neighbours.")]
+        public float beamVelocity = 16f;
+        [Tooltip("Radius (m) in which the arc catches a pad; larger than the pad itself, so it is easy to hit from far away.")]
+        public float catchRadius = 1f;
 
         /// <summary>Raised after the player is seated in the cockpit.</summary>
         public static event System.Action Boarded;
@@ -24,6 +35,10 @@ namespace FlightSim.Walkthrough
         public static bool IsSeated { get; private set; }
 
         TeleportationAnchor anchor;
+        TeleportationAnchor[] pads = System.Array.Empty<TeleportationAnchor>();
+        Transform ground, stairs;               // parent of the pads; the steps at the cockpit
+        Vector3 groundFromJet, stairsFromGround;
+        Quaternion stairsTurn = Quaternion.identity;
         bool boarding;
 
         void Awake()
@@ -32,8 +47,48 @@ namespace FlightSim.Walkthrough
             IsSeated = false;
         }
 
-        void OnEnable() => anchor.teleporting.AddListener(OnTeleporting);
-        void OnDisable() => anchor.teleporting.RemoveListener(OnTeleporting);
+        void Start()
+        {
+            ground = transform.parent != null ? transform.parent : transform;
+            pads = ground.GetComponentsInChildren<TeleportationAnchor>(true);
+            var stand = GameObject.Find("BoardingStand");
+            if (stand != null) { stairs = stand.transform; stairsFromGround = ground.InverseTransformPoint(stairs.position); stairsTurn = Quaternion.Inverse(ground.rotation) * stairs.rotation; }
+            var jet = FindFirstObjectByType<CockpitPilotRig>();
+            if (jet != null) groundFromJet = Quaternion.Inverse(Heading(jet.transform)) * (ground.position - jet.transform.position);
+            PreparePads(pads, catchRadius);
+            foreach (var beam in FindObjectsByType<XRRayInteractor>(FindObjectsInactive.Include, FindObjectsSortMode.None)) PrepareBeam(beam, beamVelocity);
+        }
+
+        /// <summary>Easy to hit, and on a layer of their own.</summary>
+        public static void PreparePads(TeleportationAnchor[] pads, float radius)
+        {
+            foreach (var pad in pads)
+                foreach (var c in pad.GetComponentsInChildren<CapsuleCollider>(true))
+                {
+                    c.gameObject.layer = TeleportLayer;
+                    c.isTrigger = true;                         // nobody bumps into the catch area
+                    c.radius = Mathf.Max(c.radius, radius / Mathf.Max(0.01f, c.transform.lossyScale.x));
+                }
+        }
+
+        /// <summary>A longer arc that the jet and the stairs do not stop. Other beams than the teleport arc are left alone.</summary>
+        public static void PrepareBeam(XRRayInteractor beam, float velocity)
+        {
+            if (beam.lineType != XRRayInteractor.LineType.ProjectileCurve) return;
+            beam.velocity = velocity;
+            beam.raycastMask = 1 << TeleportLayer;
+            beam.raycastTriggerInteraction = QueryTriggerInteraction.Collide;
+        }
+
+        void OnEnable() { anchor.teleporting.AddListener(OnTeleporting); SceneManager.activeSceneChanged += OnWorldChanged; }
+        void OnDisable() { anchor.teleporting.RemoveListener(OnTeleporting); SceneManager.activeSceneChanged -= OnWorldChanged; }
+        void OnDestroy() { SessionControls.ClimbOut = null; if (stairs != null) Destroy(stairs.gameObject); }
+
+        /// <summary>In the air over the terrain the tour is over.</summary>
+        void OnWorldChanged(Scene from, Scene to)
+        {
+            if (to.name == SceneFlow.Terrain && WalkthroughGuide.Instance != null && WalkthroughGuide.Instance.Running) WalkthroughGuide.Instance.Stop();
+        }
 
         void OnTeleporting(TeleportingEventArgs args) => Board();
 
@@ -43,10 +98,18 @@ namespace FlightSim.Walkthrough
             if (!boarding && !IsSeated) StartCoroutine(BoardRoutine());
         }
 
+        /// <summary>Takes the pilot out of the parked jet and back to this pad.</summary>
+        public void GetOut()
+        {
+            if (!boarding && IsSeated) StartCoroutine(GetOutRoutine());
+        }
+
+        static ScreenFader Fader => SceneFlow.Instance != null ? SceneFlow.Instance.GetComponent<ScreenFader>() : null;
+
         IEnumerator BoardRoutine()
         {
             boarding = true;
-            var fader = SceneFlow.Instance != null ? SceneFlow.Instance.GetComponent<ScreenFader>() : null;
+            var fader = Fader;
             if (fader != null) yield return fader.Fade(1f, fadeSeconds);
             yield return null; // let the teleport finish before moving the rig again
 
@@ -57,14 +120,81 @@ namespace FlightSim.Walkthrough
             if (seated)
             {
                 IsSeated = true;
+                KeepWith(rig.gameObject.scene);
+                ShowGround(false);
+                SessionControls.ClimbOut = GetOut;
                 var session = SessionState.Instance;
                 if (session != null) session.Data.view = ViewPoint.Cockpit;
                 Boarded?.Invoke();
+                yield return null; yield return null;           // the head pose arrives first
+                var seat = FindFirstObjectByType<SeatCalibration>();
+                if (seat != null) seat.Recenter();
             }
 
             yield return null;
             if (fader != null) yield return fader.Fade(0f, fadeSeconds);
             boarding = false;
+        }
+
+        IEnumerator GetOutRoutine()
+        {
+            boarding = true;
+            var fader = Fader;
+            if (fader != null) yield return fader.Fade(1f, fadeSeconds);
+            var rig = FindFirstObjectByType<CockpitPilotRig>();
+            var player = rig != null ? rig.SeatedOrigin : null;
+            if (player != null) GatherAround(rig.transform);
+            Quaternion facing = ground.rotation * Quaternion.Euler(0f, 90f, 0f);
+            if (player != null && rig.LeaveSeat(transform.position, facing))
+            {
+                IsSeated = false;
+                SessionControls.ClimbOut = null;
+                ShowGround(true);
+                yield return null;                              // the head pose for standing arrives first
+                CockpitPilotRig.StandAt(player, transform.position, facing);
+                var session = SessionState.Instance;
+                if (session != null) session.Data.view = ViewPoint.AirportLeft;
+                if (WalkthroughGuide.Instance != null) WalkthroughGuide.Instance.BackToBoarding();
+            }
+            yield return null;
+            if (fader != null) yield return fader.Fade(0f, fadeSeconds);
+            boarding = false;
+        }
+
+        static Quaternion Heading(Transform jet)
+        {
+            Vector3 f = Vector3.ProjectOnPlane(jet.forward, Vector3.up);
+            return f.sqrMagnitude > 0.01f ? Quaternion.LookRotation(f) : Quaternion.identity;
+        }
+
+        /// <summary>Pads and stairs stay loaded with the jet when the airport is swapped for the terrain.</summary>
+        void KeepWith(Scene scene)
+        {
+            if (ground.parent == null && ground.gameObject.scene != scene) SceneManager.MoveGameObjectToScene(ground.gameObject, scene);
+            if (stairs == null) return;
+            stairs.SetParent(null, true);
+            if (stairs.gameObject.scene != scene) SceneManager.MoveGameObjectToScene(stairs.gameObject, scene);
+        }
+
+        /// <summary>The same places around the jet as at the start, wherever it stands now.</summary>
+        void GatherAround(Transform jet)
+        {
+            Quaternion turn = Heading(jet);
+            Vector3 at = jet.position + turn * groundFromJet, beside = jet.position + turn * new Vector3(-4.3f, 0f, 4.1f);
+            if (Physics.Raycast(beside, Vector3.down, out var hit, 8f, ~(1 << TeleportLayer), QueryTriggerInteraction.Ignore)) at.y = hit.point.y;
+            ground.SetPositionAndRotation(at, turn);
+            if (stairs != null) stairs.SetPositionAndRotation(ground.TransformPoint(stairsFromGround), turn * stairsTurn);
+        }
+
+        void ShowGround(bool on)
+        {
+            foreach (var pad in pads)
+            {
+                if (pad == null) continue;
+                pad.enabled = on;
+                foreach (Transform part in pad.transform) part.gameObject.SetActive(on);
+            }
+            if (stairs != null) stairs.gameObject.SetActive(on);
         }
     }
 }

@@ -492,6 +492,7 @@ namespace AeroSimVR.Flight
         /// </summary>
         void Judge(Collision c)
         {
+            if (c.collider is CharacterController) return;      // somebody on foot bumps into the jet
             impactSpeeds.Clear(); scrapeTimer = 0.3f; var body = Flight != null ? Flight.Body : null;
             if (Crashed) { Settle(body, 1f); return; }
             float now = Time.time, belly = 0f, hardest = 0f;

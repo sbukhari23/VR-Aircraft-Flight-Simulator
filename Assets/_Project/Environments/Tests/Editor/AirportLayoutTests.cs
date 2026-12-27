@@ -125,6 +125,22 @@ namespace FlightSim.EnvironmentTests
             Assert.That(stand.GetComponentsInChildren<Collider>(), Is.Empty, "not solid: the wing passes over it when taxiing");
         }
 
+        /// <summary>Every pad of the walk-around can be reached from the one before with an easy throw of the teleport arc.</summary>
+        [Test]
+        public void WalkAroundPadsAreWithinReach()
+        {
+            Transform Pad(string n) => Find("Walkthrough/" + n).transform;
+            var tour = new[] { "View_Front", "View_Left", "View_Rear", "View_Right", "Board_Stand" }.Select(Pad).ToArray();
+            var board = tour[4].GetComponents<MonoBehaviour>().First(b => b.GetType().Name == "BoardingPad");
+            float v = new SerializedObject(board).FindProperty("beamVelocity").floatValue;
+            for (int i = 1; i < tour.Length; i++)
+            {
+                float far = Vector3.Distance(tour[i - 1].position, tour[i].position);
+                Assert.That(far, Is.LessThan(v * v / 9.8f * 0.7f), tour[i].name + " with room to spare");      // 45 degrees reaches v*v/g
+            }
+            foreach (var pad in tour) Assert.That(Mathf.Abs(pad.position.x) > 8f || Mathf.Abs(pad.position.z) > 12f || pad == tour[4], Is.True, pad.name + " is clear of the jet");
+        }
+
         [Test]
         public void JetSettlesTaxisAndTakesOff()
         {
