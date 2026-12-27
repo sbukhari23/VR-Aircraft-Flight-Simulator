@@ -87,6 +87,16 @@ Run in order. **E** = verified in the Editor (27 Dec 2026), **Q** = must be chec
 
 ---
 
+### 3.4 Menus (`Assets/_Project/Scripts/UI/`)
+
+| Test | Steps | Expected | Result (editor, 2026-12-27) |
+|---|---|---|---|
+| M1 Main menu | Play MainMenu | Panel readable in front of the player | Pass |
+| M2 Settings saved | Smooth, angle -, Walk On, Volume -2, Vibration Off | Session: smooth, 30 deg, smoothMove, 0.8, haptics off; written to session.json; panel shows 30 deg / 80% | Pass |
+| M3 Back and Start | Back -> Start flight | Selection menu loads | Pass |
+| M4 Selection -> Fly | F-22, Dusk, Free flight -> Fly | Airport + Cockpit loaded, F-22 spawned, dusk sun, no walkthrough, 0 errors | Pass |
+| M5 Headset | Point and pull trigger on every button | Ray hits, click sound, readable at arm's length | To do on Quest |
+
 ## 4. Real-user validation (XR guideline: validate with the user)
 
 **Who:** at least 3 people outside the team, ideally one who has never used VR.

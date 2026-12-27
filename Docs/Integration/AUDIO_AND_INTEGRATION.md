@@ -143,7 +143,16 @@ takeoff tutorial, voice narration, translations.
 
 ---
 
-## 6. Integration history
+## 6. Main menu, selection and settings
+
+Scenes: `MainMenu.unity` -> `SelectionMenu.unity` -> Airport (through `SceneFlow`). Scripts in `Assets/_Project/Scripts/UI/`.
+
+- `MenuKit.cs`: builds world-space XR canvases in code (page, text, button, segmented choice, stepper). Ray + trigger via `TrackedDeviceGraphicRaycaster` and `XRUIInputModule`. Panel is world-locked 2 m in front of the player; buttons are 84 px tall (large targets); the selected option is amber.
+- `MainMenuScreen.cs`: Start flight, Settings, Quit. Settings: Turning (Snap/Smooth), Snap angle (15-90 deg), Walk with stick (Off = teleport only), Volume (0-100%), Vibration, Reset seat position. Every change is written to `SessionState` and saved at once; `SessionBindings` applies it in the next scene.
+- `SelectionMenuScreen.cs`: Aircraft (from `AircraftCatalog`), Time of day (Day/Dusk), Mode (Guided start / Free flight). Fly saves and calls `SceneFlow.EnterEnvironment(Airport)`. Free flight sets `scenarioId = "free"` and `WalkthroughGuide` does not start.
+- Both menu scenes use the XR Origin with locomotion turned off, so the player stands still while choosing.
+
+## 7. Integration history
 
 | Branch | Contents |
 |---|---|

@@ -30,7 +30,7 @@ namespace FlightSim.Core
         public bool haptics = true;
 
         [Header("Scenario")]
-        public string scenarioId = "free_flight";
+        public string scenarioId = "guided";   // "guided" (walkthrough) or "free" (no guide), set in the Selection Menu
         public string weather = "clear";
         public FailureType failure = FailureType.None;
         public TimeOfDay timeOfDay = TimeOfDay.Day;

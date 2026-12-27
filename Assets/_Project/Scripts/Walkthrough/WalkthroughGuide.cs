@@ -82,7 +82,10 @@ namespace FlightSim.Walkthrough
         {
             BuildAirportSteps();
             foreach (var provider in GetComponents<IWalkthroughSteps>()) provider.AddTo(this);
-            if (startOnLoad) Begin();
+            // Free flight (chosen in the Selection Menu) skips the guide; anything else, including old saves, is guided.
+            var session = SessionState.Instance;
+            bool freeFlight = session != null && session.Data.scenarioId == "free";
+            if (startOnLoad && !freeFlight) Begin();
         }
 
         // ---------------- Steps ----------------
