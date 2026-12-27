@@ -5,7 +5,7 @@ livery_bake_maps.py), keeps the panel-line grooves from the current normal map (
 intake/nozzle texels from the original grey paint, and writes a new base colour. All schemes are original designs
 made for this project: no insignia, national markings, unit markings or anything taken from a real aircraft or game.
 
-    python livery_paint.py <scheme> [out.png]       schemes: splinter, display, aggressor
+    python livery_paint.py <scheme> [out.png]       schemes: ember (current), splinter, display, aggressor
 Without out.png it writes the Unity texture Art/Aircraft/FA18Inspired/Textures/FA18Inspired_BaseColor.png.
 Blender coordinates: nose -Y (tip at y -9.4), up +Z, pilot's left +X, metres.
 """
@@ -80,12 +80,12 @@ class Parts:
         self.up, self.down = n[..., 2], -n[..., 2]
         self.under = smooth(-0.15, -0.55, n[..., 2])                       # 1 on down-facing skin
         self.fin = (z > 0.75) & (ax > 0.75) & (ax < 2.4) & (y > 2.2)           # canted fins and rudders
-        self.wing = (ax > 1.75) & (z < 0.45) & (y > -1.2) & (y < 4.6)          # wings, flaps, ailerons, tip rails
+        self.wing = (ax > 1.95) & (z < 0.45) & (y > -0.5) & (y < 4.6)          # wings, flaps, ailerons, tip rails
         self.stab = (ax > 0.9) & (y > 4.9) & (z < 0.3)
-        self.radome = y < -8.45
+        self.radome = y < -7.65; self.store = (z < -0.20) | (ax > 6.42)
         # anti-glare panel on the deck ahead of the windscreen (up-facing, tapers toward the nose)
-        self.antiglare = (y > -8.45) & (y < -6.25) & (self.up > 0.45) & (ax < 0.12 + 0.12 * (y + 8.45))
-        self.y_fin_le = 3.4 + 0.855 * (z - 0.48)                               # fin leading edge at height z
+        self.antiglare = (y > -7.65) & (y < -6.2) & (self.up > 0.45) & (ax < 0.20 + 0.10 * (y + 7.65))
+        self.y_fin_le = 3.5 + 0.992 * (z - 0.40)                               # fin leading edge at height z
         # the fins cant 20° outward, so their inner faces point slightly down: keep them in the upper scheme
         self.under = self.under * (~self.fin)
 
@@ -145,7 +145,45 @@ def scheme_aggressor(p, n, P):
     return col
 
 
-SCHEMES = {"splinter": scheme_splinter, "display": scheme_display, "aggressor": scheme_aggressor}
+def scheme_ember(p, n, P):
+    """"Ember Wake" (2026-12-25), our own design: graphite upper sides in long sawtooth facets, pale underside, light
+    edge strips like radar-absorbing paint, and fins that burn from dark roots to ember-orange facets at the tips."""
+    def tri(v, w): return np.abs((v / w) % 2.0 - 1.0)
+    f = np.float32
+    graphite, slate, steel, pale, edge = (0.185, 0.200, 0.222), (0.300, 0.322, 0.350), (0.425, 0.452, 0.485), (0.600, 0.625, 0.650), (0.500, 0.520, 0.540)
+    ember, amber, deep = (0.930, 0.330, 0.045), (0.985, 0.590, 0.110), (0.520, 0.105, 0.030)
+    col = np.empty(p.shape, np.float32); col[:] = slate
+    # facets: two families of swept bands with sawtooth borders
+    sweep = P.y - 0.62 * P.ax + 0.34 * tri(P.x, 0.85)
+    col = mix(col, graphite, ((sweep > -6.9) & (sweep < -4.2)).astype(f)); col = mix(col, steel, ((sweep > -2.9) & (sweep < -0.9)).astype(f))
+    col = mix(col, graphite, ((sweep > 1.1) & (sweep < 2.9)).astype(f)); col = mix(col, steel, ((sweep > 5.0) & (sweep < 5.8)).astype(f))
+    # edge strips along the leading and trailing edges of wings and tails, and the leading edge extension
+    le = -0.30 + np.maximum(P.ax - 1.98, 0) * 0.5543 - 0.13 * (P.ax > 4.65); dle = P.y - le
+    col = mix(col, edge, (P.wing & ((dle < 0.20 + 0.10 * tri(P.x, 0.40)) | (P.y > 3.88 - np.maximum(P.ax - 1.98, 0) * 0.077 - 0.08 * tri(P.x, 0.40)))).astype(f))
+    # ember slash across each outer wing, parallel to the leading edge, with a thin amber line behind it
+    outer = P.wing & (P.ax > 4.80) & (P.up > 0.0)
+    col = mix(col, ember, (outer & (dle > 0.62) & (dle < 1.02) & (P.ax < 6.16)).astype(f)); col = mix(col, amber, (outer & (dle > 1.10) & (dle < 1.16) & (P.ax < 6.16)).astype(f))
+    # ember lines along the back, between the spine and the wing root
+    back = (P.y > -0.6) & (P.y < 4.4) & (P.up > 0.35) & (P.z > 0.30) & ~P.fin
+    col = mix(col, ember, (back & (band(P.ax, 0.86, 0.91) > 0.5)).astype(f))
+    # fins: facets climbing from deep red to ember and amber
+    h = np.clip((P.z - 0.45) / 2.30, 0, 1); k = h + 0.17 * tri(P.y + 0.55 * P.z, 0.62) - 0.08
+    fin = P.fin
+    col = mix(col, graphite, fin.astype(f)); col = mix(col, deep, (fin & (k > 0.46)).astype(f)); col = mix(col, ember, (fin & (k > 0.62)).astype(f))
+    col = mix(col, amber, (fin & (k > 0.93)).astype(f)); col = mix(col, edge, (fin & (P.y - P.y_fin_le < 0.13)).astype(f))
+    # underside, nose, stores
+    under = P.under * (P.z > -0.86); col = mix(col, pale, under); col = mix(col, (0.120, 0.128, 0.142), P.antiglare.astype(f))
+    col = mix(col, (0.255, 0.268, 0.285), P.radome.astype(f)); col = mix(col, ember, ((band(P.y, -7.66, -7.60) > 0.5) & (P.up > -0.4)).astype(f))
+    tank = (P.z < -0.88) & (P.ax < 0.40) & (P.y > -2.85) & (P.y < 2.7); col = mix(col, slate, tank.astype(f)); col = mix(col, ember, (tank & (band(P.y, -1.42, -1.34) > 0.5)).astype(f))
+    # missiles: light grey with an ember band behind the seeker
+    store = np.zeros(P.ax.shape, bool)
+    for x, z0, z1, y0, y1, r in ((6.51, -.45, .05, 0.42, 3.48, .22), (4.78, -.75, -.33, -.15, 3.30, .22), (3.50, -.65, -.23, -.75, 2.72, .22), (2.56, -.55, -.18, -.66, 1.84, .175), (2.14, -.55, -.18, -.66, 1.84, .175)):
+        m = (np.abs(P.ax - x) < r) & (P.z > z0) & (P.z < z1) & (P.y > y0) & (P.y < y1) & P.store; store |= m
+        col = mix(col, (0.66, 0.68, 0.70), m.astype(f)); col = mix(col, ember, (m & (band(P.y, y0 + .55, y0 + .64) > 0.5)).astype(f))
+    gear = (P.z < -0.98) & ~tank; return mix(col, (0.62, 0.64, 0.66), gear.astype(f))
+
+
+SCHEMES = {"ember": scheme_ember, "splinter": scheme_splinter, "display": scheme_display, "aggressor": scheme_aggressor}
 
 
 def paint(name):

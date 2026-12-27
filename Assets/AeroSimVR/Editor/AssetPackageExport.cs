@@ -16,21 +16,22 @@ namespace AeroSimVR.EditorTools
     {
         public const string Root = "Assets/AeroSimVR";
         public const string DefaultOutput = "Builds/Packages/AeroSimVR_FA18InspiredJet.unitypackage";
+        public const string RaptorOutput = "Builds/Packages/AeroSimVR_F22InspiredJet.unitypackage";
 
         [MenuItem("AeroSim VR/Build/Export Drag-and-Drop Jet Package")]
         public static void ExportMenu()
         {
-            var path = Export(DefaultOutput);
+            var path = Export(DefaultOutput); Export(RaptorOutput, "F22Inspired");
             EditorUtility.RevealInFinder(path);
         }
 
         /// <summary>Asset paths that go into the package.</summary>
-        public static string[] PackagePaths()
+        public static string[] PackagePaths(string jet = "FA18Inspired")
         {
             var roots = new List<string>
             {
-                Root + "/Prefabs/Aircraft/FA18Inspired.prefab",
-                Root + "/Configurations/Aircraft/FA18Inspired.asset",
+                Root + $"/Prefabs/Aircraft/{jet}.prefab",
+                Root + $"/Configurations/Aircraft/{jet}.asset",
                 Root + "/README.md",
             };
             var set = new HashSet<string>();
@@ -48,9 +49,9 @@ namespace AeroSimVR.EditorTools
         static bool IsPackagedScript(string p) =>
             p.EndsWith(".cs") && (p.StartsWith(Root + "/Runtime/") || p.StartsWith(Root + "/Editor/Portable/"));
 
-        public static string Export(string output)
+        public static string Export(string output, string jet = "FA18Inspired")
         {
-            var paths = PackagePaths();
+            var paths = PackagePaths(jet);
             var leaked = paths.Where(p => p.EndsWith(".cs") && !IsPackagedScript(p)).ToArray();
             if (leaked.Length > 0) throw new System.InvalidOperationException("Project scripts in package: " + string.Join(", ", leaked));
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output)));
@@ -61,6 +62,6 @@ namespace AeroSimVR.EditorTools
         }
 
         /// <summary>Batch entry point for CI or the command line.</summary>
-        public static void ExportBatch() => Export(DefaultOutput);
+        public static void ExportBatch() { Export(DefaultOutput); Export(RaptorOutput, "F22Inspired"); }
     }
 }

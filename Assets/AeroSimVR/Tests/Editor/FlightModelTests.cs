@@ -228,6 +228,32 @@ namespace AeroSimVR.Tests
         }
 
         [Test]
+        public void TwistingAControllerHeldAtAnyLeanGivesYawAndNoRoll()
+        {
+            // Quest controllers lean 30-60 degrees in the hand; twist used to be read in the controller's own axes, so it came out as roll.
+            foreach (float lean in new[] { 0f, 30f, 45f, 60f }) foreach (float side in new[] { -15f, 0f, 15f }) foreach (float twist in new[] { -20f, 20f })
+            {
+                var grip = Quaternion.Euler(lean, side, side);
+                var turn = Quaternion.AngleAxis(twist, Vector3.up);
+                var turned = VirtualFlightStick.Turned(grip, turn * grip);
+                string at = $"lean {lean} side {side} twist {twist}";
+                Assert.That(VirtualFlightStick.MapTwist(turned, 22f, 0.15f) * Mathf.Sign(twist), Is.GreaterThan(0.8f), at);
+                Assert.That(VirtualFlightStick.MapRotation(turned, 18f, 0.06f, 0.3f).magnitude, Is.LessThan(1e-3f), at);
+                // turning about the wrist swings the palm sideways: still no roll
+                float palm = (turn * new Vector3(0f, 0f, 0.08f)).x;
+                Assert.That(VirtualFlightStick.WithoutWristSwing(palm, twist, 0.08f), Is.Zero.Within(1e-4f), at);
+                // leaning the same grip still rolls and pitches, without yaw
+                var right = VirtualFlightStick.Turned(grip, Quaternion.AngleAxis(-15f, Vector3.forward) * grip);
+                Assert.That(VirtualFlightStick.MapRotation(right, 18f, 0.06f, 0.3f).y, Is.GreaterThan(0.6f), at);
+                Assert.That(VirtualFlightStick.MapTwist(right, 22f, 0.15f), Is.Zero, at);
+                var back = VirtualFlightStick.Turned(grip, Quaternion.AngleAxis(-15f, Vector3.right) * grip);
+                Assert.That(VirtualFlightStick.MapRotation(back, 18f, 0.06f, 0.3f).x, Is.GreaterThan(0.6f), at);
+            }
+            Assert.That(VirtualFlightStick.WithoutWristSwing(0.06f, 0f, 0.08f), Is.EqualTo(0.06f), "without twist the whole travel counts");
+            Assert.That(VirtualFlightStick.WithoutWristSwing(-0.05f, 20f, 0.08f), Is.EqualTo(-0.05f), "travel against the swing counts in full");
+        }
+
+        [Test]
         public void GrabMappingsHaveCorrectSignsAndRebase()
         {
             var pulledBack = Quaternion.AngleAxis(-15f, Vector3.right); // hand tilted back (top towards pilot)
@@ -268,12 +294,12 @@ namespace AeroSimVR.Tests
         [Test]
         public void HoldsPositionOnBrakesAtIdle()
         {
-            Spawn(new Vector3(0, 1.77f, 0), Vector3.zero, true);
+            Spawn(new Vector3(0, 2.12f, 0), Vector3.zero, true);
             cmd.Throttle = 0f; cmd.brake = 1f;
             Run(8f);
             Assert.That(flight.State.onGround, Is.True);
             Assert.That(flight.Body.linearVelocity.magnitude, Is.LessThan(1f));
-            Assert.That(aircraft.transform.position.y, Is.InRange(1.3f, 2.05f), "sits on its gear");
+            Assert.That(aircraft.transform.position.y, Is.InRange(1.7f, 2.40f), "sits on its gear");
             Assert.That(Vector3.Angle(aircraft.transform.up, Vector3.up), Is.LessThan(4f), "level on the ground");
         }
 
@@ -317,7 +343,7 @@ namespace AeroSimVR.Tests
             // On the ground: from 70 m/s at idle, no wheel brakes; distance to slow to 30 m/s.
             float Rollout(bool speedBrake)
             {
-                Spawn(new Vector3(0, 1.77f, 0), new Vector3(0, 0, 70f), true);
+                Spawn(new Vector3(0, 2.12f, 0), new Vector3(0, 0, 70f), true);
                 cmd.Throttle = 0f; cmd.brake = 0f; cmd.speedBrake = speedBrake ? 1f : 0f;
                 float z0 = aircraft.transform.position.z;
                 for (int i = 0; i < 6000 && flight.Body.linearVelocity.magnitude > 30f; i++) Run(Dt);
@@ -333,7 +359,7 @@ namespace AeroSimVR.Tests
         [Test]
         public void TakesOffWithinTheRunwayAtFullPower()
         {
-            Spawn(new Vector3(0, 1.77f, 0), Vector3.zero, true);
+            Spawn(new Vector3(0, 2.12f, 0), Vector3.zero, true);
             cmd.Throttle = 1f; cmd.brake = 0f; cmd.flaps = 0.5f;
             float liftoffDistance = -1f;
             Run(70f, t =>

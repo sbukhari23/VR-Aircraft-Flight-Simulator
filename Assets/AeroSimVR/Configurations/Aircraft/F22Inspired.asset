@@ -1,0 +1,78 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7586c4418aa30746bb3e69c8f1d7758, type: 3}
+  m_Name: F22Inspired
+  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Config.AircraftConfig
+  aircraftId: F22Inspired
+  displayName: F-22A Raptor
+  developmentNotes: "F-22A Raptor: 18.92 m long, 13.56 m span, 5.08 m high. Pitch
+    thrust vectoring (\xB120\xB0) and controlled post-stall flight to 60\xB0 AoA.
+    Visual: F22Inspired.fbx, built by script in Blender (Aircraft_C_F22/build_f22.py,
+    stations measured from a three-view drawing). Mass, thrust, fuel and limits follow
+    public figures; aerodynamic coefficients are our own tuning, not validated aircraft
+    data."
+  designConfirmed: 1
+  visualPrefab: {fileID: 2794336003627045676, guid: ada6ce14ce4ca9143aaf9efb6f3d5bdb, type: 3}
+  engineCount: 2
+  massKg: 27100
+  wingAreaSquareMetres: 78
+  maxThrustPerEngineNewtons: 126000
+  centreOfMassMetres: {x: 0, y: -0.06, z: -2.81}
+  inertiaKgM2: {x: 415000, y: 485000, z: 72000}
+  afterburnerThrustFactor: 1.38
+  afterburnerThreshold: 0.92
+  spoolUpSeconds: 1
+  spoolDownSeconds: 1.8
+  idleSpool: 0.12
+  thrustAtMachOne: 1
+  thrustVectorDegrees: 20
+  thrustVectorRate: 100
+  thrustVectorRollDegrees: 12
+  fuelKg: 6000
+  fuelPerNewtonSecond: {x: 0.000023, y: 0.00005}
+  postStallAoaDegrees: 60
+  postStallStick: 0.92
+  postStallRotationRate: 65
+  postStallMomentPerPa: {x: 60, y: 190}
+  automaticFlaps: 1
+  assistedControl: 1
+  maxPitchRateDegPerSec: 45
+  maxRollRateDegPerSec: 200
+  pitchRateKp: 0.07
+  pitchRateKi: 0.12
+  rollRateKp: 0.012
+  yawDamping: 0.05
+  sideslipFeedback: 0.07
+  controlFadeDynamicPressure: 40000
+  aoaLimitDegrees: 33
+  negativeAoaLimitDegrees: 12
+  aoaFadeDegrees: 4
+  pathHoldGain: 0.8
+  pathHoldStickThreshold: 0.05
+  approachModeFlaps: 0.25
+  approachAoaDegrees: 8.1
+  approachTrimAoaRange: 4
+  approachAoaGain: 2
+  flapLimitSpeed: 125
+  flapBlowbackRange: 15
+  flapTravelSeconds: 4
+  fcsGLimit: 9
+  fcsNegativeGLimit: 3
+  gLimiterGain: 0.15
+  transonicDragAreaM2: 1.3
+  speedBrakeDragAreaM2: 2.6
+  speedBrakeTravelSeconds: 1.5
+  maxBrakeTorqueNm: 16500
+  noseWheelMaxSteerDegrees: 40
+  noseWheelSteerFadeSpeed: 30
+  positiveGLimit: 10.5
+  negativeGLimit: 4.5

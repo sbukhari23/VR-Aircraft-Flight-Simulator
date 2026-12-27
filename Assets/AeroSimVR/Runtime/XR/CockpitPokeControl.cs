@@ -28,14 +28,27 @@ namespace AeroSimVR.XR
         public Vector3 PressCentre => (pressPoint != null ? pressPoint : transform).position;
         protected Transform Frame => aircraftFrame != null ? aircraftFrame : transform.root;
 
-        public static CockpitPokeControl FindNearest(Vector3 p)
+        /// <summary>How far beyond its own radius a control still catches the fingertip (m). The nearest one wins, so
+        /// neighbours stay apart; before 2026-12-25d the finger had to be within 2-3 cm of a point nobody could see.</summary>
+        public const float ExtraReach = 0.03f;
+        /// <summary>A new switch must be this much nearer (m) to take the finger from the one it rests on.</summary>
+        const float Keep = 0.008f;
+
+        /// <summary>The spot a fingertip near this control lands on.</summary>
+        public virtual Vector3 ContactPoint(Vector3 from) => PressCentre;
+        protected virtual float Reach => pressRadius + ExtraReach;
+
+        public static CockpitPokeControl FindNearest(Vector3 p, CockpitPokeControl current = null)
         {
             CockpitPokeControl best = null; float bestD = float.MaxValue;
             foreach (var c in controls)
             {
                 if (c == null || !c.isActiveAndEnabled || c.PressedBy != null || !c.CanPress) continue;
-                float d = Vector3.Distance(p, c.PressCentre);
-                if (d <= c.pressRadius && d < bestD) { best = c; bestD = d; }
+                if (OutsideView.Active && c is not CockpitSessionButton) continue;      // nobody presses switches they cannot see
+                float d = Vector3.Distance(p, c.ContactPoint(p));
+                if (d > c.Reach) continue;
+                if (c == current) d -= Keep;
+                if (d < bestD) { best = c; bestD = d; }
             }
             return best;
         }

@@ -1,0 +1,12 @@
+var log = new System.Text.StringBuilder(); var ic = System.Globalization.CultureInfo.InvariantCulture;
+foreach (var id in new[] { "FA18Inspired", "F22Inspired" })
+{
+ var p = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>("Assets/AeroSimVR/Prefabs/Aircraft/" + id + ".prefab");
+ foreach (var g in new AeroSimVR.XR.CockpitGrabControl[] { p.GetComponentInChildren<AeroSimVR.XR.VirtualFlightStick>(true), p.GetComponentInChildren<AeroSimVR.XR.VirtualThrottle>(true) })
+ {
+  var v = g is AeroSimVR.XR.VirtualFlightStick s ? s.stickVisual : ((AeroSimVR.XR.VirtualThrottle)g).leverVisual; var root = p.transform; var o = root.InverseTransformPoint(g.grabPoint.position);
+  foreach (var mf in v.GetComponentsInChildren<UnityEngine.MeshFilter>(true)) { var me = mf.sharedMesh; log.Append("M " + id + " " + g.GetType().Name + " " + mf.name + " " + me.vertexCount + " readable " + me.isReadable + "\n");
+   for (int sub = 0; sub < me.subMeshCount; sub++) { var t = me.GetTriangles(sub); string mat = mf.GetComponent<UnityEngine.Renderer>().sharedMaterials[sub].name; var vs = me.vertices; for (int i = 0; i < t.Length; i += 3) { log.Append("T " + mat.Replace(" ", "_")); for (int k = 0; k < 3; k++) { var q = root.InverseTransformPoint(mf.transform.TransformPoint(vs[t[i + k]])) - o; log.Append(" " + q.x.ToString("F4", ic) + " " + q.y.ToString("F4", ic) + " " + q.z.ToString("F4", ic)); } log.Append("\n"); } } }
+ }
+}
+System.IO.File.WriteAllText("grips.txt", log.ToString()); return "ok";

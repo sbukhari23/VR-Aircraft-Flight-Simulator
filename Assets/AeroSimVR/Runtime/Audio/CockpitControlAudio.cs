@@ -26,7 +26,7 @@ namespace AeroSimVR.Audio
 
         [Header("Mix")]
         public AudioMixerGroup output;
-        [Range(0, 1)] public float volume = 0.8f;
+        [Range(0, 1)] public float volume = 0.6f;
         [Tooltip("Pitch used for the guard close sound (lets one clip serve open and close).")]
         public float guardClosePitch = 0.85f;
         [Tooltip("Ignore events for this long after start, so initial switch setup is silent.")]

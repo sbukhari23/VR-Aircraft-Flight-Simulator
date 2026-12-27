@@ -15,8 +15,8 @@ namespace AeroSimVR.Audio
         public AudioClip hissLoop;
         public AudioMixerGroup output;
 
-        [Range(0, 1)] public float baseVolume = 0.12f;
-        [Range(0, 1)] public float maxVolume = 0.45f;
+        [Range(0, 1)] public float baseVolume = 0.05f;
+        [Range(0, 1)] public float maxVolume = 0.16f;
         [Tooltip("Vertical speed (m/s) at which the hiss reaches max volume.")]
         public float fullAtVerticalSpeed = 60f;
         public Vector2 pitchRange = new Vector2(0.95f, 1.2f);
@@ -57,7 +57,7 @@ namespace AeroSimVR.Audio
             bool pressurized = systems.BleedAirAvailable && canopyClosed;
 
             float change = Mathf.Clamp01(Mathf.Abs(flight.State.verticalSpeed) / Mathf.Max(fullAtVerticalSpeed, 1f));
-            float target = pressurized ? Mathf.Lerp(baseVolume, maxVolume, change) : 0f;
+            float target = pressurized ? Mathf.Lerp(baseVolume, maxVolume, change) * CabinAcoustics.Helmet : 0f;
             float pitch = Mathf.Lerp(pitchRange.x, pitchRange.y, change);
 
             float k = 1f - Mathf.Exp(-Time.deltaTime / Mathf.Max(smoothing, 0.01f));

@@ -1,13 +1,13 @@
 # AeroSim VR — unified architecture (original design)
 
-Status date: 24 November 2026. Target: **Meta Quest 3 standalone** (Android, Unity 6000.3.24f1, URP, OpenXR,
+First version 24 November 2026; section 5 updated 27 December 2026. Sections 6 to 8 show the plan of November. Target: **Meta Quest 3 standalone** (Android, Unity 6000.3.24f1, URP, OpenXR,
 XR Interaction Toolkit 3.6.1). This follows `AeroSim_VR_Project_Instructions.txt`, which overrides the blueprint
 PDF's PCVR target.
 
-The design combines **behavioural evidence** from the read-only research in `D:\AeroSimVR\01_Research\VTOL_VR` and
-`D:\AeroSimVR\01_Research\Nuclear_Option` with original AeroSim implementation choices. No game code, binaries,
+The design combines **behavioural evidence** from read-only studies of two flight games (VTOL VR and Nuclear
+Option) with original AeroSim implementation choices. No game code, binaries,
 scene data, data tables or models were used. Both games' EULAs restrict reverse engineering, so neither study went
-past metadata, logs, shipped text configuration and publisher documentation (see each study's `00_README.md`).
+past metadata, logs, shipped text configuration and publisher documentation.
 
 Legend: **Done** = implemented and tested in this repo. **Next** = specified, not built. **Gap** = research
 cannot answer it; needs measurement or a design decision.
@@ -107,9 +107,10 @@ study report 07 §8), `CockpitControlProfile` (deadband, expo, max angles, tap w
 
 ## 5. Second aircraft
 
-Still **undecided by the user**; the `Aircraft02_Undecided` slot stays non-flyable. The architecture supports it:
-same components, a new `AircraftConfig`, its own prefab with its own `AeroSurface` layout. Distinct handling
-comes from data (mass, inertia, rates, stall angles, thrust).
+Done (December 2026): the F-22A uses the same components with its own `AircraftConfig`, `AeroSurface` layout and cockpit.
+`FA18InspiredImport.Specs.cs` holds everything that differs between the jets (`Hornet`, `Raptor`). Post-stall control is a
+config value (`postStallAoaDegrees`, 0 = off, as on the F/A-18). Damage has two layers: `AircraftDamage` (breakable parts,
+landings) and `AircraftInternals` (engines, tanks, hydraulics, flight computer, generator, gear legs, fires, leaks).
 
 ## 6. Implementation order
 

@@ -25,11 +25,20 @@ namespace AeroSimVR.XR
         [Tooltip("When it builds a rig, switch off other MainCamera cameras so they do not render over the pilot's view.")]
         public bool disableOtherMainCameras = true;
 
+        [Tooltip("Vertex-colour material of the pilot's gloves.")] public Material gloveMaterial;
+
         public XROrigin SeatedOrigin { get; private set; }
         public bool BuiltRig { get; private set; }
         public SeatCalibration CreatedCalibration { get; private set; }
 
         void Awake() { if (seatPilotOnStart) SeatPilot(); }
+        void Start() => WearGloves();      // also for a rig the scene seated itself
+
+        /// <summary>Gives every hand in this cockpit its glove; safe to call again.</summary>
+        public void WearGloves()
+        {
+            foreach (var h in GetComponentsInChildren<CockpitHand>(true)) PilotGlove.Attach(h, transform, EyeAnchor(GetComponent<SeatAdjuster>()), gloveMaterial);
+        }
 
         /// <summary>Seats the scene's XR Origin or a built rig in the cockpit. False if a pilot was already wired in.</summary>
         public bool SeatPilot()
@@ -55,6 +64,7 @@ namespace AeroSimVR.XR
             foreach (var hud in GetComponentsInChildren<Avionics.HudRenderer>(true))
                 if (hud.eye == null && origin.Camera != null) hud.eye = origin.Camera.transform;
             SeatedOrigin = origin;
+            WearGloves();
             Debug.Log($"[AeroSim] Pilot seated in {name} ({(BuiltRig ? "built rig" : "scene XR Origin " + origin.name)}).");
             return true;
         }
@@ -107,7 +117,7 @@ namespace AeroSimVR.XR
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             camGo.transform.SetParent(offset, false);
             var cam = camGo.AddComponent<Camera>();
-            cam.nearClipPlane = 0.05f;
+            cam.nearClipPlane = 0.1f;       // depth precision far away halves with the near distance (24-bit on the headset)
             cam.farClipPlane = farClip;
             camGo.AddComponent<AudioListener>();
             var head = camGo.AddComponent<TrackedPoseDriver>();
@@ -124,17 +134,6 @@ namespace AeroSimVR.XR
                 tpd.rotationInput = new InputActionProperty(Action(hand + " Rotation", "<XRController>" + side + "/deviceRotation", "Quaternion"));
                 tpd.trackingStateInput = new InputActionProperty(Action(hand + " Tracking", "<XRController>" + side + "/trackingState", "Integer"));
                 c.AddComponent<CockpitHand>().hand = hand;
-                // Simple glove proxy so the pilot can see where the hand is.
-                var glove = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-                glove.name = "Glove";
-                if (Application.isPlaying) Destroy(glove.GetComponent<Collider>()); else DestroyImmediate(glove.GetComponent<Collider>());
-                glove.transform.SetParent(c.transform, false);
-                glove.transform.localScale = new Vector3(0.045f, 0.05f, 0.045f);
-                glove.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                var r = glove.GetComponent<Renderer>();
-                var shell = GetComponentInChildren<Renderer>();        // reuse the aircraft's lit shader so URP stays happy
-                if (shell != null && shell.sharedMaterial != null)
-                    r.material = new Material(shell.sharedMaterial.shader) { color = new Color(0.12f, 0.12f, 0.1f) };
             }
 
             var origin = root.AddComponent<XROrigin>();

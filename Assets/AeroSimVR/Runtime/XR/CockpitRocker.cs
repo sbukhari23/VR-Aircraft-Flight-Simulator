@@ -19,11 +19,13 @@ namespace AeroSimVR.XR
 
         protected override void OnPress(CockpitHand hand)
         {
-            Vector3 local = Frame.InverseTransformPoint(hand != null ? hand.Pose.position : PressCentre + Frame.TransformDirection(pressAxis) * 0.01f);
-            Vector3 centre = Frame.InverseTransformPoint(PressCentre);
-            direction = Vector3.Dot(local - centre, pressAxis) >= 0f ? 1 : -1;
+            direction = hand == null ? 1 : Half(hand.FingerTip);
             Tilt(direction);
         }
+
+        int Half(Vector3 at) => Vector3.Dot(Frame.InverseTransformPoint(at) - Frame.InverseTransformPoint(PressCentre), pressAxis) >= 0f ? 1 : -1;
+        /// <summary>The finger rests on the half it will press.</summary>
+        public override Vector3 ContactPoint(Vector3 from) => PressCentre + Frame.TransformDirection(pressAxis).normalized * (0.009f * Half(from));
 
         public void PressDirection(int dir) { direction = dir; Tilt(dir); }
 

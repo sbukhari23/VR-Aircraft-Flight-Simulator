@@ -19,6 +19,10 @@ namespace AeroSimVR.Flight
         public float Spool { get; private set; }
         public float ThrustNewtons { get; private set; }
         public bool Afterburner { get; private set; }
+        /// <summary>1 = healthy, 0 = wrecked (battle damage): scales thrust, limits core speed, no afterburner below 0.4.</summary>
+        public float Condition { get; set; } = 1f;
+        /// <summary>The nozzle has been torn off: dry thrust only.</summary>
+        public bool NozzleLost { get; set; }
 
         const float StartSeconds = 6f;
         float startTimer;
@@ -48,7 +52,7 @@ namespace AeroSimVR.Flight
                     if (startTimer >= StartSeconds && Spool >= idleSpool * 0.95f) State = EngineState.Running;
                     break;
                 case EngineState.Running:
-                    target = Mathf.Lerp(idleSpool, 1f, Mathf.Clamp01(throttle / abThreshold));
+                    target = Mathf.Lerp(idleSpool, 1f, Mathf.Clamp01(throttle / abThreshold)) * Mathf.Lerp(0.7f, 1f, Condition);
                     break;
                 default: // Off, ShuttingDown, Failed: windmill down
                     target = 0f;
@@ -59,11 +63,11 @@ namespace AeroSimVR.Flight
             if (State == EngineState.Starting) tau = StartSeconds / 3f;
             Spool += (target - Spool) * (1f - Mathf.Exp(-dt / Mathf.Max(tau, 0.01f)));
 
-            Afterburner = State == EngineState.Running && throttle > abThreshold && Spool > 0.95f;
+            Afterburner = State == EngineState.Running && throttle > abThreshold && Spool > 0.95f * Mathf.Lerp(0.7f, 1f, Condition) && Condition > 0.4f && !NozzleLost;   // a damaged core spins slower but still lights
             float producing = State == EngineState.Running ? Mathf.InverseLerp(idleSpool * 0.5f, 1f, Spool) : 0f;
             float lapse = Mathf.Lerp(1f, thrustAtMachOne, Mathf.Clamp(mach, 0f, 1.6f));
             float ab = Afterburner ? Mathf.Lerp(1f, abFactor, Mathf.InverseLerp(abThreshold, 1f, throttle)) : 1f;
-            ThrustNewtons = maxThrust * producing * (density / Atmosphere.SeaLevelDensity) * lapse * ab;
+            ThrustNewtons = maxThrust * producing * (density / Atmosphere.SeaLevelDensity) * lapse * ab * Mathf.Lerp(0.4f, 1f, Condition);
             return ThrustNewtons;
         }
     }

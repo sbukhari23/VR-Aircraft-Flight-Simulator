@@ -13,23 +13,15 @@ MonoBehaviour:
   m_Name: FA18Inspired
   m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Config.AircraftConfig
   aircraftId: fa18-inspired
-  displayName: F/A-18E-inspired
-  developmentNotes: 'Conventional twin-engine jet. Numerical defaults are provisional
-    tuning inputs, not validated aircraft data. Visual: FA18Inspired.fbx, airframe
-    v2 built by script in Blender (build_airframe_v2.py) to F/A-18E/F-class proportions
-    (13.6 m span, 18.3 m length, 4.9 m height): wing root trailing edge 13.55 m from
-    the nose, raked intakes under the LEX, nozzles inside the stabilator tips. Uses
-    the existing paint atlas (2K ASTC on Quest); hinge pivots on ailerons, flaps,
-    stabilators, rudders and canopy driven by ControlSurfaceRig. Model origin is
-    the fuselage datum; wheels touch down 1.75 m below it. The earlier Assets/fa18.fbx
-    and FA18_VisualReview prefab are kept but no longer referenced.'
+  displayName: F/A-18-inspired
+  developmentNotes: 'Conventional twin-engine jet. Numerical defaults are provisional tuning inputs, not validated aircraft data. Visual: FA18Inspired.fbx, airframe v2 built by script in Blender (build_airframe_v2.py) to F/A-18E/F-class proportions (12.8 m span over the tip rails, 18.3 m length, 4.9 m height): wing root trailing edge 13.55 m from the nose, raked intakes under the LEX, nozzles inside the stabilator tips. Uses the existing paint atlas (2K ASTC on Quest); hinge pivots on ailerons, flaps, stabilators, rudders and canopy driven by ControlSurfaceRig. Model origin is the fuselage datum; wheels touch down 2.10 m below it.'
   designConfirmed: 1
   visualPrefab: {fileID: 1234536218553859771, guid: 8d31c77feef709f488d136a278accb29, type: 3}
   engineCount: 2
   massKg: 21000
   wingAreaSquareMetres: 46
   maxThrustPerEngineNewtons: 62000
-  centreOfMassMetres: {x: 0, y: 0, z: -1.57}
+  centreOfMassMetres: {x: 0, y: 0, z: -1.35}
   inertiaKgM2: {x: 287000, y: 322000, z: 43400}
   afterburnerThrustFactor: 1.58
   afterburnerThreshold: 0.92
@@ -37,6 +29,16 @@ MonoBehaviour:
   spoolDownSeconds: 1.8
   idleSpool: 0.12
   thrustAtMachOne: 0.85
+  thrustVectorDegrees: 0
+  thrustVectorRate: 60
+  thrustVectorRollDegrees: 0
+  fuelKg: 6500
+  fuelPerNewtonSecond: {x: 0.000023, y: 0.00005}
+  postStallAoaDegrees: 0
+  postStallStick: 0.85
+  postStallRotationRate: 50
+  postStallMomentPerPa: {x: 35, y: 110}
+  automaticFlaps: 0
   assistedControl: 1
   maxPitchRateDegPerSec: 30
   maxRollRateDegPerSec: 160
@@ -44,6 +46,7 @@ MonoBehaviour:
   pitchRateKi: 0.12
   rollRateKp: 0.012
   yawDamping: 0.03
+  sideslipFeedback: 0
   controlFadeDynamicPressure: 40000
   aoaLimitDegrees: 26
   negativeAoaLimitDegrees: 12

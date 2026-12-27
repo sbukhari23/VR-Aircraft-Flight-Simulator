@@ -6,6 +6,9 @@ using UnityEngine;
 
 namespace AeroSimVR.Avionics
 {
+    /// <summary>Something that draws extra HUD symbols (waypoints and the like) through the HUD's own clipping and collimation.</summary>
+    public interface IHudSymbology { void DrawHud(HudRenderer hud, Vector3 eye); }
+
     /// <summary>
     /// Original F-16-style head-up display drawn on the combiner plane (this transform: local XY = glass, +Z away from
     /// the pilot). World directions are projected from the seat eye through the glass, then every vertex and label is
@@ -35,6 +38,12 @@ namespace AeroSimVR.Avionics
                  "this window: lines are clipped per eye by the overlay shader, text is hidden unless all of it is seen " +
                  "through the glass from the head centre. Zero turns the window off.")]
         public Vector2 windowHalfExtents = Vector2.zero;
+        [Tooltip("Height of the heading tape as a fraction of halfExtents.y. Raise it when the boresight sits high on the glass.")]
+        [Range(0.5f, 1.05f)] public float headingTapeHeight = 0.86f;
+        [Tooltip("Optional: frame of the real glass (forward = away from the pilot) when it leans too far to lay the symbols out on. Empty = this transform.")]
+        public Transform windowFrame;
+        [Tooltip("Optional: right half of the glass outline in windowFrame's XY, from the foot up to the top centre (convex, at most 16 points). Empty = rectangle.")]
+        public Vector2[] windowOutline = System.Array.Empty<Vector2>();
         [Tooltip("Collimation: symbology is laid out on the glass as seen from the seat eye, then pushed out along the " +
                  "same sight lines to this distance (m), so both eyes see it at distance, floating over the world like " +
                  "a real HUD. 0 draws on the glass plane.")]
@@ -44,16 +53,28 @@ namespace AeroSimVR.Avionics
                  "which the user found wrong (2026-12-10b); the seat eye is the default.")]
         [Min(0)] public float designEyeFollowSeconds = 2f;
         [Min(0.0001f)] public float lineWidth = 0.0007f;
+        [Tooltip("Size of the symbols (not of the layout): 1 = the size made for the first, 25 cm wide glass.")] [Range(0.5f, 2f)] public float symbolScale = 1f;
+        [Tooltip("Extra size of the text against the symbols (set with the font sizes by the import); boxes and label offsets follow it.")] [Range(0.5f, 2.5f)] public float textScale = 1f;
         [Range(1, 60)] public float textHz = 20f;
         public Color colour = new(0.35f, 1f, 0.45f, 1f);
         public TMP_Text speedText, altitudeText, headingText, infoText, configText, warningText;
         public TMP_Text[] ladderLabels = System.Array.Empty<TMP_Text>();
         public TMP_Text[] headingLabels = System.Array.Empty<TMP_Text>();
 
+        [Tooltip("Optional free text lines: bottom centre, and the one above it (write with Write()).")]
+        public TMP_Text statusText, cueText;
+        /// <summary>Extra symbology drawn after the flight symbols (waypoints and the like).</summary>
+        readonly List<IHudSymbology> symbology = new();
+        public void AddSymbology(IHudSymbology s) { if (s != null && !symbology.Contains(s)) symbology.Add(s); }
+        /// <summary>Warning that outranks the flight warnings (from your own systems); empty = none.</summary>
+        public string PriorityWarning { get; set; } = "";
+        public void Write(TMP_Text t, string value) => SetText(t, value);
+
         public int LastSegmentCount { get; private set; }
         public Vector2 LastFlightPathMarker { get; private set; }
         public Vector2 LastBoresight { get; private set; }
         public bool Powered => systems == null || systems.HudPowered;
+        bool Seen => Powered && !XR.OutsideView.Active;      // collimated symbols would hang in the air ahead of the jet
 
         Mesh mesh;
         readonly List<Vector3> verts = new(1024);
@@ -74,6 +95,24 @@ namespace AeroSimVR.Avionics
         static readonly int WinCentreId = Shader.PropertyToID("_AeroHudWinCentre");
         static readonly int WinRightId = Shader.PropertyToID("_AeroHudWinRight");
         static readonly int WinUpId = Shader.PropertyToID("_AeroHudWinUp");
+        static readonly int WinEdgeId = Shader.PropertyToID("_AeroHudWinEdge"), WinEdgesId = Shader.PropertyToID("_AeroHudWinEdges");
+        readonly Vector4[] edges = new Vector4[16]; bool edgesReady;
+        Transform Glass => windowFrame != null ? windowFrame : transform;
+        bool HasOutline => windowOutline != null && windowOutline.Length > 1;
+
+        /// <summary>Outline as half planes: normal in (|x|, y) and distance; unused slots repeat the foot.</summary>
+        Vector4[] Edges()
+        {
+            if (edgesReady) return edges;
+            edgesReady = true;
+            for (int i = 0; i < edges.Length; i++) edges[i] = new Vector4(0f, -1f, -windowOutline[0].y, 0f);
+            for (int i = 0; i + 1 < windowOutline.Length && i + 1 < edges.Length; i++)
+            {
+                Vector2 d = windowOutline[i + 1] - windowOutline[i], n = new Vector2(d.y, -d.x).normalized;
+                edges[i + 1] = new Vector4(n.x, n.y, Vector2.Dot(n, windowOutline[i]), 0f);
+            }
+            return edges;
+        }
 
         void Awake() => EnsureMesh();
 
@@ -83,22 +122,29 @@ namespace AeroSimVR.Avionics
         void PublishWindow()
         {
             if (!WindowActive) { Shader.SetGlobalVector(WinCentreId, Vector4.zero); return; }
-            Vector3 c = transform.position, r = transform.right, u = transform.up;
+            Vector3 c = Glass.position, r = Glass.right, u = Glass.up;
             Shader.SetGlobalVector(WinCentreId, new Vector4(c.x, c.y, c.z, 1f));
             Shader.SetGlobalVector(WinRightId, new Vector4(r.x, r.y, r.z, windowHalfExtents.x));
             Shader.SetGlobalVector(WinUpId, new Vector4(u.x, u.y, u.z, windowHalfExtents.y));
+            Shader.SetGlobalFloat(WinEdgesId, HasOutline ? 1f : 0f);
+            if (HasOutline) Shader.SetGlobalVectorArray(WinEdgeId, Edges());
         }
 
         /// <summary>True if the line of sight from eyePos to worldPoint passes through the glass window.</summary>
         public bool ThroughWindow(Vector3 eyePos, Vector3 worldPoint)
         {
             if (!WindowActive) return true;
-            Vector3 n = transform.forward, d = worldPoint - eyePos;
+            Vector3 n = Glass.forward, d = worldPoint - eyePos;
             float denom = Vector3.Dot(d, n);
             if (Mathf.Abs(denom) < 1e-6f) return false;
-            float t = Vector3.Dot(transform.position - eyePos, n) / denom;
+            float t = Vector3.Dot(Glass.position - eyePos, n) / denom;
             if (t <= 0f || t >= 1f) return false;
-            Vector3 l = transform.InverseTransformPoint(eyePos + d * t);
+            Vector3 l = Glass.InverseTransformPoint(eyePos + d * t);
+            if (HasOutline)
+            {
+                foreach (var e in Edges()) if (e.x * Mathf.Abs(l.x) + e.y * l.y > e.z) return false;
+                return true;
+            }
             return Mathf.Abs(l.x) <= windowHalfExtents.x && Mathf.Abs(l.y) <= windowHalfExtents.y;
         }
 
@@ -178,13 +224,17 @@ namespace AeroSimVR.Avionics
         {
             EnsureMesh();
             verts.Clear(); tris.Clear();
-            bool on = Powered && flight != null;
+            bool on = Seen && flight != null;
             if (!on) SetTextVisible(false);
             eyeNow = EyePosition();
             layoutEye = LayoutEyePosition(eyeNow);
             PublishWindow();
             CacheFixedTexts();
-            if (on) Draw(flight.State, layoutEye);
+            if (on)
+            {
+                Draw(flight.State, layoutEye);
+                foreach (var s in symbology) if (s != null) s.DrawHud(this, layoutEye);
+            }
             if (collimationDistance > 0f)
             {
                 for (int i = 0; i < verts.Count; i++) verts[i] = Far(verts[i], out _);
@@ -203,20 +253,20 @@ namespace AeroSimVR.Avionics
 
         void Draw(AircraftState s, Vector3 e)
         {
-            Transform ac = flight.transform;
+            Transform ac = flight.transform; float k1 = symbolScale;
             Vector3 up = Vector3.up;
             Vector3 hf = Vector3.ProjectOnPlane(ac.forward, up);
             if (hf.sqrMagnitude < 1e-6f) hf = Vector3.ProjectOnPlane(ac.up, up) * -1f;
             hf.Normalize();
             Vector3 rh = Vector3.Cross(up, hf);   // horizontal right
 
-            // Boresight (gun cross) on the aircraft's forward axis.
+            // Boresight cross on the aircraft's forward axis.
             if (Project(e, ac.forward, out var bs))
             {
                 LastBoresight = bs;
-                Seg(bs + new Vector2(-0.006f, 0), bs + new Vector2(-0.002f, 0));
-                Seg(bs + new Vector2(0.002f, 0), bs + new Vector2(0.006f, 0));
-                Seg(bs + new Vector2(0, 0.002f), bs + new Vector2(0, 0.006f));
+                Seg(bs + new Vector2(-0.006f, 0) * k1, bs + new Vector2(-0.002f, 0) * k1);
+                Seg(bs + new Vector2(0.002f, 0) * k1, bs + new Vector2(0.006f, 0) * k1);
+                Seg(bs + new Vector2(0, 0.002f) * k1, bs + new Vector2(0, 0.006f) * k1);
             }
 
             // Flight path marker on the velocity vector.
@@ -226,10 +276,10 @@ namespace AeroSimVR.Avionics
             {
                 fpm = Clamp(fpm, 0.9f);
                 LastFlightPathMarker = fpm;
-                Circle(fpm, 0.004f, 12);
-                Seg(fpm + new Vector2(-0.011f, 0), fpm + new Vector2(-0.004f, 0));
-                Seg(fpm + new Vector2(0.004f, 0), fpm + new Vector2(0.011f, 0));
-                Seg(fpm + new Vector2(0, 0.004f), fpm + new Vector2(0, 0.008f));
+                Circle(fpm, 0.004f * k1, 14);
+                Seg(fpm + new Vector2(-0.011f, 0) * k1, fpm + new Vector2(-0.004f, 0) * k1);
+                Seg(fpm + new Vector2(0.004f, 0) * k1, fpm + new Vector2(0.011f, 0) * k1);
+                Seg(fpm + new Vector2(0, 0.004f) * k1, fpm + new Vector2(0, 0.008f) * k1);
             }
 
             // Horizon and pitch ladder (every 5°, ±40°), conformal to the eye.
@@ -252,15 +302,15 @@ namespace AeroSimVR.Avionics
                     if (deg > 0) Seg(a, b, true);
                     else { Seg(a, Vector2.Lerp(a, b, 0.4f), true); Seg(Vector2.Lerp(a, b, 0.6f), b, true); }
                     // end tick points toward the horizon
-                    Vector2 tick = (deg > 0 ? -1f : 1f) * Perp(b - a) * 0.003f * side;
+                    Vector2 tick = (deg > 0 ? -1f : 1f) * Perp(b - a) * 0.003f * k1 * side;
                     Seg(b, b + tick, true);
-                    if (side == 1) Label(ref ladderUsed, ladderLabels, b + (b - a).normalized * 0.006f, Numbers[Mathf.Min(Mathf.Abs(deg), Numbers.Length - 1)]);
+                    if (side == 1) Label(ref ladderUsed, ladderLabels, b + (b - a).normalized * 0.006f * k1 * textScale, Numbers[Mathf.Min(Mathf.Abs(deg), Numbers.Length - 1)]);
                 }
             }
             for (int i = ladderUsed; i < ladderLabels.Length; i++) if (ladderLabels[i] != null) ladderLabels[i].enabled = false;
 
             // Heading tape (non-conformal), top of the glass.
-            float yTop = halfExtents.y * 0.86f, perDeg = 0.0028f;
+            float yTop = halfExtents.y * headingTapeHeight, perDeg = 0.0028f * k1;
             headingUsed = 0;
             float hdg = s.headingDegrees;
             for (int k = -15; k <= 15; k++)
@@ -269,16 +319,17 @@ namespace AeroSimVR.Avionics
                 float x = (mark - hdg) * perDeg;
                 if (Mathf.Abs(x) > halfExtents.x * 0.55f) continue;
                 bool major = Mathf.RoundToInt(mark) % 10 == 0;
-                Seg(new Vector2(x, yTop), new Vector2(x, yTop - (major ? 0.004f : 0.002f)));
-                if (major) Label(ref headingUsed, headingLabels, new Vector2(x, yTop + 0.004f), HeadingMarks[((Mathf.RoundToInt(mark) % 360) + 360) % 360 / 10]);
+                Seg(new Vector2(x, yTop), new Vector2(x, yTop - (major ? 0.004f : 0.002f) * k1));
+                if (major) Label(ref headingUsed, headingLabels, new Vector2(x, yTop + 0.004f * k1 * textScale), HeadingMarks[((Mathf.RoundToInt(mark) % 360) + 360) % 360 / 10]);
             }
             for (int i = headingUsed; i < headingLabels.Length; i++) if (headingLabels[i] != null) headingLabels[i].enabled = false;
-            Seg(new Vector2(0, yTop - 0.0065f), new Vector2(-0.0015f, yTop - 0.0085f));
-            Seg(new Vector2(0, yTop - 0.0065f), new Vector2(0.0015f, yTop - 0.0085f));
+            Seg(new Vector2(0, yTop - 0.0065f * k1), new Vector2(-0.0015f * k1, yTop - 0.0085f * k1));
+            Seg(new Vector2(0, yTop - 0.0065f * k1), new Vector2(0.0015f * k1, yTop - 0.0085f * k1));
 
             // Airspeed (left) and altitude (right) boxes.
-            Box(new Vector2(-halfExtents.x * 0.78f, 0f), new Vector2(0.0125f, 0.0045f));
-            Box(new Vector2(halfExtents.x * 0.78f, 0f), new Vector2(0.0145f, 0.0045f));
+            float wide = k1 * Mathf.Lerp(1f, textScale, 0.5f), high = k1 * Mathf.Lerp(1f, textScale, 0.8f);     // the first boxes had room to spare
+            Box(BoxCentre(speedText, -1f), new Vector2(0.0125f * wide, 0.0045f * high));
+            Box(BoxCentre(altitudeText, 1f), new Vector2(0.0145f * wide, 0.0045f * high));
 
             if (Time.unscaledTime >= nextText || !Application.isPlaying)
             {
@@ -294,10 +345,10 @@ namespace AeroSimVR.Avionics
                 string brk = systems != null && systems.Get(SwitchFunction.ParkingBrake) == 1 ? "BRAKE" : "";
                 string nws = systems != null && systems.Get(SwitchFunction.NoseWheelSteering) == 1 && s.onGround ? "NWS" : "";
                 string wing = systems != null && systems.WingsFolded ? "WING FOLD" : "";
-                string sb = s.speedBrake > 0.02f ? (s.speedBrake < 0.98f ? "SPD BRK TRANS" : "SPD BRK") : "";
-                SetText(configText, string.Join("\n", System.Array.FindAll(new[] { gear, flaps, sb, brk, nws, wing }, x => x.Length > 0)));
+                string sb = s.speedBrake > 0.02f ? (s.speedBrake < 0.98f ? "SB TRANS" : "SPD BRK") : "";
+                SetText(configText, string.Join("\n", System.Array.FindAll(new[] { gear, flaps, sb, brk, nws, wing, flight.PostStall ? "HI ALPHA" : "" }, x => x.Length > 0)));
                 if (damage == null) damage = flight.GetComponent<AircraftDamage>();
-                string warn = s.stallWarning ? "STALL" : s.loadFactor > (flight.config != null ? flight.config.positiveGLimit : 7.5f) ? "OVER G" :
+                string warn = !string.IsNullOrEmpty(PriorityWarning) ? PriorityWarning : damage != null && damage.TyresHot ? "ROTATE" : s.stallWarning ? "STALL" : s.loadFactor > (flight.config != null ? flight.config.positiveGLimit : 7.5f) ? "OVER G" :
                               damage != null && damage.AnyDamage ? "DAMAGE" : s.afterburner ? "AB" : "";
                 SetText(warningText, warn);
             }
@@ -324,15 +375,22 @@ namespace AeroSimVR.Avionics
         void CacheFixedTexts()
         {
             if (fixedTexts != null) return;
-            fixedTexts = new[] { speedText, altitudeText, headingText, infoText, configText, warningText };
+            fixedTexts = new[] { speedText, altitudeText, headingText, infoText, configText, warningText, statusText, cueText };
             fixedGlassPos = new Vector3[fixedTexts.Length]; fixedGlassScale = new Vector3[fixedTexts.Length];
             for (int i = 0; i < fixedTexts.Length; i++)
                 if (fixedTexts[i] != null) { fixedGlassPos[i] = fixedTexts[i].transform.localPosition; fixedGlassScale[i] = fixedTexts[i].transform.localScale; }
         }
 
+        /// <summary>Where a boxed number stands on the glass (as authored, before it is pushed out to the collimation distance).</summary>
+        Vector2 BoxCentre(TMP_Text t, float side)
+        {
+            if (t != null && fixedTexts != null) for (int i = 0; i < fixedTexts.Length; i++) if (fixedTexts[i] == t) return fixedGlassPos[i];
+            return t != null ? (Vector2)t.transform.localPosition : new Vector2(side * halfExtents.x * 0.78f, 0f);
+        }
+
         static Vector2 Perp(Vector2 d) { d.Normalize(); return new Vector2(-d.y, d.x); }
 
-        Vector2 Clamp(Vector2 p, float f) =>
+        public Vector2 Clamp(Vector2 p, float f) =>
             new(Mathf.Clamp(p.x, -halfExtents.x * f, halfExtents.x * f), Mathf.Clamp(p.y, -halfExtents.y * f, halfExtents.y * f));
 
         void Label(ref int used, TMP_Text[] pool, Vector2 pos, string text)
@@ -360,6 +418,7 @@ namespace AeroSimVR.Avionics
         {
             SetEnabled(speedText, on); SetEnabled(altitudeText, on); SetEnabled(headingText, on);
             SetEnabled(infoText, on); SetEnabled(configText, on); SetEnabled(warningText, on);
+            SetEnabled(statusText, on); SetEnabled(cueText, on);
             if (!on)
             {
                 foreach (var t in ladderLabels) if (t != null) t.enabled = false;
@@ -367,7 +426,7 @@ namespace AeroSimVR.Avionics
             }
         }
 
-        void Box(Vector2 c, Vector2 h)
+        public void Box(Vector2 c, Vector2 h)
         {
             Seg(c + new Vector2(-h.x, -h.y), c + new Vector2(h.x, -h.y));
             Seg(c + new Vector2(h.x, -h.y), c + new Vector2(h.x, h.y));
@@ -375,7 +434,7 @@ namespace AeroSimVR.Avionics
             Seg(c + new Vector2(-h.x, h.y), c + new Vector2(-h.x, -h.y));
         }
 
-        void Circle(Vector2 c, float r, int n)
+        public void Circle(Vector2 c, float r, int n)
         {
             for (int i = 0; i < n; i++)
             {
@@ -385,7 +444,7 @@ namespace AeroSimVR.Avionics
         }
 
         /// <summary>Adds a thin quad, clipped to the glass rectangle (Liang–Barsky).</summary>
-        void Seg(Vector2 a, Vector2 b, bool clip = true)
+        public void Seg(Vector2 a, Vector2 b, bool clip = true)
         {
             if (clip && !ClipToRect(ref a, ref b)) return;
             Vector2 d = b - a;

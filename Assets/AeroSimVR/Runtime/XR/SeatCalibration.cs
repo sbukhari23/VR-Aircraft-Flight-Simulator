@@ -20,7 +20,8 @@ namespace AeroSimVR.XR
 
         void Update()
         {
-            if (recenterAction.WasPressedThisFrame()) Recenter();
+            // With the stick or throttle in the right hand, B belongs to that control (ContextControls).
+            if (recenterAction.WasPressedThisFrame() && CockpitHand.ContextOf(Hand.Right) == ControlContext.Free && !OutsideView.Active) Recenter();
 #if UNITY_EDITOR
             if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame) Recenter();
 #endif

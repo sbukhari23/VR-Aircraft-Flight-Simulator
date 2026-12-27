@@ -13,7 +13,7 @@ N = 2048
 S = 40.0                      # metres per UV unit (PAINT_S = 1/40)
 D0 = -9.40                    # nose tip y (Blender)
 PX = N / S                    # pixels per metre (51.2)
-LINE = 1.1 / PX               # panel-line half width in metres (~2 px lines)
+LINE = 0.7 / PX               # panel-line half width in metres (~2 px lines)
 
 u = (np.arange(N) + 0.5) / N
 U, V = np.meshgrid(u, u)      # rows = v (Blender images start bottom-left)
@@ -45,40 +45,46 @@ def vline(a, b, at, b0, b1, region):
     groove(region & (np.abs(a - at) < LINE) & (b > b0) & (b < b1))
 
 
+def saw(a, b, at, b0, b1, region, amp=0.13, period=0.42):
+    """Sawtooth joint across the airframe (2026-12-25)."""
+    z = amp * np.abs((b / period) % 2.0 - 1.0)
+    groove(region & (np.abs(a - at - z) < LINE * 1.7) & (b > b0) & (b < b1))
+
+
 def rect(a, b, a0, a1, b0, b1, region):
     for at in (b0, b1): hline(a, b, at, a0, a1, region)
     for at in (a0, a1): vline(a, b, at, b0, b1, region)
 
 
-STATIONS = [2.3, 3.3, 8.3, 9.7, 11.1, 12.5, 13.9, 15.2, 16.3]    # fuselage frame lines (d from the nose)
+STATIONS = [1.75, 3.3, 8.5, 9.7, 11.1, 12.5, 13.9, 15.2, 16.3]    # fuselage frame lines (d from the nose)
 
 # ---------------- top (faces facing up) ----------------
 tm = quad_mask(0.25, 0.75); a, b = world(0.25, 0.75)          # a = y, b = x
 col[tm] = (0.47, 0.49, 0.52)
 for d in STATIONS:
-    vline(a, b, Y(d), -1.25, 1.25, tm & ((a < Y(3.4)) | (a > Y(7.8))))
-hline(a, b, 0.0, Y(7.9), Y(16.6), tm)                          # spine centre line
+    saw(a, b, Y(d), -1.38, 1.38, tm & ((a < Y(3.4)) | (a > Y(8.4))))
+hline(a, b, 0.0, Y(8.4), Y(16.6), tm)                          # spine centre line
 for s_ in (1, -1):
     hline(a, b, s_ * 0.55, Y(8.0), Y(15.0), tm)                # engine bay doors
-    for x in (2.6, 4.25, 5.5):                                 # wing panel / fold lines (chordwise)
-        vline(b, a, s_ * x, Y(9.4 + (x - 1.8) * 0.53), Y(13.4), tm)
+    for x in (2.9, 4.65, 5.5):                                 # wing panel / fold lines (chordwise)
+        vline(b, a, s_ * x, Y(9.2 + (x - 1.98) * 0.554), Y(13.3), tm)
     hline(a, b, s_ * 3.4, Y(9.6), Y(12.6), tm)                 # spar line (spanwise)
     rect(a, b, Y(10.2), Y(12.2), s_ * 1.45 - 0.25, s_ * 1.45 + 0.25, tm)   # walkway
     walk = tm & (a > Y(10.2)) & (a < Y(12.2)) & (np.abs(b - s_ * 1.45) < 0.25)
     col[walk] *= 0.86
     rect(a, b, Y(5.9), Y(6.6), s_ * 0.72 - 0.08, s_ * 0.72 + 0.08, tm)     # small access panels beside the canopy
-    hline(a, b, s_ * 2.2, Y(15.3), Y(17.9), tm)                # stabilator panel line
+    hline(a, b, s_ * 2.45, Y(15.2), Y(17.8), tm)                # stabilator panel line
 # ---------------- underside ----------------
 bm_ = quad_mask(0.75, 0.75); a, b = world(0.75, 0.75)
 col[bm_] = (0.60, 0.61, 0.63)
 for d in STATIONS:
-    vline(a, b, Y(d), -1.3, 1.3, bm_)
+    saw(a, b, Y(d), -1.3, 1.3, bm_)
 hline(a, b, 0.0, Y(1.0), Y(16.8), bm_)
 for s_ in (1, -1):
-    rect(a, b, Y(10.6), Y(12.4), s_ * 0.35, s_ * 1.05, bm_)    # gear bay doors
-    rect(a, b, Y(2.9), Y(3.9), -0.18, 0.18, bm_)               # nose gear door
-    for x in (2.6, 4.25):
-        vline(b, a, s_ * x, Y(9.4 + (x - 1.8) * 0.53), Y(13.4), bm_)
+    rect(a, b, Y(10.9), Y(12.6), s_ * 0.45, s_ * 1.20, bm_)    # gear bay doors
+    rect(a, b, Y(3.7), Y(5.5), -0.24, 0.24, bm_)               # nose gear door
+    for x in (2.9, 4.65):
+        vline(b, a, s_ * x, Y(9.2 + (x - 1.98) * 0.554), Y(13.3), bm_)
 # ---------------- sides (faces facing left/right) ----------------
 sm = quad_mask(0.25, 0.25); a, b = world(0.25, 0.25)          # a = y, b = z
 top_c, bot_c = np.array((0.48, 0.50, 0.53)), np.array((0.60, 0.61, 0.63))
@@ -86,14 +92,14 @@ t = np.clip((b + 0.35) / 0.9, 0, 1)[..., None]                 # countershading:
 col[sm] = (bot_c * (1 - t) + top_c * t)[sm]
 for d in STATIONS:
     below = 0.45 if 3.4 < d < 7.8 else 1.0
-    vline(a, b, Y(d), -0.85, below, sm)
-vline(a, b, Y(2.3), -0.6, 0.55, sm)                            # radome joint ring
-hline(a, b, 0.05, Y(2.4), Y(12.0), sm)                         # chine line
+    saw(a, b, Y(d), -0.98, below, sm)
+vline(a, b, Y(1.75), -0.75, 0.55, sm)                            # radome joint ring
+hline(a, b, -0.10, Y(2.4), Y(8.0), sm)                         # chine line
 hline(a, b, -0.45, Y(3.0), Y(16.0), sm)                        # lower body line
 for (d0, d1, z0, z1) in ((2.6, 3.2, -0.30, 0.0), (8.6, 9.4, -0.62, -0.25), (12.6, 13.6, 0.20, 0.55),
                          (14.4, 15.6, -0.40, 0.0), (4.0, 4.9, -0.40, -0.10), (16.4, 17.0, -0.30, 0.2)):
     rect(a, b, Y(d0), Y(d1), z0, z1, sm)
-for z in (1.25, 1.95, 2.65):                                   # fin skin lines
+for z in (1.05, 1.70, 2.35):                                   # fin skin lines
     hline(a, b, z, Y(13.0 + (z - 0.5) * 0.8), Y(15.9 + (z - 0.5) * 0.2), sm)
 # ---------------- front / back faces ----------------
 fm = quad_mask(0.75, 0.25)

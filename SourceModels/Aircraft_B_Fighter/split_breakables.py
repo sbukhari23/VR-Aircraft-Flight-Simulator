@@ -12,17 +12,20 @@ bake → revert → split_breakables.py → save → export. Sets result = {...}
 import bpy, bmesh
 
 FUS_NAME = "Jet_Fuselage"
-PARTS = ("Jet_Wing_L", "Jet_Wing_R", "Jet_Fin_L", "Jet_Fin_R")
+PARTS = ("Jet_Wing_L", "Jet_Wing_R", "Jet_Fin_L", "Jet_Fin_R", "Drop_Tank")
 
 
 def classify(lo, hi):
     """Island bounds (Blender coords: nose -Y, up +Z, pilot's left +X) → part name or None."""
     sx = (lo.x + hi.x) / 2
-    # inner wing panel: root x ≈ 1.15 (inside the fairing) to the fold line (x ≈ 4.25), thin, low
+    # inner wing panel: root x ≈ 1.15 (inside the fairing) to the fold line (x ≈ 4.65), thin, low
     if abs(sx) > 2.2 and min(abs(lo.x), abs(hi.x)) > 1.0 and (hi.z - lo.z) < 0.7 and hi.z < 0.8:
         return "Jet_Wing_L" if sx > 0 else "Jet_Wing_R"
+    # centre-line tank: hangs below the body
+    if lo.z < -1.5 and hi.z < -0.8 and abs(sx) < 0.1:
+        return "Drop_Tank"
     # vertical fin: tall (top above 2.5 m), root near x ≈ ±0.95
-    if hi.z > 2.5 and 0.4 < abs(sx) < 2.6:
+    if (hi.z > 2.5 or lo.z > 1.5) and 0.4 < abs(sx) < 2.6:      # with the fairings at its tip
         return "Jet_Fin_L" if sx > 0 else "Jet_Fin_R"
     return None
 

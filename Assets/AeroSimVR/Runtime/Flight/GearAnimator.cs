@@ -34,7 +34,7 @@ namespace AeroSimVR.Flight
             for (int i = 0; i < legs.Length; i++)
             {
                 rest[i] = legs[i].leg != null ? legs[i].leg.localRotation : Quaternion.identity;
-                renderers[i] = legs[i].leg != null ? legs[i].leg.GetComponentsInChildren<Renderer>(true) : Array.Empty<Renderer>();
+                renderers[i] = legs[i].leg != null ? Array.FindAll(legs[i].leg.GetComponentsInChildren<Renderer>(true), r => !AircraftLights.IsLamp(r)) : Array.Empty<Renderer>();
             }
         }
 
@@ -54,7 +54,7 @@ namespace AeroSimVR.Flight
             for (int i = 0; i < legs.Length; i++)
             {
                 var l = legs[i];
-                if (l.leg == null) continue;
+                if (l.leg == null || systems.LegFailed(i)) continue;   // a collapsed leg is debris
                 l.leg.localRotation = rest[i] * Quaternion.AngleAxis(l.retractDegrees * r, l.localAxis);
                 foreach (var rd in renderers[i]) if (rd != null) rd.enabled = visible;
             }

@@ -86,7 +86,7 @@ namespace AeroSimVR.Audio
 
             // Ambience: fades with height, muffled when the canopy is closed.
             float near = 1f - Mathf.Clamp01(Mathf.InverseLerp(fullBelow, silentAbove, heightAgl));
-            bool canopyOpen = systems != null && systems.Get(SwitchFunction.Canopy) == 1;
+            bool canopyOpen = systems != null && systems.CabinOpen;
             if (ambience.clip != null)
             {
                 ambience.volume = Mathf.Lerp(ambience.volume, near * ambienceVolume, k);

@@ -11,7 +11,7 @@ namespace AeroSimVR.Avionics
     [RequireComponent(typeof(Renderer))]
     public sealed class IndicatorLight : MonoBehaviour
     {
-        public enum Source { Battery, Apu, Engine1, Engine2, HudPower, MfdPower, Canopy, ParkingBrake, NoseWheelSteering, WingFold, GearNose, GearLeft, GearRight }
+        public enum Source { Battery, Apu, Engine1, Engine2, HudPower, MfdPower, Canopy, ParkingBrake, NoseWheelSteering, WingFold, GearNose, GearLeft, GearRight, BayDoors }
         public enum Lamp { Off, Green, Amber }
 
         public AircraftSystems systems;
@@ -42,6 +42,7 @@ namespace AeroSimVR.Avionics
             switch (source)
             {
                 case Source.Battery: return Lamp.Green;
+                case Source.BayDoors: return s.Get(SwitchFunction.BayDoors) == 1 ? Lamp.Amber : Lamp.Off;
                 case Source.Apu:
                     return s.Apu == ApuState.Running ? Lamp.Green : s.Apu == ApuState.Off ? Lamp.Off : Lamp.Amber;
                 case Source.Engine1:

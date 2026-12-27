@@ -57,6 +57,7 @@ namespace AeroSimVR.Audio
             source.minDistance = 1f;
             source.maxDistance = 200f;
             source.outputAudioMixerGroup = output;
+            CabinAcoustics.Muffle(source);
         }
 
         void Update()
@@ -68,8 +69,8 @@ namespace AeroSimVR.Audio
 
             float volume = curve * maxVolume;
             volume += flight.SpeedBrakePosition * speedBrakeBoost * maxVolume * Mathf.Clamp01(speed / 60f);
-            if (systems != null && systems.Get(SwitchFunction.Canopy) == 1) volume *= canopyOpenMultiplier;
-            volume = Mathf.Clamp01(volume);
+            if (systems != null && systems.CabinOpen) volume *= canopyOpenMultiplier;
+            volume = Mathf.Clamp01(volume) * CabinAcoustics.Outside;
             float pitch = Mathf.Lerp(pitchRange.x, pitchRange.y, curve);
 
             float k = 1f - Mathf.Exp(-Time.deltaTime / Mathf.Max(smoothing, 0.01f));

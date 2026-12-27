@@ -1,3 +1,4 @@
+using System.Linq;
 using AeroSimVR.Avionics;
 using AeroSimVR.Flight;
 using AeroSimVR.XR;
@@ -90,9 +91,11 @@ namespace AeroSimVR.Tests
             var cmd = aircraft.GetComponent<AircraftCommandBuffer>();
             Assert.That(cmd.parkingBrake, Is.False);
             Assert.That(cmd.nwsEngaged, Is.True);
-            var page = aircraft.GetComponent<SystemsDisplay>().Format();
-            StringAssert.Contains("[x]</color> APU OFF", page);
-            StringAssert.Contains("[x]</color> BRAKE LOCK OFF", page);
+            var display = aircraft.GetComponentsInChildren<GlassDisplay>(true).First(g => g.page == GlassDisplay.Page.Systems || g.alternate == GlassDisplay.Page.Systems);
+            sys.SetSwitch(SwitchFunction.ParkingBrake, 1); display.Redraw();
+            StringAssert.Contains("[x]</color> APU OFF", display.LastText); StringAssert.Contains("[ ] BRAKE OFF", display.LastText);
+            sys.SetSwitch(SwitchFunction.ParkingBrake, 0); display.Redraw();
+            StringAssert.Contains("SYSTEMS", display.LastText, "the start list gives way to the systems page once everything is done");
 
             sys.SetSwitch(SwitchFunction.Engine1, 0);
             Run(8f);
@@ -382,6 +385,34 @@ namespace AeroSimVR.Tests
             finally { hud.eye = null; Object.DestroyImmediate(head.gameObject); }
         }
 
+        /// <summary>User, 2026-12-25: "hud font size too small". Letters at least 0.5 degrees high, longest texts inside the glass and clear of each other.</summary>
+        [TestCase("FA18Inspired"), TestCase("F22Inspired")]
+        public void HudTextIsLargeEnoughAndDoesNotOverlap(string name)
+        {
+            var jet = (GameObject)Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/AeroSimVR/Prefabs/Aircraft/" + name + ".prefab"));
+            try
+            {
+                jet.GetComponent<FlightModel>().Initialise(); var sys = jet.GetComponent<AircraftSystems>(); sys.SetSwitch(SwitchFunction.Battery, 1); sys.SetSwitch(SwitchFunction.HudPower, 1);
+                var hud = jet.GetComponentInChildren<HudRenderer>(); hud.Render();
+                Assert.That(hud.headingLabels.Count(l => l.enabled), Is.GreaterThanOrEqualTo(3), "heading numbers under the top of the glass");
+                var texts = new (TMPro.TMP_Text text, string longest)[] { (hud.speedText, "1240"), (hud.altitudeText, "43210"), (hud.headingText, "047"), (hud.infoText, "G -3.0\nM 1.62\nα -12"),
+                    (hud.configText, "GEAR TRANS\nFLAP FULL\nSB TRANS"), (hud.warningText, "OVER G"), (hud.cueText, "RUNWAY 36  12.3 KM"), (hud.statusText, "FUEL 6000 KG") };
+                var areas = new System.Collections.Generic.List<(string name, Rect area)>();
+                foreach (var (t, longest) in texts)
+                {
+                    t.text = longest; t.enabled = true; t.ForceMeshUpdate();
+                    Assert.That(hud.InsideWindow(t), Is.True, t.name + " fits the glass");
+                    float letter = t.fontSize * 0.1f * 0.69f * t.transform.localScale.y, degrees = Mathf.Atan2(letter, hud.collimationDistance) * Mathf.Rad2Deg;
+                    Assert.That(degrees, Is.GreaterThan(0.5f), t.name + " letter height");
+                    Bounds b = t.textBounds; Vector3 k = t.transform.localScale, at = t.transform.localPosition;
+                    var r = new Rect(at.x + b.min.x * k.x, at.y + b.min.y * k.y, b.size.x * k.x, b.size.y * k.y);
+                    foreach (var other in areas) Assert.That(r.Overlaps(other.area), Is.False, t.name + " over " + other.name);
+                    areas.Add((t.name, r));
+                }
+            }
+            finally { Object.DestroyImmediate(jet); }
+        }
+
         [Test]
         public void HudSymbologyIsOnlyVisibleThroughTheGlass()
         {
@@ -390,8 +421,8 @@ namespace AeroSimVR.Tests
             var sys = aircraft.GetComponent<AircraftSystems>();
             sys.SetSwitch(SwitchFunction.Battery, 1); sys.SetSwitch(SwitchFunction.HudPower, 1);
             var hud = aircraft.GetComponentInChildren<HudRenderer>();
-            Assert.That(hud.windowHalfExtents.x, Is.EqualTo(0.125f).Within(0.005f), "window = measured glass width");
-            Assert.That(hud.windowHalfExtents.y, Is.EqualTo(0.095f).Within(0.005f), "window = measured glass height");
+            Assert.That(hud.windowHalfExtents.x, Is.EqualTo(0.165f).Within(0.005f), "window = measured glass width");
+            Assert.That(hud.windowHalfExtents.y, Is.EqualTo(0.125f).Within(0.005f), "window = measured glass height");
             Assert.That(hud.halfExtents.x, Is.LessThan(hud.windowHalfExtents.x - 0.02f), "glass-fixed layout inside the glass (both eyes)");
             Assert.That(hud.halfExtents.y, Is.LessThan(hud.windowHalfExtents.y), "glass-fixed layout inside the glass");
             Assert.That(hud.speedText.fontSharedMaterial.shader.name, Does.Contain("Overlay"), "HUD text drawn on top (ZTest Always)");
@@ -453,23 +484,21 @@ namespace AeroSimVR.Tests
         {
             var sys = aircraft.GetComponent<AircraftSystems>();
             sys.SetSwitch(SwitchFunction.Battery, 1); sys.SetSwitch(SwitchFunction.MfdPower, 1);
-            var flightPage = aircraft.GetComponent<FlightDataDisplay>();
-            var systemsPage = aircraft.GetComponent<SystemsDisplay>();
-            var worst = new AircraftState { airspeed = 600f, altitude = 15000f, verticalSpeed = -150f, mach = 1.85f, headingDegrees = 359f,
-                                            loadFactor = -3.5f, angleOfAttack = -12f, throttle = 1f, afterburner = true, flaps = 1f,
-                                            stallWarning = true, structureHealth = 0.5f, onGround = true };
-            foreach (var (tmp, page) in new[] { (flightPage.text, flightPage.Format(worst)), (systemsPage.text, systemsPage.Format()) })
-            {
-                tmp.text = page;
-                tmp.ForceMeshUpdate();
-                var rect = tmp.rectTransform.rect;
-                var b = tmp.textBounds;
-                Assert.That(tmp.isTextOverflowing, Is.False, tmp.name + " is not truncated");
-                Assert.That(b.min.x, Is.GreaterThanOrEqualTo(rect.xMin - 1e-4f), tmp.name + " left edge inside the screen");
-                Assert.That(b.max.x, Is.LessThanOrEqualTo(rect.xMax + 1e-4f), tmp.name + " right edge inside the screen");
-                Assert.That(b.min.y, Is.GreaterThanOrEqualTo(rect.yMin - 1e-4f), tmp.name + " bottom inside the screen");
-                Assert.That(rect.width, Is.LessThan(0.14f), tmp.name + " box no wider than the 13.7 cm screen");
-            }
+            var screens = aircraft.GetComponentsInChildren<GlassDisplay>(true);
+            Assert.That(screens.Length, Is.EqualTo(2));
+            foreach (var g in screens)
+                for (int side = 0; side < 2; side++, g.Touch())
+                {
+                    g.Redraw(); Assert.That(g.VertexCount + g.LastText.Trim().Length, Is.GreaterThan(4), g.name + " " + g.page + " shows something");
+                    foreach (var tmp in new[] { g.title, g.body })
+                    {
+                        tmp.ForceMeshUpdate(); var b = tmp.textBounds; if (tmp.text.Length == 0) continue;
+                        Vector3 at = tmp.transform.localPosition;
+                        Assert.That(tmp.isTextOverflowing, Is.False, g.page + " " + tmp.name + " is not truncated");
+                        Assert.That(at.x + b.min.x, Is.GreaterThanOrEqualTo(-g.halfSize.x - 1e-3f), g.page + " left edge inside the screen"); Assert.That(at.x + b.max.x, Is.LessThanOrEqualTo(g.halfSize.x + 1e-3f), g.page + " right edge inside the screen");
+                        Assert.That(at.y + b.min.y, Is.GreaterThanOrEqualTo(-g.halfSize.y - 1e-3f), g.page + " bottom inside the screen"); Assert.That(at.y + b.max.y, Is.LessThanOrEqualTo(g.halfSize.y + 1e-3f), g.page + " top inside the screen");
+                    }
+                }
         }
 
         [Test]

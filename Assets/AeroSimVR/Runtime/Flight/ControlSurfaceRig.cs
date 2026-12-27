@@ -21,6 +21,9 @@ namespace AeroSimVR.Flight
             [Tooltip("Degrees per unit of each input.")]
             public float pitchGain, rollGain, yawGain, flapGain, canopyGain;
             public float minDegrees = -30, maxDegrees = 30;
+            [Tooltip("Deflection added to the picture when the aircraft uses its control surfaces as speed brakes (rudders out, " +
+                     "ailerons up, flaps down). The drag itself is the config's speed-brake drag area.")]
+            public float speedBrakeDegrees;
             [NonSerialized] public Quaternion rest;
             [NonSerialized] public bool hasRest;
         }
@@ -30,6 +33,9 @@ namespace AeroSimVR.Flight
         [Tooltip("+1 = right pedal (nose right).")] [Range(-1, 1)] public float yaw;
         [Tooltip("0 = up, 1 = full down.")] [Range(0, 1)] public float flaps;
         [Tooltip("0 = closed, 1 = fully open.")] [Range(0, 1)] public float canopyOpen;
+        [Tooltip("0 = in, 1 = full speed-brake deflection.")] [Range(0, 1)] public float speedBrake;
+        /// <summary>Hydraulic pressure 0..1 (battle damage): actuators slow down with it and stop at zero.</summary>
+        public float Hydraulics { get; set; } = 1f;
         [Tooltip("Degrees per second each surface may move; 0 = instant.")]
         [Min(0)] public float surfaceRateDegreesPerSecond = 120;
         public Transform pilotEye;
@@ -82,8 +88,8 @@ namespace AeroSimVR.Flight
                 float goal = TargetAngle(s);
                 current[i] = dt <= 0 || surfaceRateDegreesPerSecond <= 0
                     ? goal
-                    : Mathf.MoveTowards(current[i], goal, surfaceRateDegreesPerSecond * dt);
-                s.target.localRotation = s.rest * Quaternion.AngleAxis(current[i], s.localAxis);
+                    : Mathf.MoveTowards(current[i], goal, surfaceRateDegreesPerSecond * Hydraulics * dt);
+                s.target.localRotation = s.rest * Quaternion.AngleAxis(current[i] + speedBrake * s.speedBrakeDegrees, s.localAxis);
             }
         }
     }
