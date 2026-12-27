@@ -62,8 +62,33 @@ namespace AeroSimVR.XR
         static readonly List<CockpitHand> hands = new();
         public static IReadOnlyList<CockpitHand> All => hands;
 
-        void Awake()
+        Hand bound;
+        /// <summary>The controller this hand listens to ("<XRController>{LeftHand}").</summary>
+        public string Controller => "<XRController>" + (bound == Hand.Left ? "{LeftHand}" : "{RightHand}");
+
+        void Awake() => Bind();
+
+        /// <summary>AddComponent runs Awake before the caller can say which hand it is, so a side set afterwards connects again:
+        /// otherwise a left hand made at run time listens to the right controller.</summary>
+        public void Rebind()
         {
+            if (bound == hand) return;
+            bool on = grip.enabled;
+            if (on) Switch(false);
+            Dispose(); Bind();
+            if (on) Switch(true);
+        }
+
+        void Switch(bool on)
+        {
+            foreach (var a in new[] { grip, gripButton, tracked, trigger, aim }) if (on) a.Enable(); else a.Disable();
+        }
+
+        void Dispose() { grip.Dispose(); gripButton.Dispose(); tracked.Dispose(); trigger.Dispose(); aim.Dispose(); }
+
+        void Bind()
+        {
+            bound = hand;
             string side = hand == Hand.Left ? "{LeftHand}" : "{RightHand}";
             grip = new InputAction("Grip " + hand, InputActionType.Value, "<XRController>" + side + "/{Grip}", expectedControlType: "Axis");
             grip.AddBinding("<XRController>" + side + "/grip");            // named control (Meta Touch / OpenXR profiles)
@@ -77,9 +102,9 @@ namespace AeroSimVR.XR
             aim = new InputAction("Aim " + hand, InputActionType.Value, "<XRController>" + side + "/pointerRotation", expectedControlType: "Quaternion");
         }
 
-        void OnEnable() { hands.Add(this); grip.Enable(); gripButton.Enable(); tracked.Enable(); trigger.Enable(); aim.Enable(); }
-        void OnDisable() { hands.Remove(this); ReleaseHeld(); EndPoke(); grip.Disable(); gripButton.Disable(); tracked.Disable(); trigger.Disable(); aim.Disable(); }
-        void OnDestroy() { grip.Dispose(); gripButton.Dispose(); tracked.Dispose(); trigger.Dispose(); aim.Dispose(); }
+        void OnEnable() { hands.Add(this); Switch(true); }
+        void OnDisable() { hands.Remove(this); ReleaseHeld(); EndPoke(); Switch(false); }
+        void OnDestroy() => Dispose();
 
         public ControlContext Context => Held is VirtualFlightStick ? ControlContext.Stick : Held is VirtualThrottle ? ControlContext.Throttle : ControlContext.Free;
 
@@ -139,6 +164,7 @@ namespace AeroSimVR.XR
 
         void Update()
         {
+            Rebind();
             bool hasDevice = tracked.activeControl != null || grip.activeControl != null;
             bool xrTracked = XrTracked(out bool xrKnown);
             UpdateTracking(!(hasDevice || xrKnown) || tracked.IsPressed() || xrTracked, Time.deltaTime);

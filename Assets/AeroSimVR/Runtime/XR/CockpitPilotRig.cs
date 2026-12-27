@@ -98,7 +98,7 @@ namespace AeroSimVR.XR
             foreach (var hand in new[] { Hand.Left, Hand.Right })
             {
                 var controller = FindController(origin, hand);
-                if (controller != null) controller.gameObject.AddComponent<CockpitHand>().hand = hand;
+                if (controller != null) { var h = controller.gameObject.AddComponent<CockpitHand>(); h.hand = hand; h.Rebind(); }
                 else Debug.LogWarning($"[AeroSim] CockpitPilotRig: no {hand} controller found on {origin.name}.", origin);
             }
         }

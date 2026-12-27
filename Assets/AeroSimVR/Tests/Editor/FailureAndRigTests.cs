@@ -29,6 +29,7 @@ namespace AeroSimVR.Tests
             CockpitPilotRig.PrepareSceneRig(origin); CockpitPilotRig.PrepareSceneRig(origin);      // twice must not matter
             var hands = rig.GetComponentsInChildren<CockpitHand>(true);
             Assert.That(hands.Select(h => h.hand), Is.EquivalentTo(new[] { Hand.Left, Hand.Right }));
+            foreach (var h in hands) h.Rebind();
             foreach (var h in hands) { Assert.That(h.name, Is.EqualTo(h.hand + " Controller")); Assert.That(h.GetComponent<TrackedPoseDriver>(), Is.Not.Null, "the hand follows the controller"); }
             foreach (var i in rig.GetComponentsInChildren<UnityEngine.XR.Interaction.Toolkit.Interactors.XRBaseInteractor>(true))
                 Assert.That(i.isActiveAndEnabled && i.GetComponentInParent<Camera>(true) == null, Is.False, i.name + " still points");
@@ -36,6 +37,24 @@ namespace AeroSimVR.Tests
             var seat = Jet(name).GetComponent<CockpitPilotRig>(); rig.transform.SetParent(jet.transform, true);
             seat.WearGloves(); seat.WearGloves();
             Assert.That(jet.GetComponentsInChildren<PilotGlove>(true).Length, Is.EqualTo(2), "one glove per hand");
+        }
+
+        /// <summary>On the headset the controllers are active when the hands are added, so Awake runs before the side is known. The left
+        /// hand then listened to the right controller (found on the headset, 27 December 2026).</summary>
+        [Test]
+        public void AHandAddedToAnActiveControllerListensToItsOwnSide()
+        {
+            rig = new GameObject("rig"); var origin = rig.AddComponent<XROrigin>();
+            foreach (var side in new[] { "Left", "Right" }) new GameObject(side + " Controller").transform.SetParent(rig.transform, false);
+            // Edit mode does not run Awake by itself.
+            var awake = typeof(CockpitHand).GetMethod("Awake", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            foreach (var side in new[] { Hand.Right, Hand.Left })
+            {
+                var h = rig.transform.Find(side + " Controller").gameObject.AddComponent<CockpitHand>();
+                awake.Invoke(h, null);                  // still "right"
+                h.hand = side; h.Rebind();
+                Assert.That(h.Controller, Is.EqualTo("<XRController>{" + side + "Hand}"));
+            }
         }
 
         [Test]
