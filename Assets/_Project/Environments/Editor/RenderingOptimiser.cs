@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using FlightSim.Environments;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -13,8 +14,7 @@ namespace FlightSim.EnvironmentTools
     static class RenderingOptimiser
     {
         const string CombinedName = "Combined", MeshFolder = AirportLayoutBuilder.Folder + "/Meshes";
-        const string CockpitPath = "Assets/_Project/Scenes/Cockpit.unity", DetailName = "CockpitDetailLOD";
-        const float QuestLodBias = 0.7f, TanHalfEye = 1.11f;   // Android quality level; 96 degree eye
+        const string CockpitPath = "Assets/_Project/Scenes/Cockpit.unity", DetailName = CockpitDetail.RootName;
 
         // ---------- Airport ----------
 
@@ -45,7 +45,7 @@ namespace FlightSim.EnvironmentTools
             foreach (MeshRenderer r in labels) r.gameObject.tag = "EditorOnly";   // left out of builds
 
             foreach (Transform vehicle in dressing.Find("Vehicles"))
-                if (!vehicle.name.StartsWith("Cone")) HideBeyond(vehicle.gameObject, 500f, vehicle.GetComponentsInChildren<Renderer>());
+                if (!vehicle.name.StartsWith("Cone")) CockpitDetail.HideBeyond(vehicle.gameObject, 500f, vehicle.GetComponentsInChildren<Renderer>());
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(scene);
@@ -108,7 +108,7 @@ namespace FlightSim.EnvironmentTools
         /// levers and panels beyond 20 m. They cast no shadows. Adds two LOD groups to the jet in the Cockpit scene; the jet prefab is not changed.
         /// </summary>
         [MenuItem("Flight Sim/Environment/Set Up Cockpit Detail Levels")]
-        static void CockpitDetail()
+        static void SetUpCockpitDetail()
         {
             Scene scene = SceneManager.GetActiveScene();
             GameObject jet = scene.path == CockpitPath ? GameObject.Find("Cockpit_Root/FA18Inspired") : null;
@@ -116,39 +116,10 @@ namespace FlightSim.EnvironmentTools
 
             Transform old = jet.transform.Find(DetailName);
             if (old != null) Object.DestroyImmediate(old.gameObject);
-            var root = new GameObject(DetailName).transform;
-            root.SetParent(jet.transform, false);
-            root.localPosition = new Vector3(0f, 0.5f, 4.24f);   // middle of the cockpit
-
-            var small = new List<Renderer>();
-            var medium = new List<Renderer>();
-            foreach (Renderer r in jet.transform.Find("Cockpit").GetComponentsInChildren<Renderer>(true))
-            {
-                float size = r.GetComponent<TMP_Text>() != null ? 0f : r.bounds.size.magnitude;
-                if (size >= 0.6f) continue;
-                (size < 0.15f ? small : medium).Add(r);
-                r.shadowCastingMode = ShadowCastingMode.Off;   // a shadow-map pixel covers 1.5 cm: only a smudge, but one draw each
-                PrefabUtility.RecordPrefabInstancePropertyModifications(r);
-            }
-            foreach (var level in new[] { (name: "Small", distance: 6f, parts: small), (name: "Medium", distance: 20f, parts: medium) })
-            {
-                var go = new GameObject(level.name);
-                go.transform.SetParent(root, false);
-                HideBeyond(go, level.distance, level.parts.ToArray());
-            }
+            List<Renderer> parts = CockpitDetail.Apply(jet);
+            foreach (Renderer r in parts) PrefabUtility.RecordPrefabInstancePropertyModifications(r);
             EditorSceneManager.MarkSceneDirty(scene);
-            Debug.Log($"[Cockpit] Detail levels: {small.Count} small parts, {medium.Count} medium parts.");
-        }
-
-        /// <summary>One LOD level that disappears at about this distance on the Quest.</summary>
-        static void HideBeyond(GameObject go, float distance, Renderer[] renderers)
-        {
-            LODGroup group = go.GetComponent<LODGroup>();
-            if (group == null) group = go.AddComponent<LODGroup>();
-            const float size = 2f;
-            group.SetLODs(new[] { new LOD(size * QuestLodBias / (2f * distance * TanHalfEye), renderers) });
-            group.localReferencePoint = Vector3.zero;
-            group.size = size;
+            Debug.Log($"[Cockpit] Detail levels: {parts.Count} parts.");
         }
     }
 }
