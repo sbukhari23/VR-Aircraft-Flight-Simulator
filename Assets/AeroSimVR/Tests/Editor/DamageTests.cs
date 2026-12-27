@@ -61,13 +61,17 @@ namespace AeroSimVR.Tests
             Assert.That(damage, Is.Not.Null);
             var names = damage.parts.Select(p => p.name).OrderBy(n => n).ToArray();
             Assert.That(names, Is.EquivalentTo(new[] { "Jet_Fin_L", "Jet_Fin_R", "Jet_Wing_L", "Jet_Wing_R", "Stabilator_L", "Stabilator_R", "WingFold_L", "WingFold_R",
-                                                       "Aileron_L", "Aileron_R", "Flap_L", "Flap_R", "Rudder_L", "Rudder_R" }));
+                                                       "Aileron_L", "Aileron_R", "Flap_L", "Flap_R", "Rudder_L", "Rudder_R",
+                                                       // 2026-12-24: slats, tips, covers and body sections
+                                                       "Slat_L", "Slat_R", "SlatOuter_L", "SlatOuter_R", "WingTip_L", "WingTip_R", "FinTip_L", "FinTip_R", "StabTip_L", "StabTip_R",
+                                                       "Intake_L", "Intake_R", "Nozzle_L", "Nozzle_R", "Lex_L", "Lex_R", "EngineDeck_L", "EngineDeck_R",
+                                                       "Jet_Nose", "Jet_Radome", "Jet_Tail", "Jet_Spine", "BellyPanel", "Jet_Canopy", "Drop_Tank" }));
             foreach (var p in damage.parts)
             {
                 Assert.That(p.GetComponent<BoxCollider>(), Is.Not.Null, p.name + " has its own collider");
                 Assert.That(p.GetComponent<Renderer>(), Is.Not.Null, p.name + " is a visible mesh");
                 if (p.IsControlSurface) Assert.That(p.linkedSurfaces.Length, Is.EqualTo(1), p.name + " drives the section it is hinged to");
-                else Assert.That(p.surfaces.Length, Is.GreaterThan(0), p.name + " carries aero sections");
+                else Assert.That(p.surfaces.Length > 0 || p.linkedSurfaces.Length > 0 || p.engineIndex >= 0 || p.coversSystems || p.isCanopy || p.bodySection || p.name is "Jet_Radome" or "Drop_Tank", p.name + " matters to the aircraft when it is lost");
                 Assert.That(p.displayName, Is.Not.Empty, p.name + " has an MFD name");
             }
             var wingL = Part("Jet_Wing_L");
@@ -244,15 +248,15 @@ namespace AeroSimVR.Tests
         {
             // Review 2026-12-10c: a part worn to 0 % by small impacts stayed on the jet (only over-g/overspeed broke it).
             var stab = Part("Stabilator_L");
-            float speed = stab.impactBreakSpeed * 0.6f;              // 30 % per hit, below the instant-break speed
-            damage.Impact(stab, speed); damage.Impact(stab, speed); damage.Impact(stab, speed);
-            Assert.That(stab.Separated, Is.False, "three light hits damage it");
+            float speed = stab.impactBreakSpeed * 0.6f;              // 36 % per hit, below the instant-break speed
+            damage.Impact(stab, speed); damage.Impact(stab, speed);
+            Assert.That(stab.Separated, Is.False, "two light hits damage it");
             Assert.That(flightStruct(), Is.EqualTo(stab.Health).Within(1e-4f), "flight MFD STRUCT shows the weakest part");
             damage.Impact(stab, speed);
             Assert.That(stab.Separated, Is.True, "the hit that wears it out tears it off");
-            Assert.That(damage.SeparatedCount, Is.EqualTo(1));
+            Assert.That(damage.SeparatedCount, Is.EqualTo(2), "the stabilator and its tip");
             damage.Break(Part("Jet_Wing_R"), "test");
-            Assert.That(damage.SeparatedCount, Is.EqualTo(5), "wing + outer wing + aileron + flap counted with the stab");
+            Assert.That(damage.SeparatedCount, Is.EqualTo(9), "stab and its tip, wing, outer wing, aileron, flap, two slats and the wing tip");
             float flightStruct() { flight.Step(Dt); return flight.State.structureHealth; }
         }
 
@@ -265,7 +269,11 @@ namespace AeroSimVR.Tests
             Assert.That(damage.Crashed, Is.False, "a firm 3 m/s touchdown at 75 m/s is fine");
             damage.CheckLanding(false, -9f, new Vector3(0, -9, 75));
             damage.CheckLanding(true, -9f, new Vector3(0, -9, 75));
-            Assert.That(damage.Crashed, Is.True, "9 m/s sink collapses the gear");
+            // since 2026-12-22 landings are graded: 7.5-12 m/s collapses the gear, more than 12 m/s breaks the airframe
+            Assert.That(damage.Crashed, Is.False); StringAssert.Contains("hard landing", damage.LastEvent); StringAssert.Contains("GEAR COLLAPSED", damage.LastEvent);
+            damage.CheckLanding(false, -13f, new Vector3(0, -13, 75));
+            damage.CheckLanding(true, -13f, new Vector3(0, -13, 75));
+            Assert.That(damage.Crashed, Is.True, "13 m/s breaks the airframe");
             StringAssert.Contains("hard landing", damage.LastEvent);
         }
 
@@ -274,7 +282,7 @@ namespace AeroSimVR.Tests
         {
             damage.CheckLanding(false, -1f, new Vector3(0, -1, 200));
             damage.CheckLanding(true, -1f, new Vector3(0, -1, 200));
-            Assert.That(damage.Crashed, Is.True);
+            Assert.That(damage.TyreBurst(1), Is.True); Assert.That(damage.Crashed, Is.False, "a burst tyre drags and pulls, it does not destroy the jet");
             StringAssert.Contains("tyres", damage.LastEvent);
         }
 
@@ -285,6 +293,85 @@ namespace AeroSimVR.Tests
             Assert.That(damage.Crashed, Is.True);
             Assert.That(damage.parts.All(p => p.Separated), Is.True, "every part separated");
             Assert.That(flight.engines.All(e => e.State == EngineState.Failed), Is.True, "engines failed");
+        }
+
+        // ---- 2026-12-24: the smaller parts ----
+
+        [Test]
+        public void EveryCutKeepsTheSkinAndGetsATornEdge()
+        {
+            foreach (var path in new[] { PrefabPath, "Assets/AeroSimVR/Prefabs/Aircraft/F22Inspired.prefab" })
+            {
+                var d = AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponent<AircraftDamage>();
+                Assert.That(d.parts.Select(p => p.name).Distinct().Count(), Is.EqualTo(d.parts.Length), "every part has its own name");
+                foreach (var p in d.parts)
+                {
+                    bool moving = p.IsControlSurface || p.isCanopy || p.maxOpenPressure > 0f || p.name == "Drop_Tank";      // hangs from a pylon, tears no skin
+                    Assert.That(p.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0), Is.GreaterThan(12), p.name);
+                    if (!moving) { Assert.That(p.tornHole, Is.Not.Null, path + " " + p.name + " leaves a torn edge"); Assert.That(p.tornHost, Is.Not.Null, p.name); Assert.That(p.tornMaterial, Is.Not.Null, p.name); }
+                }
+            }
+        }
+
+        [Test]
+        public void LostSlatStallsThatWingEarlier()
+        {
+            var wing = Section("Wing_Inboard_R"); float stall = wing.EffectiveStallDegrees;
+            damage.Break(Part("Slat_R"), "test");
+            Assert.That(wing.EffectiveStallDegrees, Is.EqualTo(stall * 0.75f).Within(0.01f));
+            Assert.That(Section("Wing_Inboard_L").EffectiveStallDegrees, Is.EqualTo(stall).Within(0.01f), "the other wing keeps its slat");
+            Assert.That(Part("Jet_Wing_R").Separated, Is.False);
+        }
+
+        [Test]
+        public void LostNozzleAndIntakeCostThrustOnThatSide()
+        {
+            Fly(200f, 9f, 1f);
+            Assert.That(flight.engines[1].Afterburner, Is.True);
+            damage.Break(Part("Nozzle_R"), "test");
+            Assert.That(damage.EngineFactor(1), Is.EqualTo(0.55f).Within(0.01f)); Assert.That(damage.EngineFactor(0), Is.EqualTo(1f));
+            for (float t = 0; t < 2f; t += Dt) { flight.Step(Dt); damage.Step(Dt); Physics.Simulate(Dt); }
+            Assert.That(flight.engines[1].Afterburner, Is.False, "no afterburner without a nozzle");
+            Assert.That(flight.engines[1].ThrustNewtons, Is.LessThan(flight.engines[0].ThrustNewtons * 0.7f));
+            damage.Break(Part("Intake_R"), "test");
+            Assert.That(damage.EngineFactor(1), Is.EqualTo(0.55f * 0.7f).Within(0.01f));
+        }
+
+        [Test]
+        public void OpenCanopyIsRippedOffAtSpeed()
+        {
+            var systems = aircraft.GetComponent<AircraftSystems>(); var canopy = Part("Jet_Canopy");
+            canopy.Openness = 1f; damage.Evaluate(1f, 2000f, Dt);
+            Assert.That(canopy.Separated, Is.False, "taxi speed is fine");
+            damage.Evaluate(1f, 6000f, Dt);
+            Assert.That(canopy.Separated, Is.True); Assert.That(systems.CabinOpen, Is.True, "the pilot sits in the wind");
+            StringAssert.Contains("CANOPY OFF", damage.DamageSummary());
+        }
+
+        [Test]
+        public void TailTakesFinsStabilatorsAndNozzlesAlong()
+        {
+            damage.Break(Part("Jet_Tail"), "test");
+            foreach (var n in new[] { "Jet_Fin_L", "Rudder_R", "FinTip_L", "Stabilator_L", "StabTip_R", "Nozzle_L", "EngineDeck_R" }) Assert.That(Part(n).Separated, Is.True, n);
+            Assert.That(flight.engines.All(e => e.State == EngineState.Failed), Is.True, "the engines sit in the tail");
+            Assert.That(damage.DamageSummary(), Does.Not.Contain("FIN"), "listed once, as the tail");
+            Assert.That(Part("Jet_Radome").Separated, Is.False);
+        }
+
+        [Test]
+        public void TornOffCoverDamagesWhatItCovered()
+        {
+            float before = damage.Internals.components.Sum(c => c.Health);
+            damage.Break(Part("Jet_Spine"), "test");
+            Assert.That(damage.Internals.components.Sum(c => c.Health), Is.EqualTo(before - 0.35f).Within(0.01f));
+        }
+
+        [Test]
+        public void BellyLandingWearsTheBellySkin()
+        {
+            damage.HitBelly(2f); Assert.That(Part("BellyPanel").Health, Is.EqualTo(1f));
+            damage.HitBelly(5f); Assert.That(Part("BellyPanel").Health, Is.InRange(0.5f, 0.8f));
+            damage.HitBelly(9f); Assert.That(Part("BellyPanel").Separated, Is.True); Assert.That(damage.Crashed, Is.False);
         }
     }
 }

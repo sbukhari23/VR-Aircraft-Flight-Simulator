@@ -19,9 +19,9 @@ namespace AeroSimVR.Audio
 
         [Header("Mix")]
         public AudioMixerGroup output;
-        [Range(0, 1)] public float stallVolume = 0.7f;
-        [Range(0, 1)] public float cautionVolume = 0.5f;
-        [Range(0, 1)] public float crashVolume = 1f;
+        [Range(0, 1)] public float stallVolume = 0.4f;
+        [Range(0, 1)] public float cautionVolume = 0.28f;
+        [Range(0, 1)] public float crashVolume = 0.8f;
         [Tooltip("Stall horn needs the warning for this long before sounding (avoids chirps on gusts).")]
         public float stallDelay = 0.2f;
         [Tooltip("Ignore warnings for this long after start, while the aircraft settles.")]
@@ -35,7 +35,9 @@ namespace AeroSimVR.Audio
         FlightModel flight;
         AircraftDamage damage;
         AudioSource stall, caution, crash;
-        float stallTimer, startTime;
+        [Tooltip("The caution tone stops after this long; it comes back when more gets damaged.")]
+        public float cautionSeconds = 4f;
+        float stallTimer, startTime, cautionUntil, lastHealth = 1f;
         bool crashed;
 
         void Awake()
@@ -89,10 +91,13 @@ namespace AeroSimVR.Audio
 
             // Stall horn (short delay to filter momentary flags).
             stallTimer = flight.State.stallWarning ? stallTimer + Time.deltaTime : 0f;
-            Set(stall, stallTimer >= stallDelay, stallVolume);
+            Set(stall, stallTimer >= stallDelay, stallVolume * CabinAcoustics.Helmet);
 
-            // Master caution while any part is damaged.
-            Set(caution, damage != null && damage.AnyDamage, cautionVolume);
+            // Master caution for a few seconds whenever something gets damaged.
+            float health = 0f; if (damage != null) foreach (var p in damage.parts) if (p != null) health += p.Separated ? -1f : p.Health;
+            if (health < lastHealth - 0.05f) cautionUntil = Time.time + cautionSeconds;
+            lastHealth = health;
+            Set(caution, Time.time < cautionUntil && damage.AnyDamage, cautionVolume * CabinAcoustics.Helmet);
         }
 
         static void Set(AudioSource s, bool on, float volume)

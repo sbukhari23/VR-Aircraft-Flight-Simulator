@@ -4,9 +4,10 @@ using UnityEngine;
 namespace AeroSimVR.XR
 {
     /// <summary>
-    /// Grab-operated centre stick. Orientation mapping: at grab the controller's aircraft-local rotation q0 is stored;
-    /// the relative rotation's forward tilt gives pitch and its sideways tilt gives roll. Tilting the hand forward
-    /// pushes the stick forward (nose down). On release the command springs back to neutral (trim is separate).
+    /// Grab-operated centre stick. At grab the controller's aircraft-local rotation q0 is stored; what the hand has turned
+    /// since is measured in the aircraft's axes, never the controller's own, which lean differently in every grip: the lean
+    /// of the stick axis gives pitch and roll, the turn about it gives yaw. Tilting the hand forward pushes the stick
+    /// forward (nose down). On release the command springs back to neutral (trim is separate).
     /// </summary>
     public sealed class VirtualFlightStick : CockpitGrabControl
     {
@@ -18,10 +19,12 @@ namespace AeroSimVR.XR
         [Range(0, 0.5f)] public float deadZone = 0.06f;
         [Range(0, 1)] public float expo = 0.3f;
         [Tooltip("Twisting the held stick commands yaw (rudder), full deflection at this many degrees.")]
-        [Range(5, 60)] public float maxTwistDegrees = 30f;
-        [Range(0, 0.5f)] public float twistDeadZone = 0.18f;
+        [Range(5, 60)] public float maxTwistDegrees = 22f;
+        [Range(0, 0.5f)] public float twistDeadZone = 0.15f;
         [Tooltip("Hand travel (m) from the grab point for full deflection when moving the hand like a real stick top. 0 = tilt only.")]
         [Min(0)] public float fullDeflectionTravel = 0.07f;
+        [Tooltip("Distance (m) from the wrist to the palm. Twisting the wrist swings the palm sideways by up to this much times sin(twist); that part of the travel is not a roll command.")]
+        [Range(0, 0.15f)] public float wristArm = 0.08f;
         [Tooltip("Seconds for the released stick to return to neutral.")]
         [Min(0.01f)] public float returnSeconds = 0.15f;
 
@@ -55,7 +58,7 @@ namespace AeroSimVR.XR
 
         public override void Rebase(CockpitHand hand)
         {
-            q0 = LocalRotation(hand) * Quaternion.Inverse(DeflectionRotation());
+            q0 = Quaternion.Inverse(Quaternion.AngleAxis(Yaw * maxTwistDegrees, Vector3.up)) * LocalRotation(hand);
             p0 = LocalPosition(hand) - new Vector3(Roll, 0f, -Pitch) * fullDeflectionTravel;
         }
 
@@ -63,35 +66,45 @@ namespace AeroSimVR.XR
         public static Vector2 MapTravel(Vector3 delta, float travel) =>
             travel <= 0f ? Vector2.zero : new Vector2(Mathf.Clamp(-delta.z / travel, -1f, 1f), Mathf.Clamp(delta.x / travel, -1f, 1f));
 
-        /// <summary>Pure mapping from relative hand rotation to (pitch, roll) commands. Positive pitch = nose up.</summary>
-        public static Vector2 MapRotation(Quaternion relative, float maxAngle, float deadZone, float expo)
+        /// <summary>How the hand has turned since the grab, in aircraft axes (both rotations are aircraft-local).</summary>
+        public static Quaternion Turned(Quaternion atGrab, Quaternion now) => now * Quaternion.Inverse(atGrab);
+
+        /// <summary>Lean of the stick axis as (pitch, roll) commands; a pure twist gives none. Positive pitch = nose up.</summary>
+        public static Vector2 MapRotation(Quaternion turned, float maxAngle, float deadZone, float expo)
         {
-            Vector3 f = relative * Vector3.forward;
-            Vector3 u = relative * Vector3.up;
-            float pitchDeg = Mathf.Atan2(f.y, f.z) * Mathf.Rad2Deg;   // hand tilted back = stick pulled = nose up
-            float rollDeg = Mathf.Atan2(u.x, u.y) * Mathf.Rad2Deg;    // hand rolled right = roll right
+            Vector3 u = turned * Vector3.up;
+            float pitchDeg = Mathf.Atan2(-u.z, u.y) * Mathf.Rad2Deg;  // top of the hand towards the pilot = nose up
+            float rollDeg = Mathf.Atan2(u.x, u.y) * Mathf.Rad2Deg;    // top of the hand to the right = roll right
             return new Vector2(
                 FlightInputShaping.Axis(pitchDeg / maxAngle, deadZone, expo),
                 FlightInputShaping.Axis(rollDeg / maxAngle, deadZone, expo));
         }
 
-        /// <summary>Twist of the hand about the aircraft vertical, as a yaw command (+1 = nose right).</summary>
-        public static float MapTwist(Quaternion relative, float maxTwist, float deadZone)
+        /// <summary>Turn of the hand about the stick axis in degrees, + = clockwise from above (swing-twist split).</summary>
+        public static float TwistDegrees(Quaternion turned) => Mathf.DeltaAngle(0f, 2f * Mathf.Atan2(turned.y, turned.w) * Mathf.Rad2Deg);
+
+        /// <summary>Twist of the hand about the stick axis, as a yaw command (+1 = nose right).</summary>
+        public static float MapTwist(Quaternion turned, float maxTwist, float deadZone) =>
+            FlightInputShaping.Axis(TwistDegrees(turned) / maxTwist, deadZone, 0f);
+
+        /// <summary>Sideways travel without the part a turning wrist explains (the palm swings round the wrist).</summary>
+        public static float WithoutWristSwing(float sideways, float twistDegrees, float arm)
         {
-            Vector3 f = relative * Vector3.forward;
-            float twistDeg = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
-            return FlightInputShaping.Axis(twistDeg / maxTwist, deadZone, 0f);
+            float swing = arm * Mathf.Sin(twistDegrees * Mathf.Deg2Rad);
+            return sideways - Mathf.Clamp(sideways, Mathf.Min(0f, swing), Mathf.Max(0f, swing));
         }
 
         public override void HoldUpdate(CockpitHand hand, float dt)
         {
-            var relative = Quaternion.Inverse(q0) * LocalRotation(hand);
-            var m = MapRotation(relative, maxHandAngleDegrees, deadZone, expo);
+            var turned = Turned(q0, LocalRotation(hand));
+            var m = MapRotation(turned, maxHandAngleDegrees, deadZone, expo);
             // Moving the hand (like holding a real stick top) and tilting the wrist both deflect the stick.
-            var t = MapTravel(LocalPosition(hand) - p0, fullDeflectionTravel);
+            var moved = LocalPosition(hand) - p0;
+            moved.x = WithoutWristSwing(moved.x, TwistDegrees(turned), wristArm);
+            var t = MapTravel(moved, fullDeflectionTravel);
             SetDeflection(Mathf.Clamp(m.y + FlightInputShaping.Axis(t.y, deadZone, expo), -1f, 1f),
                           Mathf.Clamp(m.x + FlightInputShaping.Axis(t.x, deadZone, expo), -1f, 1f));
-            Yaw = MapTwist(relative, maxTwistDegrees, twistDeadZone);
+            Yaw = MapTwist(turned, maxTwistDegrees, twistDeadZone);
             if (commands != null) commands.yaw = Yaw;
         }
 

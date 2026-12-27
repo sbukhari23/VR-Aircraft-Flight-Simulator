@@ -70,17 +70,17 @@ namespace AeroSimVR.Tests
         }
 
         [Test]
-        public void AircraftConfigurationPreservesUnresolvedSecondDesign()
+        public void BothAircraftConfigurationsAreCompleteAndDistinct()
         {
             var configs = AssetDatabase.FindAssets("t:AircraftConfig")
                 .Select(g => AssetDatabase.LoadAssetAtPath<AircraftConfig>(AssetDatabase.GUIDToAssetPath(g))).ToArray();
             Assert.That(configs, Has.Length.EqualTo(2));
             Assert.That(configs.Select(c => c.aircraftId).Distinct().Count(), Is.EqualTo(2));
-            var first = configs.Single(c => c.designConfirmed);
-            Assert.That(first.engineCount, Is.EqualTo(2));
-            Assert.That(first.visualPrefab, Is.Not.Null);
-            var second = configs.Single(c => !c.designConfirmed);
-            Assert.That(second.visualPrefab, Is.Null);
+            foreach (var c in configs)      // aircraft 2 was decided on 2026-12-22 (F-22-inspired)
+            {
+                Assert.That(c.designConfirmed); Assert.That(c.engineCount, Is.EqualTo(2)); Assert.That(c.visualPrefab, Is.Not.Null);
+                Assert.That(c.visualPrefab.name, Is.EqualTo(System.IO.Path.GetFileNameWithoutExtension(AssetDatabase.GetAssetPath(c))));
+            }
         }
     }
 }

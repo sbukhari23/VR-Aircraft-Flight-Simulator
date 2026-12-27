@@ -13,47 +13,51 @@ using Object = UnityEngine.Object;
 namespace AeroSimVR.EditorTools
 {
     /// <summary>
-    /// Tools that ship with the drag-and-drop jet package and work in any project: place the jet in the open scene,
+    /// Tools that ship with the drag-and-drop jets and work in any project: place the jet in the open scene,
     /// and verify an install (compiles, shaders found, prefab wired, the jet starts, taxis and flies).
     /// They depend only on the AeroSimVR runtime, so they compile without OpenXR, Meta SDKs or the XRI samples.
     /// </summary>
     public static class AeroSimJetTools
     {
-        const string PrefabName = "FA18Inspired";
+        public const string Hornet = "FA18Inspired", Raptor = "F22Inspired";
 
         /// <summary>The jet prefab, wherever the AeroSimVR folder was copied to.</summary>
-        public static GameObject FindJetPrefab()
+        public static GameObject FindJetPrefab(string name = Hornet)
         {
-            foreach (var guid in AssetDatabase.FindAssets(PrefabName + " t:Prefab"))
+            foreach (var guid in AssetDatabase.FindAssets(name + " t:Prefab"))
             {
                 var go = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid));
-                if (go != null && go.name == PrefabName && go.GetComponent<FlightModel>() != null) return go;
+                if (go != null && go.name == name && go.GetComponent<FlightModel>() != null) return go;
             }
             return null;
         }
 
         [MenuItem("AeroSim VR/Add FA18-Inspired Jet To Scene", priority = 0)]
-        public static void AddJetToScene()
+        public static void AddJetToScene() => Add(Hornet);
+        [MenuItem("AeroSim VR/Add F-22A Jet To Scene", priority = 0)]
+        public static void AddRaptorToScene() => Add(Raptor);
+
+        static void Add(string name)
         {
-            var prefab = FindJetPrefab();
-            if (prefab == null) { EditorUtility.DisplayDialog("AeroSim VR", "FA18Inspired prefab not found.", "OK"); return; }
+            var prefab = FindJetPrefab(name);
+            if (prefab == null) { EditorUtility.DisplayDialog("AeroSim VR", name + " prefab not found.", "OK"); return; }
             var jet = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
             Vector3 at = SceneView.lastActiveSceneView != null ? SceneView.lastActiveSceneView.pivot : Vector3.zero;
             float groundY = Physics.Raycast(at + Vector3.up * 500f, Vector3.down, out var hit, 2000f) ? hit.point.y : 0f;
             jet.transform.position = new Vector3(at.x, groundY + WheelClearance(jet), at.z);
-            Undo.RegisterCreatedObjectUndo(jet, "Add FA18-Inspired Jet");
+            Undo.RegisterCreatedObjectUndo(jet, "Add " + name);
             Selection.activeGameObject = jet;
             EditorSceneManager.MarkSceneDirty(jet.scene);
             Debug.Log("[AeroSim] Jet added. It needs ground with a collider under its wheels. Press Play: the pilot is " +
                       "seated automatically (the scene's XR Origin if there is one, otherwise a built rig).");
         }
 
-        /// <summary>Height of the aircraft origin above the ground when its lowest wheel touches it.</summary>
+        /// <summary>Height of the aircraft origin above the ground when it stands on its wheels (suspension at rest).</summary>
         public static float WheelClearance(GameObject jet)
         {
             float min = float.MaxValue;
             foreach (var w in jet.GetComponentsInChildren<WheelCollider>(true))
-                min = Mathf.Min(min, jet.transform.InverseTransformPoint(w.transform.TransformPoint(w.center)).y - w.radius);
+                min = Mathf.Min(min, jet.transform.InverseTransformPoint(w.transform.TransformPoint(w.center)).y - w.radius - w.suspensionDistance * w.suspensionSpring.targetPosition);
             return min == float.MaxValue ? 2f : -min + 0.01f;
         }
 
@@ -84,15 +88,27 @@ namespace AeroSimVR.EditorTools
         /// </summary>
         public static string VerifyInstall(out bool ok)
         {
-            var sb = new StringBuilder("[AeroSim] Verify jet install\n");
+            string text = ""; ok = true; int found = 0;
+            foreach (var name in new[] { Hornet, Raptor })
+            {
+                if (FindJetPrefab(name) == null) continue;      // a package may hold only one of them
+                found++; text += VerifyInstall(name, out bool good); ok &= good;
+            }
+            if (found == 0) { ok = false; text = "[AeroSim] FAIL no jet prefab found"; }
+            return text;
+        }
+
+        public static string VerifyInstall(string name, out bool ok)
+        {
+            var sb = new StringBuilder("[AeroSim] Verify jet install: " + name + "\n");
             var problems = new List<string>();
             void Check(bool condition, string what) { sb.AppendLine((condition ? "  ok   " : "  FAIL ") + what); if (!condition) problems.Add(what); }
 
             Check(Shader.Find("AeroSim/HudOverlay") != null, "HUD overlay shader");
             Check(Shader.Find("TextMeshPro/Mobile/Distance Field Overlay") != null, "TextMesh Pro overlay shader (TMP Essentials)");
             Check(Shader.Find("Universal Render Pipeline/Lit") != null, "URP Lit shader");
-            var prefab = FindJetPrefab();
-            Check(prefab != null, "FA18Inspired prefab");
+            var prefab = FindJetPrefab(name);
+            Check(prefab != null, name + " prefab");
             if (prefab == null) { ok = false; return sb.ToString(); }
             Check(prefab.GetComponent<CockpitPilotRig>() != null, "drag-and-drop pilot seating (CockpitPilotRig)");
             var hud = prefab.GetComponentInChildren<HudRenderer>(true);
@@ -102,7 +118,7 @@ namespace AeroSimVR.EditorTools
             int missingMats = prefab.GetComponentsInChildren<Renderer>(true).Sum(r => r.sharedMaterials.Count(m => m == null));
             Check(missingMats == 0, $"no missing materials ({missingMats})");
             var parts = prefab.GetComponentsInChildren<BreakablePart>(true).Length;
-            Check(parts == 14, $"14 breakable parts ({parts})");
+            Check(parts >= 14, $"breakable parts ({parts})");
 
             var previousMode = Physics.simulationMode;
             var scene = EditorSceneManager.NewPreviewScene();
@@ -116,6 +132,7 @@ namespace AeroSimVR.EditorTools
                 ground.transform.position = new Vector3(0, -0.5f, 2500); ground.transform.localScale = new Vector3(400, 1, 8000);
                 jet = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
                 foreach (var input in jet.GetComponentsInChildren<ControllerFlightInput>()) input.enabled = false;
+                foreach (var input in jet.GetComponentsInChildren<ContextControls>()) input.enabled = false;
                 jet.transform.position = new Vector3(0, WheelClearance(jet), 0);
                 var systems = jet.GetComponent<AircraftSystems>();
                 var flight = jet.GetComponent<FlightModel>();

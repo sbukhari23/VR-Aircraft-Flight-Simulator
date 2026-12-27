@@ -74,8 +74,12 @@ namespace AeroSimVR.Editor
                 throw new BuildFailedException("Android Build Support is required.");
         }
 
-        /// <summary>Flight test scene first (the jet, cold and dark on the runway), proof scene second.</summary>
-        public static readonly string[] FlightTestScenes = { FA18InspiredImport.FlightTestScene, ProjectSetup.ProofScene };
+        /// <summary>The flight test scenes of both jets, the proof scene and the airport scenes.</summary>
+        public static readonly string[] FlightTestScenes = new[]
+        {
+            FA18InspiredImport.FlightTestScene, FA18InspiredImport.RaptorFlightTestScene, ProjectSetup.ProofScene,
+            "Assets/_Project/Scenes/Cockpit.unity", "Assets/_Project/Scenes/Airport.unity", "Assets/_Project/Scenes/Terrain.unity",      // the team's airport and terrain
+        }.Where(File.Exists).ToArray();
         public const string FlightTestApk = "Builds/Quest3/AeroSimVR-FlightTest-Development.apk";
 
         /// <summary>Development APK that launches straight into the FA18-inspired flight test scene.</summary>

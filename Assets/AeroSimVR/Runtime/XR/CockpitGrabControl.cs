@@ -21,6 +21,11 @@ namespace AeroSimVR.XR
         public Renderer[] highlightRenderers = System.Array.Empty<Renderer>();
         public Color highlightColour = new(0.45f, 0.85f, 1f, 1f);
 
+        [Tooltip("Where each glove sits when it holds this control (hand axes: +Z fingers, +Y thumb side). Moves with the control.")]
+        public Transform rightHandPose, leftHandPose;
+        [Tooltip("Joint angles of each hand on this control, fitted to its shape (see PilotGlove.Angles); empty = plain fist.")]
+        public float[] rightHandFingers, leftHandFingers;
+
         public CockpitHand Owner { get; private set; }
         public bool Hovered { get; private set; }
         static MaterialPropertyBlock block;

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace AeroSimVR.Flight
 {
     // Append only: values are serialised by index in prefabs and scenes.
-    public enum SwitchFunction { Battery, APU, Engine1, Engine2, Flaps, Canopy, Gear, ParkingBrake, NoseWheelSteering, HudPower, MfdPower, WingFold, SpeedBrake }
+    public enum SwitchFunction { Battery, APU, Engine1, Engine2, Flaps, Canopy, Gear, ParkingBrake, NoseWheelSteering, HudPower, MfdPower, WingFold, SpeedBrake, BayDoors, ExteriorLights, LandingLight, CockpitLights }
     public enum ApuState { Off, Starting, Running, SpoolingDown }
 
     /// <summary>
@@ -41,8 +41,11 @@ namespace AeroSimVR.Flight
         public bool AcPower => BatteryOn && (ApuRunning || EngineRunning(0) || EngineRunning(1));
         /// <summary>Battery bus live.</summary>
         public bool AvionicsPowered => BatteryOn;
-        public bool HudPowered => BatteryOn && Get(SwitchFunction.HudPower) == 1;
-        public bool MfdPowered => BatteryOn && Get(SwitchFunction.MfdPower) == 1;
+        public bool HudPowered => BatteryOn && Get(SwitchFunction.HudPower) == 1 && !Flicker;
+        public bool MfdPowered => BatteryOn && Get(SwitchFunction.MfdPower) == 1 && !Flicker;
+        /// <summary>Generators failed: the displays drop out in short bursts.</summary>
+        public bool DisplayFault { get; set; }
+        bool Flicker => DisplayFault && Mathf.PerlinNoise(Time.unscaledTime * 3.1f, 0.37f) < 0.42f;
         /// <summary>Gear lever position (1 = DOWN). See <see cref="GearPosition"/> for the actual gear.</summary>
         public bool GearDown => Get(SwitchFunction.Gear) == 1;
         public bool WingsFolded => Get(SwitchFunction.WingFold) == 1;
@@ -50,7 +53,20 @@ namespace AeroSimVR.Flight
         readonly int[] positions = new int[Enum.GetValues(typeof(SwitchFunction)).Length];
         bool initialised;
 
-        public static int PositionCount(SwitchFunction f) => f == SwitchFunction.Flaps ? 3 : 2;
+        public static int PositionCount(SwitchFunction f) => f == SwitchFunction.Flaps || f == SwitchFunction.CockpitLights ? 3 : 2;
+
+        /// <summary>Flaps are set by the FCS from the gear handle (F-22A): half with the gear down, up otherwise.</summary>
+        public bool AutomaticFlaps => flight != null && flight.config != null && flight.config.automaticFlaps;
+
+        readonly bool[] legFailed = new bool[3];
+        /// <summary>A collapsed leg (0 nose, 1 left, 2 right) carries no load any more.</summary>
+        /// <summary>The canopy has been torn off.</summary>
+        public bool CanopyGone { get; set; }
+        /// <summary>The cockpit is open to the outside: canopy open or gone.</summary>
+        public bool CabinOpen => CanopyGone || Get(SwitchFunction.Canopy) == 1;
+
+        public bool LegFailed(int i) => legFailed[i];
+        public void FailLeg(int i) { if (i < 0 || i > 2 || legFailed[i]) return; legFailed[i] = true; ApplyWheels(); }
 
         void Awake() => Initialise();
 
@@ -77,6 +93,16 @@ namespace AeroSimVR.Flight
             Publish();
         }
 
+        /// <summary>Puts a hot aircraft straight into flight configuration (gear up and locked) for an airborne start.</summary>
+        public void StartAirborne()
+        {
+            Initialise();
+            positions[(int)SwitchFunction.Gear] = 0; positions[(int)SwitchFunction.NoseWheelSteering] = 0;
+            GearPosition = 0f;
+            if (AutomaticFlaps) positions[(int)SwitchFunction.Flaps] = 0;
+            Publish();
+        }
+
         public int Get(SwitchFunction f) => positions[(int)f];
 
         /// <summary>Requests a switch position. Returns false if the change is refused (e.g. gear up on the ground).</summary>
@@ -90,6 +116,8 @@ namespace AeroSimVR.Flight
             if (!force && Refused(f, position)) return false;
             if (positions[(int)f] == position && !force) return true;
             positions[(int)f] = position;
+            // the gear handle takes the flap lever along on this jet; the pilot can still move it (2026-12-25)
+            if (f == SwitchFunction.Gear && AutomaticFlaps) positions[(int)SwitchFunction.Flaps] = position == 1 ? 1 : 0;
             Publish();
             SwitchChanged?.Invoke(f, position);
             return true;
@@ -104,6 +132,7 @@ namespace AeroSimVR.Flight
             if (flight == null) return false;
             var s = flight.State;
             if (f == SwitchFunction.Gear && position == 0 && s.onGround) return true;          // weight on wheels
+            if (f == SwitchFunction.BayDoors && position == 1 && !BatteryOn) return true;
             if (f == SwitchFunction.WingFold && position == 1 && (!s.onGround || s.groundSpeed > wingFoldMaxGroundSpeed)) return true;
             return false;
         }
@@ -125,15 +154,16 @@ namespace AeroSimVR.Flight
         // (reproduced: 165 m/s → 0.2 m/s in one step the moment the gear locked down), which was the "jet stops at zero
         // speed, then speeds back up" seen on the headset. A gear that is not down and locked now just carries no load:
         // zero spring, damper and tyre grip (belly contact is the fuselage colliders' job).
-        struct WheelTuning { public JointSpring spring; public WheelFrictionCurve fwd, side; }
+        struct WheelTuning { public JointSpring spring; public WheelFrictionCurve fwd, side; public Vector3 center; }
+        const float WheelTuck = 1.75f;
         readonly System.Collections.Generic.Dictionary<WheelCollider, WheelTuning> wheelTuning = new();
 
         void ApplyWheels()
         {
             if (flight == null) return;
             bool load = GearDownAndLocked && GearDown;
-            foreach (var w in flight.mainWheels) SetWheelLoad(w, load);
-            SetWheelLoad(flight.noseWheel, load);
+            for (int i = 0; i < flight.mainWheels.Length; i++) SetWheelLoad(flight.mainWheels[i], load && !legFailed[Mathf.Min(i + 1, 2)]);
+            SetWheelLoad(flight.noseWheel, load && !legFailed[0]);
         }
 
         void SetWheelLoad(WheelCollider w, bool load)
@@ -142,15 +172,18 @@ namespace AeroSimVR.Flight
             if (!w.enabled) w.enabled = true;   // only ever turned on (at initialise), never toggled in flight
             if (!wheelTuning.TryGetValue(w, out var t))
             {
-                t = new WheelTuning { spring = w.suspensionSpring, fwd = w.forwardFriction, side = w.sidewaysFriction };
+                t = new WheelTuning { spring = w.suspensionSpring, fwd = w.forwardFriction, side = w.sidewaysFriction, center = w.center };
                 wheelTuning[w] = t;
             }
             if (load)
             {
-                w.suspensionSpring = t.spring; w.forwardFriction = t.fwd; w.sidewaysFriction = t.side;
+                w.center = t.center; w.suspensionSpring = t.spring; w.forwardFriction = t.fwd; w.sidewaysFriction = t.side;
             }
             else
             {
+                // Even with zero spring a wheel is a hard, frictionless stop at the end of its travel: wheels-up landings
+                // floated 0.8 m above the runway and never slowed down. Tucked into the body, the belly touches instead.
+                w.center = t.center + Vector3.up * WheelTuck;
                 var s = t.spring; s.spring = 0f; s.damper = 0f; w.suspensionSpring = s;
                 var f = t.fwd; f.stiffness = 0f; w.forwardFriction = f;
                 var sd = t.side; sd.stiffness = 0f; w.sidewaysFriction = sd;

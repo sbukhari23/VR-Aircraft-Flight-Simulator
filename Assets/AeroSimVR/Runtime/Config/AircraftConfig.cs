@@ -38,6 +38,35 @@ namespace AeroSimVR.Config
         [Tooltip("Thrust fraction remaining at Mach 1 relative to static (simple linear lapse).")]
         [Range(0.2f, 1.5f)] public float thrustAtMachOne = 0.85f;
 
+        [Tooltip("Pitch thrust vectoring: nozzle deflection at full pitch command, degrees. 0 = fixed nozzles.")]
+        [Range(0, 30)] public float thrustVectorDegrees = 0f;
+        [Tooltip("Nozzle deflection rate, degrees per second.")]
+        [Min(1)] public float thrustVectorRate = 60f;
+        [Tooltip("Differential nozzle deflection at full roll command, degrees (added to the pitch deflection). 0 = both nozzles move together.")]
+        [Range(0, 20)] public float thrustVectorRollDegrees = 0f;
+
+        [Header("Fuel")]
+        [Tooltip("Internal fuel at the start, kg (part of massKg). 0 = fuel is not modelled.")]
+        [Min(0)] public float fuelKg = 0f;
+        [Tooltip("Fuel burned per newton of thrust and second, kg: without / with afterburner.")]
+        public Vector2 fuelPerNewtonSecond = new(2.3e-5f, 5.0e-5f);
+
+        [Header("Post-stall manoeuvring (thrust-vectoring aircraft only)")]
+        [Tooltip("Angle of attack the FCS allows with the stick on its aft stop, degrees. 0 or below aoaLimitDegrees = no post-stall mode: " +
+                 "the aircraft stays at its normal limit.")]
+        [Min(0)] public float postStallAoaDegrees = 0f;
+        [Tooltip("Stick position where the limit starts to open from the normal to the post-stall value.")]
+        [Range(0.5f, 0.99f)] public float postStallStick = 0.85f;
+        [Tooltip("Rotation rate about the flight path at full stick or pedal in post-stall flight, deg/s.")]
+        [Min(1)] public float postStallRotationRate = 50f;
+        [Tooltip("Roll and yaw control moment left in post-stall flight, N m per Pa of dynamic pressure (x roll, y yaw): rudders and " +
+                 "differential tail in the wing's wake, lumped into one term.")]
+        public Vector2 postStallMomentPerPa = new(35f, 110f);
+
+        [Header("Automatic configuration")]
+        [Tooltip("No flap lever: the flaps follow the landing gear handle.")]
+        public bool automaticFlaps = false;
+
         [Header("Flight control system (original rate-command design)")]
         [Tooltip("Assisted: stick commands body rates with feedback. Direct: stick commands surface deflection.")]
         public bool assistedControl = true;
@@ -50,6 +79,8 @@ namespace AeroSimVR.Config
         public float rollRateKp = 0.012f;
         [Tooltip("Yaw-rate damping, normalised rudder per deg/s.")]
         public float yawDamping = 0.03f;
+        [Tooltip("Rudder per degree of sideslip: steers the nose back into the wind at high angle of attack. 0 = off.")]
+        [Min(0)] public float sideslipFeedback = 0f;
         [Tooltip("Dynamic pressure (Pa) above which control deflection is progressively reduced.")]
         [Min(100)] public float controlFadeDynamicPressure = 25000;
         [Tooltip("Angle-of-attack limiter onset, degrees. 0 disables.")]

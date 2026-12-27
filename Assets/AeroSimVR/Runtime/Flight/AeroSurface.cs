@@ -36,11 +36,13 @@ namespace AeroSimVR.Flight
         [Range(0, 1)] public float controlIntegrity = 1f;
         [Tooltip("Share of the panel area torn away (a lost control surface, or the body lift carried by a lost wing).")]
         [Range(0, 1)] public float missingArea = 0f;
+        [Tooltip("Share of the stall angle lost with a slat or tip torn off this panel.")]
+        [Range(0, 0.6f)] public float stallLoss = 0f;
         [Tooltip("Extra zero-lift drag of a fully damaged panel (holed, buckled skin).")]
         public float damageDrag = 0.05f;
 
         /// <summary>Stall angle after damage: a damaged panel stalls up to 30 % earlier.</summary>
-        public float EffectiveStallDegrees => stallAngleDegrees * Mathf.Lerp(0.7f, 1f, integrity);
+        public float EffectiveStallDegrees => stallAngleDegrees * Mathf.Lerp(0.7f, 1f, integrity) * (1f - stallLoss);
 
         public float LastAlphaDegrees { get; private set; }
         public bool Stalled { get; private set; }

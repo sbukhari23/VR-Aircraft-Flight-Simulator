@@ -16,7 +16,7 @@ namespace AeroSimVR.Flight
     /// A separated part takes its mass with it (the centre of mass shifts), its aerodynamic sections stop acting, the
     /// panels it was attached to lose its area, its torn root adds drag and the jet gets a jolt as it tears away, so the
     /// flight model feels the missing wing, tail or control surface. Control surfaces (ailerons, flaps, rudders) are
-    /// parts of their own since 2026-12-10b: damage weakens them, heavy damage jams them, losing one removes its control. After a crash the scene reloads, or <see cref="CrashReset"/> is raised (<see cref="reloadAfterCrashSeconds"/>).
+    /// parts of their own since 2026-12-10b: damage weakens them, heavy damage jams them, losing one removes its control. After a crash the scene reloads (<see cref="reloadAfterCrashSeconds"/>).
     /// </summary>
     [RequireComponent(typeof(FlightModel))]
     public sealed class AircraftDamage : MonoBehaviour
@@ -25,7 +25,9 @@ namespace AeroSimVR.Flight
         [Tooltip("Colliders of the fuselage itself: a hard hit on one of these is a crash.")]
         public Collider[] fuselageColliders = System.Array.Empty<Collider>();
         [Tooltip("Fuselage impact speed along the contact normal (m/s) that counts as a crash.")]
-        [Min(1)] public float crashImpactSpeed = 14f;
+        [Min(1)] public float crashImpactSpeed = 12f;
+        [Tooltip("Share of the speed along the ground (above 40 m/s) that counts as impact speed: a fast scrape hits harder than a slow one.")]
+        [Range(0, 0.3f)] public float slidingShare = 0.08f;
         [Tooltip("Health lost per second per g above the structural limit (FlightModel config positiveGLimit / negativeGLimit).")]
         [Min(0)] public float overstressDamagePerG = 0.12f;
         [Tooltip("Health lost per second per 10 % of dynamic pressure above a part's limit.")]
@@ -34,17 +36,44 @@ namespace AeroSimVR.Flight
         [Min(0)] public float debrisLifetimeSeconds = 45f;
         [Tooltip("Speed (m/s) of the jolt a part gives the aircraft as it tears away (varies 0.6-1.4x per part).")]
         [Min(0)] public float separationKick = 3f;
-        [Tooltip("Sink rate at touchdown (m/s) that collapses the gear: a crash. Wheels are raycasts and never collide, " +
-                 "so landings are judged here. ≈7.5 m/s is a carrier-capable gear's design limit.")]
-        [Min(0)] public float maxTouchdownSinkSpeed = 7.5f;
-        [Tooltip("Ground speed (m/s) on the wheels above which the tyres fail: a crash.")]
-        [Min(0)] public float maxWheelSpeed = 120f;
+        [Tooltip("Sink rate at touchdown (m/s) that collapses the gear. Wheels are raycasts and never collide, " +
+                 "so landings are judged here.")]
+        [Min(0)] public float maxTouchdownSinkSpeed = 6.5f;
+        [Tooltip("Sink rate at touchdown (m/s) that breaks the airframe. Between maxTouchdownSinkSpeed and this the gear collapses " +
+                 "and the jet slides on its belly.")]
+        [Min(0)] public float crashSinkSpeed = 9.5f;
+        [Tooltip("Ground speed (m/s) on the wheels above which the tyres heat up. They burst after some seconds there (about 8 s at 10 m/s above, 2 s at 40).")]
+        [Min(0)] public float maxWheelSpeed = 130f;
         [Tooltip("After a crash the active scene reloads after this many seconds (0 = never).")]
         [Min(0)] public float reloadAfterCrashSeconds = 8f;
 
         public bool Crashed { get; private set; }
-        /// <summary>Raised when the crash reset is due. With no listener the active scene reloads instead.</summary>
+        /// <summary>Still in one piece but not flying again: lying on the ground with a collapsed gear.</summary>
+        public bool Disabled { get; private set; }
+        /// <summary>Raised when the reset after a crash is due. With no listener the active scene reloads instead.</summary>
         public event System.Action CrashReset;
+        /// <summary>Raised for every new failure, for the cockpit and the radio ("ENG 1 FIRE").</summary>
+        public event System.Action<string> Failure;
+        readonly bool[] burstTyres = new bool[3];
+        readonly float[] tyreHeat = new float[3];
+        /// <summary>0..1, one = bursts (1 left, 2 right).</summary>
+        public float TyreHeat(int i) => tyreHeat[i];
+        /// <summary>Rolling so fast that the pilot should lift off (or slow down) now.</summary>
+        public bool TyresHot { get; private set; }
+        public bool TyreBurst(int i) => burstTyres[i];
+
+        public void Report(string what)
+        {
+            LastEvent = what;
+            if (Application.isPlaying) Debug.Log($"[AeroSim] Damage {what}");
+            Failure?.Invoke(what);
+        }
+
+        AircraftInternals internals; bool internalsKnown;
+        public AircraftInternals Internals
+        {
+            get { if (!internalsKnown) { internalsKnown = true; internals = GetComponent<AircraftInternals>(); if (internals != null) internals.Initialise(); } return internals; }
+        }
         /// <summary>Parts no longer on the aircraft (children that left with their parent included).</summary>
         public int SeparatedCount { get { int n = 0; foreach (var p in parts) if (p != null && p.Separated) n++; return n; } }
         public string LastEvent { get; private set; } = "";
@@ -86,33 +115,164 @@ namespace AeroSimVR.Flight
             if (f == null || f.config == null) return;
             var s = f.State;
             float q = 0.5f * Atmosphere.Density(s.altitude) * s.airspeed * s.airspeed;
+            if (f.rig != null)
+                foreach (var p in parts)
+                    if (p != null && p.isCanopy && !p.Separated) p.Openness = Mathf.Abs(f.rig.CurrentAngleDegrees(f.rig.IndexOf(p.name))) / 30f;
             Evaluate(s.loadFactor, q, dt);
-            CheckLanding(s.onGround, lastVerticalSpeed, f.Body != null ? f.Body.linearVelocity : Vector3.zero);
+            Vector3 v = f.Body != null ? f.Body.linearVelocity : Vector3.zero;
+            CheckLanding(s.onGround, lastVerticalSpeed, v);
+            HeatTyres(s.onGround, new Vector2(v.x, v.z).magnitude, s.rollDegrees, dt);
+            if (f.Body != null) { velocityBefore = v; spinBefore = f.Body.angularVelocity; }
             lastVerticalSpeed = s.verticalSpeed;
             ApplyControlDamage();
             ApplyStubDrag(Atmosphere.Density(s.altitude));
-            if (Crashed && reloadAfterCrashSeconds > 0f && Application.isPlaying)
+            if (Internals != null) Internals.Step(dt);
+            GroundDamage(f, s, dt);
+            if (Crashed) BurnWreck(f, dt);
+            if ((Crashed || Disabled) && reloadAfterCrashSeconds > 0f && Application.isPlaying)
             {
                 crashTimer += dt;
                 if (crashTimer >= reloadAfterCrashSeconds && !reloadRequested)
                 {
                     reloadRequested = true;
                     if (CrashReset != null) CrashReset();
-                    else UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+                    else UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
                 }
             }
         }
 
-        /// <summary>Judges a touchdown: too high a sink rate collapses the gear, too fast on the wheels bursts the tyres
+        Vector3 velocityBefore, spinBefore;      // before the physics step: what the parts hit the ground with
+
+        /// <summary>Tyres rolling above their speed limit heat up and burst, the one under the low wing first (public for tests).</summary>
+        public void HeatTyres(bool onGround, float speed, float bank, float dt)
+        {
+            TyresHot = onGround && !Crashed && maxWheelSpeed > 0f && speed > maxWheelSpeed * 0.93f;
+            float over = onGround ? speed - maxWheelSpeed : -1f;
+            for (int i = 1; i <= 2; i++)
+            {
+                if (burstTyres[i] || maxWheelSpeed <= 0f) continue;
+                if (over <= 0f) { tyreHeat[i] = Mathf.Max(0f, tyreHeat[i] - dt * 0.05f); continue; }
+                float load = 1f + Mathf.Clamp(bank * (i == 2 ? 1f : -1f) * 0.12f, -0.5f, 0.5f);
+                tyreHeat[i] += over / 80f * load * dt;
+                if (tyreHeat[i] >= 1f) BurstTyre(i, $"{speed:0} m/s");
+            }
+        }
+
+        void BurstTyre(int i, string why) { if (burstTyres[i]) return; burstTyres[i] = true; tyreHeat[i] = 1f; Report($"{(i == 1 ? "L" : "R")} tyres burst at {why}"); }
+
+        /// <summary>Judges a touchdown: too high a sink rate collapses the gear, far too fast bursts the tyres at once
         /// (public for tests). sinkBefore is the vertical speed in the step before the wheels touched.</summary>
         public void CheckLanding(bool onGround, float sinkBefore, Vector3 velocity)
         {
             if (Crashed) { wasOnGround = onGround; return; }
-            if (onGround && !wasOnGround && -sinkBefore > maxTouchdownSinkSpeed && maxTouchdownSinkSpeed > 0f)
-                Crash($"hard landing, sink {-sinkBefore:0.0} m/s");
-            else if (onGround && maxWheelSpeed > 0f && new Vector2(velocity.x, velocity.z).magnitude > maxWheelSpeed)
-                Crash($"tyres failed at {new Vector2(velocity.x, velocity.z).magnitude:0} m/s");
+            float sink = -sinkBefore, speed = new Vector2(velocity.x, velocity.z).magnitude;
+            if (onGround && !wasOnGround && maxTouchdownSinkSpeed > 0f && sink > maxTouchdownSinkSpeed * 0.7f)
+            {
+                if (sink > crashSinkSpeed) Crash($"hard landing, sink {sink:0.0} m/s");
+                else if (sink > maxTouchdownSinkSpeed)
+                {
+                    // the leg under the low wing goes first; close to the limit the others hold
+                    float bank = Flight != null ? Flight.State.rollDegrees : 0f, over = Mathf.InverseLerp(maxTouchdownSinkSpeed, crashSinkSpeed, sink);
+                    string why = $"hard landing, sink {sink:0.0} m/s";
+                    CollapseLeg(bank >= 0f ? 2 : 1, why);
+                    if (over > 0.25f) CollapseLeg(bank >= 0f ? 1 : 2, why);
+                    if (over > 0.6f) CollapseLeg(0, why);
+                }
+                else WoundGear(Mathf.InverseLerp(maxTouchdownSinkSpeed * 0.7f, maxTouchdownSinkSpeed, sink) * 0.6f);
+            }
+            // wheels that stand still and meet the runway at this speed do not live long enough to heat up
+            if (onGround && !wasOnGround && maxWheelSpeed > 0f && speed > maxWheelSpeed * 1.15f)
+            {
+                int low = Flight != null && Flight.State.rollDegrees < 0f ? 1 : 2;
+                BurstTyre(low, $"{speed:0} m/s"); if (speed > maxWheelSpeed * 1.35f) BurstTyre(3 - low, $"{speed:0} m/s");
+            }
             wasOnGround = onGround;
+        }
+
+        /// <summary>Breaks a landing-gear leg (0 nose, 1 left, 2 right): it carries no load any more and tears off.</summary>
+        public void CollapseLeg(int i, string reason)
+        {
+            var sys = GetComponent<AircraftSystems>();
+            if (sys == null || sys.LegFailed(i)) return;
+            sys.FailLeg(i);
+            Report($"{(i == 0 ? "NOSE" : i == 1 ? "L" : "R")} GEAR COLLAPSED ({reason})");
+            if (!Application.isPlaying || !TryGetComponent(out GearAnimator gear) || i >= gear.legs.Length || gear.legs[i].leg == null) return;
+            var leg = gear.legs[i].leg; var body = Flight.Body;
+            if (sys.GearPosition <= 0f) return;                       // lost inside its bay: nothing to see
+            Vector3 at = leg.position + Vector3.down;
+            leg.SetParent(null, true);
+            var rb = leg.gameObject.AddComponent<Rigidbody>(); rb.mass = 250f; rb.linearVelocity = body.GetPointVelocity(at) * 0.8f + Vector3.up * 3f; rb.angularVelocity = transform.right * -6f;
+            var box = leg.gameObject.AddComponent<BoxCollider>();
+            foreach (var c in GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(box, c);
+            CrashEffects.Sparks(at, body.linearVelocity * 0.6f, 24);
+            CrashEffects.Smoke(at, body.linearVelocity * 0.3f, 4f, 3f, new Color(0.4f, 0.38f, 0.35f, 0.7f));
+            Destroy(leg.gameObject, 30f);
+        }
+
+        void WoundGear(float amount)
+        {
+            if (Internals == null || amount <= 0.05f) return;
+            foreach (var c in internals.components) if (c.kind == AircraftInternals.Kind.GearLeg) internals.Wound(c, amount * (c.index == 0 ? 0.6f : 1f), false);
+            Report("GEAR OVERLOADED");
+        }
+
+        bool scraping; float scrapeTimer, stillTimer, wreckTimer; int blasts;
+
+        /// <summary>Burst tyres drag their side; a jet that has slid to a stop on its belly is out of the sortie.</summary>
+        void GroundDamage(FlightModel f, AircraftState s, float dt)
+        {
+            if (f.Body == null || Crashed) return;
+            Vector3 v = f.Body.linearVelocity;
+            for (int i = 1; i <= 2; i++)
+                if (burstTyres[i] && s.onGround && s.airspeed > 1f && f.mainWheels.Length >= i && f.mainWheels[i - 1] != null)
+                {
+                    Vector3 at = f.mainWheels[i - 1].transform.position + Vector3.down * 0.5f;
+                    f.Body.AddForceAtPosition(-Vector3.ProjectOnPlane(v, Vector3.up).normalized * f.Body.mass * 0.9f, at);
+                    if (Application.isPlaying && s.airspeed > 15f) CrashEffects.Sparks(at, v * 0.5f, 1);
+                }
+            var sys = f.GetComponent<AircraftSystems>();
+            bool legGone = sys != null && (sys.LegFailed(0) || sys.LegFailed(1) || sys.LegFailed(2));
+            scrapeTimer -= dt;
+            bool down = s.onGround || scrapeTimer > 0f;
+            stillTimer = (legGone || !s.onGround) && down && v.sqrMagnitude < 4f ? stillTimer + dt : 0f;
+            if (stillTimer > 3f && !Disabled) { Disabled = true; Report("AIRCRAFT DISABLED"); }
+        }
+
+        void OnCollisionStay(Collision c)
+        {
+            Judge(c);       // parts that touch only now, after the first ones gave way
+            if (Crashed || Flight == null || Flight.Body == null || c.contactCount == 0) return;
+            Vector3 v = Flight.Body.linearVelocity;
+            if (v.sqrMagnitude < 100f) return;
+            CrashEffects.Sparks(c.GetContact(0).point, v * 0.55f, 2);
+            // a wing or fin dragged along the ground is ground away
+            for (int i = 0; i < c.contactCount; i++)
+            {
+                var col = c.GetContact(i).thisCollider; var part = col != null ? col.GetComponentInParent<BreakablePart>() : null;
+                if (part == null || part.Separated || part.bodySection || !worn.Add(part)) continue;
+                if (part.Damage(Time.fixedDeltaTime * v.magnitude * 0.0035f)) Break(part, "ground away");
+            }
+            worn.Clear();
+            // skin worn away by the slide: tanks near the contact suffer, slowly (a scraped tail does not hole the forward tank)
+            if (Internals == null || Crashed) return;
+            Vector3 at = transform.InverseTransformPoint(c.GetContact(0).point);
+            foreach (var k in internals.components)
+                if (k.kind == AircraftInternals.Kind.FuelTank && k.inside == null && k.DistanceTo(at) < 2.5f)
+                {
+                    internals.Wound(k, Time.fixedDeltaTime * v.magnitude * 0.0006f, false);
+                    if (k.Health < 0.9f && Random.value < Time.fixedDeltaTime * 0.12f * (1f - k.Health)) internals.Ignite(k);   // sparks on a holed tank
+                }
+        }
+
+        /// <summary>After a crash the wreck burns, with a few more explosions as the fuel cooks off.</summary>
+        void BurnWreck(FlightModel f, float dt)
+        {
+            if (!Application.isPlaying || f.Body == null) return;
+            wreckTimer += dt;
+            Vector3 p = f.Body.worldCenterOfMass, v = f.Body.linearVelocity;
+            if (blasts < 3 && wreckTimer > 0.5f + blasts * 1.1f) { blasts++; CrashEffects.Explosion(p + Random.insideUnitSphere * 5f, 16f - blasts * 3f, v * 0.5f); }
+            if (Random.value < dt * 25f) CrashEffects.Glow(p + Random.insideUnitSphere * 3f, v + Vector3.up * 2f, 4f, 0.5f, new Color(1f, 0.5f, 0.18f, 1f));
+            if (Random.value < dt * 10f) CrashEffects.Smoke(p, v * 0.5f + Vector3.up * 7f, 7f, 9f, new Color(0.06f, 0.06f, 0.06f, 0.85f));
         }
 
         /// <summary>One damage step from the current load factor and dynamic pressure (public for tests).</summary>
@@ -121,7 +281,7 @@ namespace AeroSimVR.Flight
             var f = Flight;
             float posLimit = f != null && f.config != null ? f.config.positiveGLimit : 9f;
             float negLimit = f != null && f.config != null ? f.config.negativeGLimit : 4.5f;
-            bool airborne = f == null || !f.State.onGround;
+            bool airborne = f == null || (!f.State.onGround && scrapeTimer <= 0f);   // a belly bump is an impact, not flight load
             LinkParts();
             for (int i = 0; i < parts.Length; i++)
             {
@@ -135,6 +295,10 @@ namespace AeroSimVR.Flight
                     if (loadFactor > ult || loadFactor < -ult * (negLimit / posLimit)) { Break(p, $"overstress {loadFactor:0.0} g"); continue; }
                     float excess = loadFactor > posLimit ? loadFactor - posLimit : loadFactor < -negLimit ? -negLimit - loadFactor : 0f;
                     if (excess > 0f && p.Damage(excess * overstressDamagePerG / strength * dt)) { Break(p, $"overstress fatigue {loadFactor:0.0} g"); continue; }
+                }
+                if (p.maxOpenPressure > 0f && p.Openness > 0.12f && dynamicPressure > p.maxOpenPressure * strength)
+                {
+                    Break(p, $"open at q={dynamicPressure / 1000f:0.0} kPa"); continue;
                 }
                 if (p.maxDynamicPressure > 0f && dynamicPressure > p.maxDynamicPressure * strength)
                 {
@@ -190,6 +354,9 @@ namespace AeroSimVR.Flight
                 string n = string.IsNullOrEmpty(p.displayName) ? p.name : p.displayName;
                 sb.Append(n).Append(' ').Append(p.Separated ? "OFF" : p.Jammed ? "JAM" : Mathf.RoundToInt(p.Health * 100f) + "%").Append('\n');
             }
+            if (Internals != null) internals.Summarise(sb);
+            for (int i = 1; i <= 2; i++) if (burstTyres[i]) sb.Append(i == 1 ? "L TYRES\n" : "R TYRES\n");
+            if (TryGetComponent(out AircraftSystems sys)) for (int i = 0; i < 3; i++) if (sys.LegFailed(i)) sb.Append(i == 0 ? "NOSE" : i == 1 ? "L" : "R").Append(" GEAR OFF\n");
             return sb.ToString().TrimEnd('\n');
         }
 
@@ -201,7 +368,7 @@ namespace AeroSimVR.Flight
             return h;
         }
 
-        public bool AnyDamage { get { foreach (var p in parts) if (p != null && p.Health < 0.995f) return true; return false; } }
+        public bool AnyDamage { get { foreach (var p in parts) if (p != null && p.Health < 0.995f) return true; return (Internals != null && internals.AnyDamage) || burstTyres[1] || burstTyres[2]; } }
 
         /// <summary>Tears a part off now: removes its mass from the aircraft and spawns it as debris.</summary>
         public void Break(BreakablePart p, string reason)
@@ -234,6 +401,15 @@ namespace AeroSimVR.Flight
                 Vector3 impulse = -body.linearVelocity.normalized * (0.6f + 0.8f * r) + body.transform.right * (r - 0.5f);
                 body.AddForceAtPosition(impulse * kickMass * separationKick, centre, ForceMode.Impulse);
             }
+            if (p.isCanopy && TryGetComponent(out AircraftSystems cabin)) cabin.CanopyGone = true;
+            if (p.coversSystems && Internals != null) internals.WoundNearest(transform.InverseTransformPoint(centre), 0.35f);
+            if (p.carriesEngines && f != null) foreach (var e in f.engines) e?.Fail();
+            if (Application.isPlaying)
+            {
+                Vector3 v0 = body != null ? body.linearVelocity : Vector3.zero;
+                CrashEffects.Sparks(centre, v0 * 0.9f, 18);
+                CrashEffects.Smoke(centre, v0 * 0.7f, 4f, 2.5f, new Color(0.3f, 0.3f, 0.3f, 0.6f));
+            }
             LastEvent = $"BREAK {p.name} ({reason})";
             if (Application.isPlaying) Debug.Log($"[AeroSim] Damage {LastEvent} V={(f != null ? f.State.airspeed : 0f):0} alt={(f != null ? f.State.altitude : 0f):0}");
         }
@@ -247,32 +423,98 @@ namespace AeroSimVR.Flight
             foreach (var p in parts) if (p != null && !p.Separated && p.ParentPart == null) Break(p, "crash");
             var f = Flight;
             if (f != null) foreach (var e in f.engines) e?.Fail();
+            if (Application.isPlaying && f != null && f.Body != null)
+            {
+                float fuel = f.config != null && f.config.fuelKg > 0f ? f.FuelKg / f.config.fuelKg : 0.7f;
+                CrashEffects.Explosion(f.Body.worldCenterOfMass, Mathf.Lerp(14f, 38f, fuel), f.Body.linearVelocity * 0.4f);
+                f.Body.angularVelocity += Random.insideUnitSphere * 2.5f;
+            }
             LastEvent = "CRASH " + reason;
             if (Application.isPlaying) Debug.Log($"[AeroSim] Damage {LastEvent}");
         }
 
-        void OnCollisionEnter(Collision c) => OnImpact(c);
-
-        void OnImpact(Collision c)
+        /// <summary>Thrust left on an engine after damage to its intake and nozzle, 1..0.</summary>
+        public float EngineFactor(int index)
         {
-            // One collision often has several contact points on the same part: take the hardest one, once per part.
-            impactSpeeds.Clear();
+            float k = 1f;
+            foreach (var p in parts)
+                if (p != null && p.engineIndex == index) k *= 1f - p.engineLoss * (p.Separated ? 1f : 0.5f * (1f - p.Health));
+            return k;
+        }
+
+        /// <summary>The engine's nozzle has been torn off.</summary>
+        public bool NozzleLost(int index)
+        {
+            foreach (var p in parts) if (p != null && p.engineIndex == index && p.Separated && p.name.StartsWith("Nozzle")) return true;
+            return false;
+        }
+
+        /// <summary>The body scrapes or hits the ground at this speed: the belly skin goes first.</summary>
+        public void HitBelly(float speed)
+        {
+            if (Internals != null) Internals.Slam(speed);
+            if (speed < 3f || Crashed) return;
+            foreach (var p in parts) if (p != null && p.belly && !p.Separated) Impact(p, speed);
+        }
+
+        void OnCollisionEnter(Collision c) => Judge(c);
+
+        readonly System.Collections.Generic.Dictionary<Collider, float> touched = new();
+        readonly System.Collections.Generic.HashSet<BreakablePart> worn = new();
+
+        /// <summary>How hard a contact is (m/s): the speed into the surface, plus a share of a fast slide along it.</summary>
+        public float Severity(Vector3 velocity, Vector3 normal)
+        {
+            float into = Mathf.Abs(Vector3.Dot(velocity, normal));
+            float along = (velocity - normal * Vector3.Dot(velocity, normal)).magnitude;
+            return into < 0.5f ? into : into + Mathf.Max(0f, along - 40f) * slidingShare;
+        }
+
+        /// <summary>
+        /// Judges every collider that touches something now and did not a moment ago, by the speed it had before the physics
+        /// step. The solver stops the whole jet at the first part that touches; without this the drop tank took the entire blow
+        /// and the body behind it was never looked at (2026-12-25f). A part that gives way takes only a little speed off the jet.
+        /// </summary>
+        void Judge(Collision c)
+        {
+            impactSpeeds.Clear(); scrapeTimer = 0.3f; var body = Flight != null ? Flight.Body : null;
+            if (Crashed) { Settle(body, 1f); return; }
+            float now = Time.time, belly = 0f, hardest = 0f;
             for (int i = 0; i < c.contactCount; i++)
             {
-                var contact = c.GetContact(i);
-                float normalSpeed = Mathf.Abs(Vector3.Dot(c.relativeVelocity, contact.normal));
-                var col = contact.thisCollider;
+                var contact = c.GetContact(i); var col = contact.thisCollider;
                 if (col == null) continue;
-                if (System.Array.IndexOf(fuselageColliders, col) >= 0)
-                {
-                    if (normalSpeed >= crashImpactSpeed) { Crash($"fuselage impact {normalSpeed:0} m/s"); return; }
-                    continue;
-                }
+                bool known = touched.TryGetValue(col, out float last) && now - last < 0.25f && last < now;
+                touched[col] = now;
+                if (known) continue;
+                Vector3 v = body != null ? velocityBefore + 0.5f * Vector3.Cross(spinBefore, contact.point - body.worldCenterOfMass)      // a rotating end carries only part of the jet
+                                       : c.relativeVelocity;
+                if (c.rigidbody != null) v -= c.rigidbody.GetPointVelocity(contact.point);
+                float speed = Severity(v, contact.normal);
+                if (c.rigidbody != null) speed *= Mathf.Clamp01(Mathf.Sqrt(c.rigidbody.mass / 3000f));      // loose pieces hit no harder than they weigh
                 var part = col.GetComponentInParent<BreakablePart>();
-                if (part == null || part.Separated || !part.transform.IsChildOf(transform)) continue;
-                impactSpeeds[part] = impactSpeeds.TryGetValue(part, out float v) ? Mathf.Max(v, normalSpeed) : normalSpeed;
+                bool fuselage = part == null || !part.transform.IsChildOf(transform) || System.Array.IndexOf(fuselageColliders, col) >= 0;
+                if (fuselage) belly = Mathf.Max(belly, speed);
+                else if (!part.Separated) impactSpeeds[part] = impactSpeeds.TryGetValue(part, out float s) ? Mathf.Max(s, speed) : speed;
             }
-            foreach (var kv in impactSpeeds) Impact(kv.Key, kv.Value);
+            if (belly >= crashImpactSpeed) { Crash($"fuselage impact {belly:0} m/s"); Settle(body, 0.5f); return; }
+            int gone = SeparatedCount; float strongest = 0f;
+            foreach (var kv in impactSpeeds) { hardest = Mathf.Max(hardest, kv.Value); Impact(kv.Key, kv.Value); if (Crashed) { Settle(body, 0.5f); return; } if (kv.Key.Separated) strongest = Mathf.Max(strongest, kv.Key.impactBreakSpeed); }
+            HitBelly(belly);
+            // only broken parts touched: the jet goes on almost as fast as before, into whatever comes next
+            if (body != null && belly <= 0f && SeparatedCount > gone && hardest > 0f)
+            {
+                float kept = 1f - Mathf.Clamp01(strongest / Mathf.Max(hardest, 0.1f)) * 0.45f;
+                body.linearVelocity = Vector3.Lerp(body.linearVelocity, velocityBefore, kept);
+                body.angularVelocity = Vector3.Lerp(body.angularVelocity, spinBefore, kept * 0.6f);
+            }
+        }
+
+        /// <summary>A wreck crumples: it slides on, but does not leap back into the air (it climbed 200 m before 2026-12-25f).</summary>
+        static void Settle(Rigidbody body, float kept)
+        {
+            if (body == null) return;
+            Vector3 v = body.linearVelocity * kept; v.y = Mathf.Min(v.y, Mathf.Max(3f, new Vector2(v.x, v.z).magnitude * 0.12f)); body.linearVelocity = v;
         }
 
         /// <summary>One hit on a part at this speed along the contact normal: tears it off above its impact speed,
@@ -280,7 +522,9 @@ namespace AeroSimVR.Flight
         public void Impact(BreakablePart part, float speed)
         {
             if (part == null || part.Separated) return;   // e.g. left with a parent broken earlier in the same collision
-            if (speed >= part.impactBreakSpeed || part.Damage(speed / part.impactBreakSpeed * 0.5f))
+            // The nose or tail driven into something, or any part at a speed no airframe survives: the whole jet is lost.
+            if (speed >= (part.bodySection ? crashImpactSpeed * 1.3f : crashImpactSpeed * 2.6f)) { Crash($"{part.displayName} impact {speed:0} m/s"); return; }
+            if (speed >= part.impactBreakSpeed || part.Damage(speed / part.impactBreakSpeed * 0.6f))
                 Break(part, $"impact {speed:0} m/s");
         }
     }

@@ -291,8 +291,7 @@ namespace AeroSimVR.Editor
             Folder(Root + "/Configurations/Aircraft");
             var first = Config("FA18Inspired", "fa18-inspired", "F/A-18E-inspired", true);
             first.developmentNotes = "Conventional twin-engine jet. Numerical defaults are provisional tuning inputs, not validated aircraft data. Existing FBX requires scale, topology, material, pivot and licensing review.";
-            var second = Config("Aircraft02_Undecided", "aircraft-02-tbd", "Aircraft 2 - design undecided", false);
-            second.developmentNotes = "Reserved configuration slot only. Identity, performance, art and cockpit remain undecided. This is not a second flyable aircraft.";
+            // Aircraft 2 (F-22A, chosen 2026-12-22) is written by FA18InspiredImport.ImportRaptor into the former reserved slot.
             Folder(Root + "/Prefabs/Aircraft");
             var model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/fa18.fbx");
             const string prefabPath = Root + "/Prefabs/Aircraft/FA18_VisualReview.prefab";
@@ -304,7 +303,6 @@ namespace AeroSimVR.Editor
                 Object.DestroyImmediate(instance);
             }
             EditorUtility.SetDirty(first);
-            EditorUtility.SetDirty(second);
             AssetDatabase.SaveAssets();
         }
 

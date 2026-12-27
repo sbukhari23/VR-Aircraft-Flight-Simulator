@@ -40,18 +40,26 @@ features exist. Do not mark their requirements complete from this fixture.
 
 ## Controls (Quest Touch, current build)
 
-| Input | Action |
-|---|---|
-| Grip (either hand) near the stick or throttle | Grab it (the part lights up and buzzes when in reach). Stick: follows hand travel and wrist tilt, twist = rudder. Throttle: slide fore/aft; one buzz at the afterburner detent. |
-| Trigger with the hand on a switch, button or rocker | Press it (toggle switches, covers, gear/flap levers, NWS, seat rockers) |
-| Right thumbstick | Pitch / roll while the VR stick is not held; pitch trim while it is held |
-| Left thumbstick | X: rudder and nose-wheel steering; Y: throttle up/down (while the VR throttle is not held) |
-| Left thumbstick click | Speed brake out / in (works in the air and on the ground; HUD shows SPD BRK) |
-| Left trigger (not on a switch) | Wheel brakes |
-| Left X | Flaps: next detent (UP → 1/2 → FULL) |
-| Left Y | Canopy open/close |
-| Right A | Nose-wheel steering on/off |
-| Right B | Recenter the view to the seat |
+The buttons depend on what the hand holds. Labels at the hands show the current meaning (pause board: BUTTON HELP).
+
+| Hand | Input | Action |
+|---|---|---|
+| Either | Grip near stick or throttle | Grab it. Stick: hand travel and wrist tilt, twist = rudder. Throttle: slide; a buzz marks the afterburner |
+| Either | Trigger with the glove's fingertip at a switch, lever or display | Press it. The finger settles on the switch it will press |
+| **Holds the stick** | Thumbstick, click | Trim, trim to zero |
+| | Trigger, A / X, B / Y | Free |
+| **Holds the throttle** | Trigger | Speed brake in the air, wheel brakes on the ground |
+| | A / X | Nose-wheel steering on the ground |
+| | B / Y | Flaps (both jets) |
+| | Thumbstick, click | Rudder, speed brake stays out / in |
+| **Left, empty** | Trigger, X, Y, click | Wheel brakes on the ground, flaps, canopy (on the ground only), speed brake |
+| **Right, empty** | A, B | Nose-wheel steering on the ground, recentre the view |
+| Left | Menu button, short press | Pause: board with resume, camera, volume, button help |
+| Either | Trigger on PAUSE or VIEW (behind the seat switches) | Pause, or next outside camera |
+| Outside camera, empty hand | Thumbstick; B / Y | Turn around the jet and zoom; next camera |
+| Any large display | Trigger on the top strip; below it on a map | Other page; map range |
+| F-22A, stick | Last bit of aft stick | Post-stall, nose up to about 60° AoA; release to recover |
+| Engine switch | Off | Starves an engine fire |
 
 Cold start: BATT (the HUD and MFD switches on the up-front panel start ON, so the displays come up with it) → APU → at APU 100 % ENG 1 and ENG 2 (lift the covers) → APU off.
 Seat: UP/DN and FWD/AFT rockers on the left console behind the throttle (press the forward half = up / forward).

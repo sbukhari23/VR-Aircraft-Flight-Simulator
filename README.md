@@ -41,9 +41,9 @@ Keep third-party packages and Asset Store imports outside _Project.
 
 ### Flight systems module: Assets/AeroSimVR
 
-The flyable F/A-18E-inspired jet (flight model, fly-by-wire, damage and break-up, VR cockpit, HUD/MFDs, Quest build
-tools, 58 EditMode tests) lives in `Assets/AeroSimVR` as one self-contained module, with its Blender sources in
-`SourceModels/` and its documentation in `Docs/AeroSimVR/` (start with `Docs/AeroSimVR/README.md`). It keeps its own
+Two flyable jets, an F/A-18E-inspired one and an F-22A (flight model, fly-by-wire, damage and break-up, VR cockpit, HUD/displays, Quest build
+tools, 163 EditMode tests) live in `Assets/AeroSimVR` as one self-contained module, with their Blender sources in
+`SourceModels/` and its documentation in `Docs/AeroSimVR/`. To use a jet, start with `Assets/AeroSimVR/README.md`. It keeps its own
 folder so its editor tools, tests and exporters use the same paths as the module's development workspace; scripts can
 move into `_Project/Scripts/Flight` later without changing behaviour.
 

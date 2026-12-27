@@ -25,7 +25,7 @@ namespace FlightSim.EnvironmentTests
         {
             Open("Cockpit");
             FlightModel jet = All<FlightModel>().Single();
-            Assert.That(jet.transform.position, Is.EqualTo(new Vector3(0f, 1.76f, 0f)), "parked on the apron");
+            Assert.That(jet.transform.position, Is.EqualTo(new Vector3(0f, 2.11f, 0f)), "parked on the apron");
             Assert.That(Count("XROrigin"), Is.EqualTo(1));
             Assert.That(Count("XRInteractionManager"), Is.EqualTo(1));
             // Must be saved here: one created while boarding would belong to the Airport scene and vanish with it.

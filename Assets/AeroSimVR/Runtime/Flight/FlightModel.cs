@@ -62,6 +62,7 @@ namespace AeroSimVR.Flight
             foreach (var e in engines)
                 if (startEnginesRunning) e.SetRunning(config != null ? config.idleSpool : 0.12f); else e.SetOff();
             state.structureHealth = 1f;
+            FuelKg = config != null ? config.fuelKg : 0f; aoaLimit = 0f;
             lastVelocity = Body.linearVelocity;
             initialised = true;
         }
@@ -102,7 +103,14 @@ namespace AeroSimVR.Flight
             float pitchCmd = c != null ? c.pitch : 0f, rollCmd = c != null ? c.roll : 0f, yawCmd = c != null ? c.yaw : 0f;
             float trim = c != null ? c.pitchTrim : 0f;
             float pitchOut, rollOut, yawOut;
-            if (config.assistedControl && !onGround && airspeed > 25f)
+            // Post-stall mode (thrust-vectoring aircraft only): the last part of the aft stick travel opens the AoA limit from
+            // the normal to the post-stall value. Without a post-stall limit in the config this is exactly the normal limiter.
+            bool agile = config.postStallAoaDegrees > config.aoaLimitDegrees && config.assistedControl && !DirectLaw && VectoringAvailable;
+            float wantedLimit = agile ? Mathf.Lerp(config.aoaLimitDegrees, config.postStallAoaDegrees, Mathf.InverseLerp(config.postStallStick, 1f, pitchCmd)) : config.aoaLimitDegrees;
+            aoaLimit = aoaLimit <= 0f ? wantedLimit : Mathf.MoveTowards(aoaLimit, wantedLimit, 45f * dt);
+            float highAlpha = agile && !onGround && airspeed > 15f ? Mathf.InverseLerp(24f, 36f, alphaDeg) : 0f;
+            PostStall = highAlpha > 0.5f;
+            if (config.assistedControl && !DirectLaw && !onGround && airspeed > (agile ? 12f : 25f))
             {
                 // G-limited pitch-rate command: full stick asks for the rate that holds the FCS load-factor limit at
                 // this speed and attitude (q = (n - cos(theta)cos(phi)) g / V), never more than maxPitchRate.
@@ -128,7 +136,7 @@ namespace AeroSimVR.Flight
                     // jet then flies level instead of zooming up, and the trimmed AoA takes over as it slows.
                     float aoa1g = alphaDeg * gravityNormal / Mathf.Max(state.loadFactor, 0.3f);
                     float baseAoa = Mathf.Min(trimAoa, Mathf.Max(aoa1g, 0f));
-                    float targetAoa = pitchCmd >= 0f ? Mathf.Lerp(baseAoa, config.aoaLimitDegrees, pitchCmd)
+                    float targetAoa = pitchCmd >= 0f ? Mathf.Lerp(baseAoa, aoaLimit, pitchCmd)
                                                      : Mathf.Lerp(baseAoa, -config.negativeAoaLimitDegrees, -pitchCmd);
                     cmdRate = Mathf.Clamp(aoaHoldRate + (targetAoa - alphaDeg) * config.approachAoaGain, -downRate, upRate);
                     stick = pitchCmd;
@@ -137,6 +145,13 @@ namespace AeroSimVR.Flight
                 // Hands-off flight-path hold (2026-11-25f, flaps up): rate-command alone holds the *attitude*, so extra lift
                 // made the jet climb steadily. With the stick neutral the FCS holds the flight-path angle captured once the
                 // pitch rate has settled; scaled by cos(bank), off past 60°.
+                else if (agile && alphaDeg > 16f && stick < 0.3f)
+                {
+                    // Let go of the stick after a post-stall pull: the nose comes down to flying angles at once instead of
+                    // the path hold keeping it parked behind the drag curve.
+                    pathHold = false;
+                    cmdRate = Mathf.Min(cmdRate, -Mathf.Clamp((alphaDeg - 12f) * 2f, 0f, 42f) * Mathf.InverseLerp(0.3f, 0.05f, stick));
+                }
                 else if (config.pathHoldGain > 0f && Mathf.Abs(stick) < config.pathHoldStickThreshold && Mathf.Abs(bankDeg) < 60f)
                 {
                     if (!pathHold && Mathf.Abs(pitchRateUp) < 3f) { pathHold = true; gammaHold = gammaDeg; }
@@ -155,7 +170,7 @@ namespace AeroSimVR.Flight
                 float alphaAhead = alphaDeg + (pitchRateUp - holdRate) * 0.3f;
                 if (stick > 0f && config.aoaLimitDegrees > 0f)
                 {
-                    float room = Mathf.Clamp01((config.aoaLimitDegrees - Mathf.Max(alphaDeg, alphaAhead)) / config.aoaFadeDegrees);
+                    float room = Mathf.Clamp01((aoaLimit - Mathf.Max(alphaDeg, alphaAhead)) / config.aoaFadeDegrees);
                     if (room < 1f) { cmdRate = Mathf.Lerp(Mathf.Min(holdRate, cmdRate), cmdRate, room); pitchIntegral = Mathf.Min(pitchIntegral, 0f); }
                 }
                 else if (stick < 0f && config.negativeAoaLimitDegrees > 0f)
@@ -168,6 +183,19 @@ namespace AeroSimVR.Flight
                 pitchOut = config.pitchRateKp * pitchErr + config.pitchRateKi * pitchIntegral;
                 rollOut = config.rollRateKp * (rollCmd * config.maxRollRateDegPerSec - rollRateRight);
                 yawOut = yawCmd - config.yawDamping * yawRateRight;
+                if (config.sideslipFeedback > 0f && airspeed > 40f) yawOut += config.sideslipFeedback * betaDeg * (1f - Mathf.Abs(yawCmd));
+                if (highAlpha > 0f)
+                {
+                    // Post-stall: stick and pedals turn the aircraft about its flight path, not its long axis (a body-axis roll
+                    // at 60 degrees of AoA would swap angle of attack for sideslip). p = w cos(a), r = w sin(a).
+                    float turn = Mathf.Clamp(rollCmd + yawCmd, -1f, 1f) * Mathf.Lerp(config.maxRollRateDegPerSec * 0.5f, config.postStallRotationRate, Mathf.InverseLerp(24f, 50f, alphaDeg));
+                    float a = alphaDeg * Mathf.Deg2Rad, pErr = turn * Mathf.Cos(a) - rollRateRight, rErr = turn * Mathf.Sin(a) - yawRateRight;
+                    rollOut = Mathf.Lerp(rollOut, config.rollRateKp * 1.5f * pErr, highAlpha);
+                    yawOut = Mathf.Lerp(yawOut, 0.05f * rErr + 0.06f * betaDeg, highAlpha);
+                    float qc = Mathf.Min(q, 7000f) + 900f;          // the jet exhaust keeps some control at zero airspeed
+                    float roll = Mathf.Clamp(pErr * 0.03f, -1f, 1f), yaw = Mathf.Clamp(rErr * 0.045f + betaDeg * 0.09f, -1f, 1f);
+                    Body.AddRelativeTorque(new Vector3(0f, yaw * config.postStallMomentPerPa.y, -roll * config.postStallMomentPerPa.x) * (qc * highAlpha));
+                }
                 // Load-factor limiter (feedback on the measured g, also catches gusts and rate overshoot).
                 float n = state.loadFactor;
                 if (n > config.fcsGLimit) pitchOut -= (n - config.fcsGLimit) * config.gLimiterGain;
@@ -184,8 +212,8 @@ namespace AeroSimVR.Flight
                 yawOut = yawCmd;
                 GLimiting = false;
             }
-            if (config.aoaLimitDegrees > 0f && !onGround && alphaDeg > config.aoaLimitDegrees)
-                pitchOut -= (alphaDeg - config.aoaLimitDegrees) * 0.12f;
+            if (config.aoaLimitDegrees > 0f && !onGround && !DirectLaw && alphaDeg > aoaLimit)
+                pitchOut -= (alphaDeg - aoaLimit) * (agile ? 0.06f : 0.12f);
             if (config.negativeAoaLimitDegrees > 0f && !onGround && airspeed > 25f && alphaDeg < -config.negativeAoaLimitDegrees)
                 pitchOut += (-config.negativeAoaLimitDegrees - alphaDeg) * 0.12f;
             float fade = q > config.controlFadeDynamicPressure ? Mathf.Sqrt(config.controlFadeDynamicPressure / q) : 1f;
@@ -196,6 +224,7 @@ namespace AeroSimVR.Flight
                 rig.roll = Mathf.Clamp(rollOut * fade, -1f, 1f);
                 rig.yaw = Mathf.Clamp(yawOut * fade, -1f, 1f);
                 rig.flaps = EffectiveFlaps;
+                rig.speedBrake = SpeedBrakePosition;
                 rig.canopyOpen = c != null && c.canopyOpen ? 1f : 0f;
                 rig.Apply(dt);
             }
@@ -223,18 +252,31 @@ namespace AeroSimVR.Flight
             if (airspeed > 1f && config.transonicDragAreaM2 > 0f)
                 Body.AddForce(-velocity / airspeed * q * config.transonicDragAreaM2 * WaveDragFraction(mach));
 
-            // Engines.
-            float totalThrust = 0f; bool ab = false;
+            // Engines. Thrust vectoring follows the same (faded) pitch command as the stabilators, airborne only.
+            if (config.thrustVectorDegrees > 0f)
+            {
+                bool live = rig != null && !onGround && !DirectLaw;
+                NozzleDegrees = Mathf.MoveTowards(NozzleDegrees, live ? rig.pitch * config.thrustVectorDegrees : 0f, config.thrustVectorRate * dt);
+                // Differential deflection rolls the aircraft; the engines sit close together, so it only matters at low speed.
+                NozzleRollDegrees = Mathf.MoveTowards(NozzleRollDegrees, live ? rig.roll * config.thrustVectorRollDegrees * Mathf.Clamp01(1.4f - q / 9000f) : 0f, config.thrustVectorRate * dt);
+                MoveNozzles();
+            }
+            float totalThrust = 0f, burn = 0f; bool ab = false;
             for (int i = 0; i < engines.Length; i++)
             {
                 var e = engines[i];
                 float throttle = c == null ? 0f : (engines.Length > 1 && i == 1 ? c.throttleRight : c.throttleLeft);
+                if (config.fuelKg > 0f && FuelKg <= 0f && e.State == EngineState.Running) e.RequestShutdown();   // flamed out
                 float thrust = e.Step(dt, throttle, config.maxThrustPerEngineNewtons, density, mach, config.idleSpool,
                     config.spoolUpSeconds, config.spoolDownSeconds, config.afterburnerThrustFactor, config.afterburnerThreshold, config.thrustAtMachOne);
                 Transform t = e.nozzle != null ? e.nozzle : transform;
-                Body.AddForceAtPosition(t.forward * thrust, t.position);
+                // Nose-up command: the thrust line tilts down at the tail (and the nozzle flaps point up).
+                Vector3 dir = config.thrustVectorDegrees > 0f ? Quaternion.AngleAxis(NozzleAngle(i), transform.right) * t.forward : t.forward;
+                Body.AddForceAtPosition(dir * thrust, t.position);
                 totalThrust += thrust; ab |= e.Afterburner;
+                burn += thrust * (e.Afterburner ? config.fuelPerNewtonSecond.y : config.fuelPerNewtonSecond.x) + (e.State == EngineState.Running ? 0.12f : 0f);
             }
+            BurnFuel(burn * dt, dt);
 
             // Ground.
             float brake = c == null ? 0f : Mathf.Max(c.brake, c.parkingBrake ? 1f : 0f);
@@ -277,7 +319,7 @@ namespace AeroSimVR.Flight
             state.speedBrake = SpeedBrakePosition;
             state.onGround = onGround;
             state.afterburner = ab;
-            state.stallWarning = !onGround && airspeed > 20f && (anyStall || alphaDeg > config.aoaLimitDegrees * 0.9f);
+            state.stallWarning = !onGround && airspeed > 20f && (agile ? alphaDeg > config.postStallAoaDegrees + 4f || (alphaDeg > 20f && airspeed < 45f && velocity.y < -25f) : anyStall || alphaDeg > config.aoaLimitDegrees * 0.9f);
             state.bodyRatesDegPerSec = new Vector3(pitchRateUp, yawRateRight, rollRateRight);
             if (damage == null) damage = GetComponent<AircraftDamage>();
             if (damage != null) state.structureHealth = damage.WeakestAttachedHealth();   // one source of truth with the parts
@@ -290,6 +332,54 @@ namespace AeroSimVR.Flight
         }
 
         AircraftDamage damage;
+
+        [Tooltip("Nozzle meshes that swing with thrust vectoring (optional).")]
+        public Transform[] nozzleVisuals = System.Array.Empty<Transform>();
+        Quaternion[] nozzleRest;
+        float aoaLimit;
+        /// <summary>Angle-of-attack limit in force now (opens on the aft stop in post-stall-capable aircraft).</summary>
+        public float AoaLimit => aoaLimit;
+        /// <summary>True while the aircraft flies beyond the stall under thrust-vector control.</summary>
+        public bool PostStall { get; private set; }
+        /// <summary>Flight computer lost: stick to surfaces directly, no limiters, no vectoring.</summary>
+        public bool DirectLaw { get; set; }
+        bool VectoringAvailable { get { foreach (var e in engines) if (e.State == EngineState.Running && e.Condition > 0.3f) return true; return false; } }
+
+        /// <summary>Fuel left, kg (0 when the config does not model fuel).</summary>
+        public float FuelKg { get; set; }
+        /// <summary>Fuel escaping through holed tanks, kg/s (battle damage).</summary>
+        public float FuelLeak { get; set; }
+        /// <summary>Fuel flow of the engines, kg/s.</summary>
+        public float FuelFlow { get; private set; }
+
+        void BurnFuel(float engineKg, float dt)
+        {
+            FuelFlow = dt > 0f ? engineKg / dt : 0f;
+            if (config.fuelKg <= 0f || FuelKg <= 0f) return;
+            float used = Mathf.Min(FuelKg, engineKg + FuelLeak * dt);
+            FuelKg -= used;
+            Body.mass = Mathf.Max(1000f, Body.mass - used);
+        }
+
+        /// <summary>Differential part of the thrust-vector angle, degrees (+ = roll right).</summary>
+        public float NozzleRollDegrees { get; private set; }
+        /// <summary>Deflection of nozzle i (0 left, 1 right).</summary>
+        public float NozzleAngle(int i) => Mathf.Clamp(NozzleDegrees + (i == 1 ? NozzleRollDegrees : -NozzleRollDegrees), -config.thrustVectorDegrees, config.thrustVectorDegrees);
+        /// <summary>Thrust-vector angle, degrees (+ = nose-up command).</summary>
+        public float NozzleDegrees { get; private set; }
+
+        void MoveNozzles()
+        {
+            if (nozzleVisuals.Length == 0) return;
+            if (nozzleRest == null || nozzleRest.Length != nozzleVisuals.Length)
+            {
+                nozzleRest = new Quaternion[nozzleVisuals.Length];
+                for (int i = 0; i < nozzleRest.Length; i++)
+                    if (nozzleVisuals[i] != null) nozzleRest[i] = Quaternion.Inverse(transform.rotation) * nozzleVisuals[i].rotation;
+            }
+            for (int i = 0; i < nozzleVisuals.Length; i++)
+                if (nozzleVisuals[i] != null && nozzleVisuals[i].IsChildOf(transform)) nozzleVisuals[i].rotation = transform.rotation * Quaternion.AngleAxis(NozzleAngle(i), Vector3.right) * nozzleRest[i];
+        }
 
         // ---- flight event recorder (device diagnosis: `adb logcat -s Unity | findstr "[AeroSim] Flight"`) ----
         readonly float[] speedHistory = new float[8];   // airspeed every 0.25 s over the last 2 s
@@ -307,7 +397,7 @@ namespace AeroSimVR.Flight
                 float drop = speedHistory[0] - state.airspeed;          // over the last ~2 s
                 if (drop > 60f && speedHistory[0] > 0f && eventCooldown <= 0f) { LogEvent("SPEED LOSS " + drop.ToString("0") + " m/s in 2 s"); eventCooldown = 3f; }
             }
-            if (state.structureHealth < lastHealthLogged - 0.05f) { lastHealthLogged = state.structureHealth; LogEvent("OVERSTRESS"); }
+            if (state.structureHealth < lastHealthLogged - 0.05f) { lastHealthLogged = state.structureHealth; LogEvent("DAMAGE"); }
             // 2026-11-25d: the jet "stopped to 0 speed in level flight, then moved again" on the headset but not in the
             // editor (3 min level-flight run: no drop). A trace every 2 s plus pause/focus/hitch lines catch it on device.
             if (!Application.isPlaying) return;
@@ -350,7 +440,7 @@ namespace AeroSimVR.Flight
             var s = state;
             Debug.Log($"[AeroSim] Flight {what}: V={s.airspeed:0} alt={s.altitude:0} AoA={s.angleOfAttack:0.0} n={s.loadFactor:0.0} " +
                       $"pitch={s.pitchDegrees:0} roll={s.rollDegrees:0} thrust={s.thrustNewtons:0} health={s.structureHealth:0.00} " +
-                      $"cmd(p={commands?.pitch:0.00} r={commands?.roll:0.00} thr={commands?.Throttle:0.00} brake={commands?.brake:0.00})");
+                      $"cmd(p={commands?.pitch:0.00} r={commands?.roll:0.00} y={commands?.yaw:0.00} thr={commands?.Throttle:0.00} brake={commands?.brake:0.00})");
         }
 
         void OnCollisionEnter(Collision c) =>

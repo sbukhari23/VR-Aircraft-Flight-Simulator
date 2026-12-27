@@ -19,7 +19,7 @@ namespace AeroSimVR.Editor
     /// Imports the Lab 08 Blender aircraft (real scale, hinge pivots baked in Blender) as the FA18Inspired visual,
     /// sets Quest-friendly import settings, builds URP materials, a prefab with a ControlSurfaceRig, and a review scene.
     /// </summary>
-    public static class FA18InspiredImport
+    public static partial class FA18InspiredImport
     {
         public const string Art = ProjectSetup.Root + "/Art/Aircraft/FA18Inspired";
         public const string Fbx = Art + "/FA18Inspired.fbx";
@@ -34,14 +34,18 @@ namespace AeroSimVR.Editor
         public const string ReviewScene = ProjectSetup.Root + "/Scenes/AircraftReview_FA18Inspired.unity";
         public const string ValidationDir = ProjectSetup.Root + "/Validation";
         /// <summary>Distance from the model origin (fuselage datum) down to the wheel contact patch.</summary>
-        public const float GearHeight = 1.62f * AirframeScale;   // wheels touch down this far below the datum
+        public const float GearHeight = 2.10f;   // wheels touch down this far below the datum
 
         enum Kind { Aileron, Flap, Stabilator, Rudder, Canopy }
 
         [MenuItem("AeroSim VR/Setup/Import FA18-Inspired Aircraft")]
-        public static void ImportAll()
+        public static void ImportAll() => Import(Hornet);
+
+        /// <summary>Imports one aircraft (see FA18InspiredImport.Specs.cs) and writes its prefab and configuration.</summary>
+        public static void Import(AircraftSpec aircraft)
         {
-            ProjectSetup.Folder(MaterialDir);
+            spec = aircraft;
+            ProjectSetup.Folder(spec.MaterialDir);
             ProjectSetup.Folder(ProjectSetup.Root + "/Prefabs/Aircraft");
             ConfigureTextures();
             var paint = PaintMaterial();
@@ -51,7 +55,7 @@ namespace AeroSimVR.Editor
             var prefab = BuildPrefab();
             AssignConfig(prefab);
             AssetDatabase.SaveAssets();
-            Debug.Log("[AeroSim] FA18-inspired aircraft imported: " + PrefabPath);
+            Debug.Log("[AeroSim] " + spec.name + " aircraft imported: " + spec.PrefabPath);
         }
 
         [MenuItem("AeroSim VR/Setup/Build FA18-Inspired Review Scene")]
@@ -76,8 +80,8 @@ namespace AeroSimVR.Editor
 
         static void ConfigureTextures()
         {
-            Texture(BaseTex, false);
-            Texture(NormalTex, true);
+            Texture(spec.BaseTex, false);
+            Texture(spec.NormalTex, true);
         }
 
         static void Texture(string path, bool normal)
@@ -100,7 +104,7 @@ namespace AeroSimVR.Editor
 
         static Material LitMaterial(string name)
         {
-            string path = MaterialDir + "/" + name + ".mat";
+            string path = spec.MaterialDir + "/" + name + ".mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m != null) return m;
             var shader = Shader.Find("Universal Render Pipeline/Lit")
@@ -112,17 +116,17 @@ namespace AeroSimVR.Editor
 
         static Material PaintMaterial()
         {
-            var m = LitMaterial("FA18Inspired_Paint");
-            var baseMap = AssetDatabase.LoadAssetAtPath<Texture2D>(BaseTex);
-            var normal = AssetDatabase.LoadAssetAtPath<Texture2D>(NormalTex);
+            var m = LitMaterial(spec.name + "_Paint");
+            var baseMap = AssetDatabase.LoadAssetAtPath<Texture2D>(spec.BaseTex);
+            var normal = AssetDatabase.LoadAssetAtPath<Texture2D>(spec.NormalTex);
             m.SetTexture("_BaseMap", baseMap);
             m.mainTexture = baseMap;
             m.SetColor("_BaseColor", Color.white);
             m.SetTexture("_BumpMap", normal);
             m.SetFloat("_BumpScale", 1f);
             m.EnableKeyword("_NORMALMAP");
-            m.SetFloat("_Metallic", 0.25f);
-            m.SetFloat("_Smoothness", 0.45f);
+            m.SetFloat("_Metallic", 0.08f);
+            m.SetFloat("_Smoothness", 0.30f);
             m.enableInstancing = true;
             EditorUtility.SetDirty(m);
             return m;
@@ -130,8 +134,8 @@ namespace AeroSimVR.Editor
 
         static Material GlassMaterial()
         {
-            var m = LitMaterial("FA18Inspired_Glass");
-            m.SetColor("_BaseColor", new Color(0.04f, 0.06f, 0.07f, 0.35f));
+            var m = LitMaterial(spec.name + "_Glass");
+            m.SetColor("_BaseColor", spec.glass);
             m.SetFloat("_Metallic", 0f);
             m.SetFloat("_Smoothness", 0.95f);
             m.SetFloat("_Surface", 1f);   // transparent
@@ -152,7 +156,7 @@ namespace AeroSimVR.Editor
 
         static void ConfigureCockpitModel()
         {
-            if (!(AssetImporter.GetAtPath(CockpitFbx) is ModelImporter mi)) return;
+            if (!(AssetImporter.GetAtPath(spec.cockpitFbx) is ModelImporter mi)) return;
             mi.globalScale = 1f; mi.useFileScale = true; mi.preserveHierarchy = true;
             mi.importCameras = false; mi.importLights = false; mi.importBlendShapes = false;
             mi.animationType = ModelImporterAnimationType.None; mi.importAnimation = false;
@@ -163,8 +167,8 @@ namespace AeroSimVR.Editor
 
         static void ConfigureModel(Material paint, Material glass)
         {
-            var mi = (ModelImporter)AssetImporter.GetAtPath(Fbx)
-                     ?? throw new InvalidOperationException("Missing model " + Fbx);
+            var mi = (ModelImporter)AssetImporter.GetAtPath(spec.Fbx)
+                     ?? throw new InvalidOperationException("Missing model " + spec.Fbx);
             mi.globalScale = 1f;
             mi.useFileScale = true;
             mi.preserveHierarchy = true;
@@ -212,8 +216,8 @@ namespace AeroSimVR.Editor
 
         static GameObject BuildPrefab()
         {
-            var model = AssetDatabase.LoadAssetAtPath<GameObject>(Fbx);
-            var root = new GameObject("FA18Inspired");
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(spec.Fbx);
+            var root = new GameObject(spec.name);
             try
             {
                 var visual = (GameObject)PrefabUtility.InstantiatePrefab(model, root.transform);
@@ -236,7 +240,11 @@ namespace AeroSimVR.Editor
                 AddFlightPhysics(root, rig, commands);
                 AddCockpit(root, commands);
                 AddDamage(root);
-                return PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
+                AddEquipment(root);
+                AddLights(root);
+                AddGroundDetail(root);
+                AddAudio(root);
+                return PrefabUtility.SaveAsPrefabAsset(root, spec.PrefabPath);
             }
             finally { Object.DestroyImmediate(root); }
         }
@@ -286,9 +294,10 @@ namespace AeroSimVR.Editor
         /// (≈2.12 m aft of the datum in Blender y). The earlier 1.6 m margin left the stabilators unable to reach the
         /// 7.5 g FCS limit; 0.8 m keeps positive static stability, ~10 % of the weight on the nose wheel.
         /// </summary>
+        // 2026-12-25: -1.35 with the airframe drawn after the three-view (neutral point ≈1.90 m aft of the datum, same 0.55 m margin).
         // 2026-11-25b: -1.32 -> -1.57 (static margin ≈0.8 -> ≈0.55 m). With 0.8 m the tail ran out of authority at
         // 22-23° AoA and a full pull porpoised back to 17°; now it settles at the 26° limiter (≈25°) without overshoot.
-        public static readonly Vector3 CentreOfMass = new(0f, 0f, -1.57f);
+        public static Vector3 CentreOfMass => new(0f, 0f, -1.35f);
 
         /// <summary>
         /// Rigidbody, aerodynamic sections, engines, wheels and simple colliders for airframe v2
@@ -299,7 +308,7 @@ namespace AeroSimVR.Editor
         /// </summary>
         static void AddFlightPhysics(GameObject root, ControlSurfaceRig rig, AircraftCommandBuffer commands)
         {
-            var config = AssetDatabase.LoadAssetAtPath<AircraftConfig>(ConfigPath);
+            var config = LoadConfig();
             var body = root.AddComponent<Rigidbody>();
             body.mass = config != null ? config.massKg : 15000f;
             var flight = root.AddComponent<FlightModel>();
@@ -307,40 +316,15 @@ namespace AeroSimVR.Editor
             flight.commands = commands;
             flight.rig = rig;
             var aero = Child(root.transform, "Aerodynamics", Vector3.zero, Quaternion.identity);
-            float cant = 20f * Mathf.Deg2Rad;
             var list = new System.Collections.Generic.List<AeroSurface>();
-            foreach (var (side, sx) in new[] { ("L", 1f), ("R", -1f) })   // Blender +X is the pilot's left
-            {
-                // stall 26/24° (was 20/18): LEX vortex lift keeps the wing working to higher AoA on this layout; the
-                // outer panel stalls just above where the 26° limiter (2.5° fade) holds the jet, so a full pull doesn't porpoise
-                // Flap effectiveness 0.2 (was 0.5, 2026-11-25f): full flap (45° rig) = +9° effective incidence on the
-                // inboard panel (ΔCL ≈ 0.7 there), not +22.5°; with more flap drag the jet no longer "floats up".
-                var inboard = Aero(aero, "Wing_Inboard_" + side, U(3.0f * sx, 1.44f, 0.13f), Vector3.up, 10.5f, 4.6f, 26f, 0.008f, 0.12f, "Flap_" + side, 0.2f);
-                inboard.controlDrag = 0.12f;
-                list.Add(inboard);
-                list.Add(Aero(aero, "Wing_Outboard_" + side, U(5.45f * sx, 2.40f, 0.02f), Vector3.up, 6.5f, 4.2f, 24f, 0.008f, 0.14f, "Aileron_" + side, 0.45f));
-                list.Add(Aero(aero, "Stabilator_" + side, U(2.3f * sx, 6.74f, -0.12f), Vector3.up, 4.67f, 3.8f, 16f, 0.008f, 0.12f, "Stabilator_" + side, 1f));
-                // Canted fin: lift normal is perpendicular to the fin plane, pointing towards the aircraft's right.
-                var finNormal = new Vector3(Mathf.Cos(cant), sx * Mathf.Sin(cant), 0f);
-                list.Add(Aero(aero, "Fin_" + side, U(1.43f * sx, 5.04f, 1.80f), finNormal, 6.77f, 3.2f, 18f, 0.008f, 0.14f, "Rudder_" + side, 0.55f));
-            }
-            // Body/LEX lift in two halves (2026-12-10b): same total as the old single 14 m² section, but the half on the side
-            // of a lost wing loses the lift the wing carried over onto the body (AddDamage linkedSurfaces).
-            foreach (var (side, sx) in new[] { ("L", 1f), ("R", -1f) })
-                list.Add(Aero(aero, "Body_LEX_" + side, U(0.55f * sx, -1.2f, 0.27f), Vector3.up, 7f, 2.4f, 35f, 0.025f, 0.16f, "", 0f));   // CD0 includes fuselage parasite drag
-            // Fuselage side force (2026-12-10b): the forebody ahead of the centre of mass is directionally unstable, as on
-            // any real fuselage, so the fins are what keeps the nose into the wind. With both fins gone the jet now yaws
-            // away (it used to fly on unchanged); with one fin it stays (weakly) stable. Vertical "wing", lift normal +X.
-            var bodySide = Aero(aero, "Body_Side", U(0f, -4.0f, 0.2f), Vector3.right, 5f, 2.0f, 30f, 0f, 0.05f, "", 0f);
-            bodySide.damageDrag = 0f;
-            list.Add(bodySide);
+            spec.aero(aero, list);
             flight.surfaces = list.ToArray();
 
             var engines = Child(root.transform, "Engines", Vector3.zero, Quaternion.identity);
             flight.engines = new[]
             {
-                new EngineModel { name = "Engine_L", nozzle = Child(engines, "Thrust_L", U(0.52f, 8.05f, -0.14f), Quaternion.identity) },
-                new EngineModel { name = "Engine_R", nozzle = Child(engines, "Thrust_R", U(-0.52f, 8.05f, -0.14f), Quaternion.identity) },
+                new EngineModel { name = "Engine_L", nozzle = Child(engines, "Thrust_L", U(spec.enginePoint.x, spec.enginePoint.y, spec.enginePoint.z), Quaternion.identity) },
+                new EngineModel { name = "Engine_R", nozzle = Child(engines, "Thrust_R", U(-spec.enginePoint.x, spec.enginePoint.y, spec.enginePoint.z), Quaternion.identity) },
             };
 
             var wheels = Child(root.transform, "Wheels", Vector3.zero, Quaternion.identity);
@@ -356,18 +340,18 @@ namespace AeroSimVR.Editor
                 return wc;
             }
             // Axles: the Lab 08 legs moved with the v2 airframe (nose +0.40 m aft, mains +0.80 m aft).
-            flight.noseWheel = Wheel("Wheel_Nose", U(0f, -6.026f, -1.447f), 0.28f * AirframeScale, 250000f, 30000f);
+            flight.noseWheel = Wheel("Wheel_Nose", U(0f, spec.noseAxle.x, spec.noseAxle.y), 0.28f * AirframeScale, 250000f, 30000f);
             flight.mainWheels = new[]
             {
-                Wheel("Wheel_Main_L", U(1.685f, 2.15f, -1.339f), 0.38f * AirframeScale, 650000f, 70000f),
-                Wheel("Wheel_Main_R", U(-1.685f, 2.15f, -1.339f), 0.38f * AirframeScale, 650000f, 70000f),
+                Wheel("Wheel_Main_L", U(spec.mainAxle.x, spec.mainAxle.y, spec.mainAxle.z), 0.38f * AirframeScale, 650000f, 70000f),
+                Wheel("Wheel_Main_R", U(-spec.mainAxle.x, spec.mainAxle.y, spec.mainAxle.z), 0.38f * AirframeScale, 650000f, 70000f),
             };
 
             // Fuselage capsule only; wings, stabilators and fins get their own colliders on the breakable parts
             // (AddDamage), so an impact can be traced to a part and the collider leaves with it when it separates.
             var colliders = Child(root.transform, "Colliders", Vector3.zero, Quaternion.identity);
             var fus = colliders.gameObject.AddComponent<CapsuleCollider>();       // nose y -9.40 to nozzles y 8.05
-            fus.direction = 2; fus.radius = 0.81f; fus.height = 17.45f; fus.center = new Vector3(0f, 0f, 0.675f);
+            fus.direction = 2; fus.radius = spec.capsuleRadius; fus.height = spec.capsuleLength; fus.center = new Vector3(0f, 0f, spec.capsuleCentreZ);
         }
 
         /// <summary>
@@ -378,6 +362,7 @@ namespace AeroSimVR.Editor
         /// </summary>
         static void AddDamage(GameObject root)
         {
+            SplitParts(root);
             var rt = root.transform;
             var all = rt.GetComponentsInChildren<Transform>(true);
             Transform MeshPart(string n) => all.FirstOrDefault(t => t.name == n && t.GetComponent<MeshFilter>() != null)
@@ -397,10 +382,19 @@ namespace AeroSimVR.Editor
             // Control surface: weakens / jams with damage; when lost, its host section loses its control and area share.
             BreakablePart Control(string mesh, string display, float mass, float maxQ, float share, AeroSurface host)
             {
-                var p = Make(MeshPart(mesh), display, mass, 0f, maxQ, 7f, 0.04f);
+                var p = Make(MeshPart(mesh), display, mass, 0f, maxQ, 5.5f, 0.04f);
                 p.controlLabel = mesh; p.linkedSurfaces = new[] { host }; p.linkedAreaShare = share;
                 return p;
             }
+            float m = spec.partMassScale, g = spec.partStrengthScale;
+            // Covers, slats and tips (2026-12-24). Their mass comes out of the panel they are cut from. Covers are triggers: the
+            // body behind them takes the contact; rounds and blast use their boxes all the same.
+            BreakablePart Small(string mesh, string display, float mass, float maxQ, float impact, float stub, float fragility, bool cover = true)
+            {
+                var p = Make(MeshPart(mesh), display, mass, 0f, maxQ, impact, stub);
+                p.fragility = fragility; p.GetComponent<BoxCollider>().isTrigger = cover; return p;
+            }
+            BreakablePart Link(BreakablePart p, AeroSurface to, float area, float stall) { p.linkedSurfaces = new[] { to }; p.linkedAreaShare = area; p.linkedStallLoss = stall; return p; }
             var parts = new System.Collections.Generic.List<BreakablePart>();
             foreach (var tag in new[] { "L", "R" })
             {
@@ -411,6 +405,7 @@ namespace AeroSimVR.Editor
                 // Blender parts all sit at the aircraft origin, so rest poses and hinge axes are unchanged).
                 MeshPart("Flap_" + tag).SetParent(wing, true);
                 fold.SetParent(wing, true);
+                foreach (var t in all.Where(t => t.name == $"Store_Rad{tag}2" || t.name.StartsWith("Store_Agm" + tag))) t.SetParent(wing, true);
                 var inboard = AeroPart("Wing_Inboard_" + tag); inboard.transform.SetParent(wing, true);
                 MeshPart("Rudder_" + tag).SetParent(fin, true);
                 var finAero = AeroPart("Fin_" + tag); finAero.transform.SetParent(fin, true);
@@ -419,24 +414,91 @@ namespace AeroSimVR.Editor
                 // 2026-12-10b: flaps, ailerons and rudders are parts of their own (masses moved out of their panels;
                 // totals unchanged). Flutter limits: control surfaces 112-120 kPa, tail 110, wing 125-130.
                 var outboard = AeroPart("Wing_Outboard_" + tag);
-                var aileron = Control("Aileron_" + tag, tag + " AILERON", 60f, 118000f, 0.18f, outboard);
-                var flap = Control("Flap_" + tag, tag + " FLAP", 110f, 120000f, 0.2f, inboard);
-                var rudder = Control("Rudder_" + tag, tag + " RUDDER", 45f, 112000f, 0.25f, finAero);
-                var outer = Make(fold, tag + " OUTER WING", 290f, 16f, 125000f, 9f, 0.35f, outboard);
-                outer.children = new[] { aileron };
-                var inner = Make(wing, tag + " WING", 790f, 13.5f, 130000f, 10f, 1.4f, inboard);
-                inner.children = new[] { outer, flap };
+                var aileron = Control("Aileron_" + tag, tag + " AILERON", 60f * m, 118000f, 0.18f, outboard);
+                var flap = Control("Flap_" + tag, tag + " FLAP", 110f * m, 120000f, 0.2f, inboard);
+                var rudder = Control("Rudder_" + tag, tag + " RUDDER", 45f * m, 112000f, 0.25f, finAero);
+                var slat = Link(Small("Slat_" + tag, tag + " SLAT", 45f * m, 126000f, 6f, 0.06f, 1.6f), inboard, 0.05f, 0.25f);
+                var slatOuter = Link(Small("SlatOuter_" + tag, tag + " OUTER SLAT", 30f * m, 123000f, 6f, 0.05f, 1.7f), outboard, 0.06f, 0.25f);
+                var wingTip = Link(Small("WingTip_" + tag, tag + " WING TIP", 25f * m, 0f, 6f, 0.05f, 1.5f, false), outboard, 0.08f, 0.05f);
+                var outer = Make(fold, tag + " OUTER WING", 235f * m, 16f * g, 125000f, 6.5f, 0.35f, outboard);
+                outer.children = new[] { aileron, slatOuter, wingTip };
+                var inner = Make(wing, tag + " WING", 745f * m, 13.5f * g, 130000f, 8f, 1.4f, inboard);
+                inner.children = new[] { outer, flap, slat };
                 // the wing's lift carried over onto the body goes with it
                 inner.linkedSurfaces = new[] { AeroPart("Body_LEX_" + tag) }; inner.linkedAreaShare = 0.4f;
-                var finPart = Make(fin, tag + " FIN", 175f, 0f, 110000f, 7f, 0.3f, finAero);
-                finPart.children = new[] { rudder };
-                parts.Add(inner); parts.Add(outer); parts.Add(flap); parts.Add(aileron);
-                parts.Add(Make(MeshPart("Stabilator_" + tag), tag + " STAB", 250f, 0f, 110000f, 7f, 0.25f, AeroPart("Stabilator_" + tag)));
-                parts.Add(finPart); parts.Add(rudder);
+                var finTip = Link(Small("FinTip_" + tag, tag + " FIN TIP", 30f * m, 114000f, 6f, 0.05f, 1.5f, false), finAero, 0.15f, 0.05f);
+                var finPart = Make(fin, tag + " FIN", 145f * m, 0f, 110000f, 6f, 0.3f, finAero);
+                finPart.children = new[] { rudder, finTip };
+                var stabAero = AeroPart("Stabilator_" + tag);
+                var stabTip = Link(Small("StabTip_" + tag, tag + " STAB TIP", 45f * m, 0f, 6f, 0.05f, 1.5f, false), stabAero, 0.2f, 0.05f);
+                var stab = Make(MeshPart("Stabilator_" + tag), tag + " STAB", 205f * m, 0f, 110000f, 6f, 0.25f, stabAero);
+                stab.children = new[] { stabTip };
+                parts.Add(inner); parts.Add(outer); parts.Add(flap); parts.Add(aileron); parts.Add(slat); parts.Add(slatOuter); parts.Add(wingTip);
+                parts.Add(stab); parts.Add(stabTip); parts.Add(finPart); parts.Add(rudder); parts.Add(finTip);
+                // body, one side: intake lip and nozzle cost thrust, the LEX (chine shoulder) carries lift
+                int engine = tag == "L" ? 0 : 1;
+                var intake = Small("Intake_" + tag, tag + " INTAKE", 120f * m, 0f, 9f, 0.25f, 0.9f); intake.engineIndex = engine; intake.engineLoss = 0.3f; parts.Add(intake);
+                var nozzle = Small("Nozzle_" + tag, tag + " NOZZLE", 160f * m, 0f, 9f, 0.15f, 0.9f); nozzle.engineIndex = engine; nozzle.engineLoss = 0.45f; parts.Add(nozzle);
+                parts.Add(Link(Small("Lex_" + tag, tag + (spec.glassCockpit ? " SHOULDER" : " LEX"), 70f * m, 0f, 8f, 0.15f, 1.2f), AeroPart("Body_LEX_" + tag), 0.3f, 0.2f));
+                var deck = Small("EngineDeck_" + tag, tag + " ENG COVER", 55f * m, 0f, 8f, 0.12f, 1.4f); deck.coversSystems = true; parts.Add(deck);
             }
             var damage = root.AddComponent<AircraftDamage>();
             damage.parts = parts.ToArray();
             damage.fuselageColliders = rt.Find("Colliders").GetComponents<Collider>();
+            // Bare metal on tarmac: low friction, so a belly landing slides for several hundred metres.
+            const string skinPath = "Assets/AeroSimVR/Materials/JetSkin.physicMaterial";
+            var skin = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(skinPath);
+            if (skin == null) { skin = new PhysicsMaterial("JetSkin"); AssetDatabase.CreateAsset(skin, skinPath); }
+            skin.dynamicFriction = 0.28f; skin.staticFriction = 0.4f; skin.bounciness = 0f; skin.frictionCombine = PhysicsMaterialCombine.Minimum; EditorUtility.SetDirty(skin);
+            // Nose and tail sections that can break off (aircraft with split sections)
+            BreakablePart nose = null, tail = null;
+            var radome = Small("Jet_Radome", "RADOME", 90f, 0f, 11f, 0.35f, 1.3f, false); parts.Add(radome);
+            var spine = Small("Jet_Spine", "SPINE", 85f * m, 0f, 9f, 0.15f, 1.3f); spine.coversSystems = true; parts.Add(spine);
+            var belly = Small("BellyPanel", "BELLY PANEL", 60f * m, 0f, 7f, 0.12f, 1.4f); belly.coversSystems = belly.belly = true; parts.Add(belly);
+            var canopy = Small("Jet_Canopy", "CANOPY", 95f, 0f, 9f, 0.28f, 1.2f); canopy.isCanopy = true; canopy.maxOpenPressure = 3400f; parts.Add(canopy);   // open above 75 m/s: gone
+            // hangs lowest: a landing with the gear up tears it off and the jet slides on its belly
+            if (all.Any(t => t.name == "Drop_Tank")) parts.Add(Small("Drop_Tank", "DROP TANK", 190f, 0f, 3.5f, 0.05f, 1.3f, false));
+            foreach (var (door, label) in new[] { ("BayDoor_LO", "L BAY DOOR A"), ("BayDoor_LI", "L BAY DOOR B"), ("BayDoor_RI", "R BAY DOOR B"), ("BayDoor_RO", "R BAY DOOR A"), ("SideBayDoor_L", "L SIDE DOOR"), ("SideBayDoor_R", "R SIDE DOOR") })
+                if (all.Any(t => t.name == door)) { var d = Small(door, label, 35f, 0f, 7f, 0.05f, 1.6f); d.maxOpenPressure = 95000f; parts.Add(d); }
+            if (all.Any(t => t.name == "Jet_Nose")) { nose = Make(MeshPart("Jet_Nose"), "NOSE", 560f, 0f, 0f, 9f, 0.5f); nose.bodySection = true; nose.children = new[] { radome }; parts.Add(nose); }
+            if (all.Any(t => t.name == "Jet_Tail"))
+            {
+                var t = MeshPart("Jet_Tail");
+                foreach (var n in new[] { "Jet_Fin_L", "Jet_Fin_R", "Stabilator_L", "Stabilator_R", "Nozzle_L", "Nozzle_R" }) all.First(x => x.name == n).SetParent(t, true);
+                tail = Make(t, "TAIL", spec.glassCockpit ? 3660f : 2900f, 0f, 0f, 10f, 0.9f); tail.carriesEngines = tail.bodySection = true;
+                tail.children = parts.Where(p => p.name.StartsWith("Jet_Fin_") || p.name.StartsWith("Stabilator_") || p.name.StartsWith("Nozzle_") || p.name.StartsWith("EngineDeck_")).ToArray();
+                parts.Add(tail);
+            }
+            damage.parts = parts.ToArray();
+            // what the break looks like: every part whose border it shares with its host gets a torn edge (not the canopy: it sits on a sill)
+            foreach (var p in parts.Where(p => !p.IsControlSurface && !p.isCanopy))
+            {
+                var host = p.transform.parent != null ? p.transform.parent.GetComponentInParent<MeshFilter>() : null;
+                if (host == null || !TornEdges(rt, p.GetComponent<MeshFilter>(), host, out var onPart, out var onHost)) continue;
+                p.tornPart = onPart; p.tornHole = onHost; p.tornHost = host.transform; p.tornMaterial = JetAssets.PropMaterial();
+            }
+            var inside = root.AddComponent<AircraftInternals>();
+            BreakablePart P(string n) => parts.First(p => p.name == n);
+            var list = new System.Collections.Generic.List<AircraftInternals.Component>();
+            void Inside(string name, AircraftInternals.Kind kind, int index, Vector3 a, Vector3 b, float r, BreakablePart part = null) =>
+                list.Add(new AircraftInternals.Component { displayName = name, kind = kind, index = index, a = a, b = b, radius = r, inside = part });
+            float ex = spec.enginePoint.x, ez = spec.enginePoint.z, ey = spec.enginePoint.y, k = spec.glassCockpit ? 1f : 0.82f;
+            Inside("ENG 1", AircraftInternals.Kind.Engine, 0, U(ex, ey - 5.2f, ez), U(ex, ey - 0.6f, ez), 0.50f);
+            Inside("ENG 2", AircraftInternals.Kind.Engine, 1, U(-ex, ey - 5.2f, ez), U(-ex, ey - 0.6f, ez), 0.50f);
+            Inside("FWD TANK", AircraftInternals.Kind.FuelTank, 0, U(0f, -2.4f, 0.25f), U(0f, -0.9f, 0.25f), 0.55f);
+            Inside("AFT TANK", AircraftInternals.Kind.FuelTank, 0, U(0f, 0.4f, 0.25f), U(0f, 2.8f, 0.2f), 0.60f);
+            foreach (var (tag, sx) in new[] { ("L", 1f), ("R", -1f) })
+                Inside(tag + " TANK", AircraftInternals.Kind.FuelTank, 0, U(2.5f * sx * k, spec.glassCockpit ? 2.4f : 0.6f, 0.05f), U(4.0f * sx * k, spec.glassCockpit ? 3.5f : 2.0f, 0f), 0.60f, P("Jet_Wing_" + tag));
+            Inside("HYD A", AircraftInternals.Kind.Hydraulics, 0, U(0.85f, 3.0f, 0.1f), U(1.1f, 6.5f, 0f), 0.22f);
+            Inside("HYD B", AircraftInternals.Kind.Hydraulics, 1, U(-0.85f, 3.0f, 0.1f), U(-1.1f, 6.5f, 0f), 0.22f);
+            Inside("FLCS", AircraftInternals.Kind.FlightComputer, 0, U(0.25f, -5.7f, -0.2f), U(-0.25f, -5.7f, -0.2f), 0.24f);
+            Inside("GEN", AircraftInternals.Kind.Generator, 0, U(0.4f, 3.3f, -0.4f), U(-0.4f, 3.3f, -0.4f), 0.24f);
+            Vector3 n0 = U(0f, spec.noseAxle.x, -0.45f), m0 = U(spec.mainAxle.x, spec.mainAxle.y, -0.42f), m1 = U(-spec.mainAxle.x, spec.mainAxle.y, -0.42f);
+            Inside("NOSE GEAR", AircraftInternals.Kind.GearLeg, 0, n0, n0 + Vector3.forward * 0.8f, 0.16f);
+            Inside("L GEAR", AircraftInternals.Kind.GearLeg, 1, m0, m0 + Vector3.up * 0.3f, 0.18f);
+            Inside("R GEAR", AircraftInternals.Kind.GearLeg, 2, m1, m1 + Vector3.up * 0.3f, 0.18f);
+            inside.components = list.ToArray();
+            foreach (var c in root.GetComponentsInChildren<Collider>(true)) if (c is not WheelCollider && !c.isTrigger) c.sharedMaterial = skin;
         }
 
         public const string HudMaterialPath = ProjectSetup.Root + "/Materials/HUD_Symbology.mat";
@@ -503,6 +565,62 @@ namespace AeroSimVR.Editor
                 h = Vector2.Max(h, new Vector2(Mathf.Abs(l.x), Mathf.Abs(l.y)));
             }
             return h.x > 0.01f && h.y > 0.01f ? h : fallback;
+        }
+
+        /// <summary>
+        /// A combiner that leans back (F-22A, about 27 degrees): the symbols are laid out on an upright plane, so circles stay
+        /// round, and are clipped by the outline of the real glass in its own plane.
+        /// </summary>
+        static void FitLeaningGlass(AeroSimVR.Avionics.HudRenderer hud, Transform glass, Transform rt, Transform ct, Transform seatEye, Vector3 glassN)
+        {
+            var verts = glass.GetComponent<MeshFilter>().sharedMesh.vertices.Select(v => rt.InverseTransformPoint(glass.TransformPoint(v))).ToArray();
+            Vector3 centre = (verts.Aggregate(Vector3.Min) + verts.Aggregate(Vector3.Max)) * 0.5f, eye = rt.InverseTransformPoint(seatEye.position);
+            var frame = Child(ct, "HUD_Window", centre, Quaternion.LookRotation(glassN, Vector3.ProjectOnPlane(Vector3.up, glassN)));
+            hud.windowFrame = frame;
+            hud.windowOutline = verts.Select(v => frame.InverseTransformPoint(rt.TransformPoint(v))).Where(p => p.x > -1e-4f).OrderBy(p => p.y).Select(p => new Vector2(p.x, p.y)).ToArray();
+            hud.windowOutline = Simplify(hud.windowOutline, 16);   // the clip shader takes 16 points; dropping some only clips a hair earlier
+            hud.headingTapeHeight = 0.92f;                         // the boresight sits high on this glass: clear of it, yet low enough for the numbers under the curved crown
+            // the glass as the seated pilot sees it, on the upright plane through its centre
+            var seen = verts.Select(v => eye + (v - eye) * ((centre.z - eye.z) / (v.z - eye.z))).ToArray();
+            Vector3 lo = seen.Aggregate(Vector3.Min), hi = seen.Aggregate(Vector3.Max);
+            hud.transform.SetPositionAndRotation(rt.TransformPoint((lo + hi) * 0.5f), rt.rotation);
+            hud.windowHalfExtents = new Vector2(hi.x - lo.x, hi.y - lo.y) * 0.5f;
+        }
+
+        /// <summary>Drops the points that change a convex outline least until only <paramref name="max"/> are left.</summary>
+        static Vector2[] Simplify(Vector2[] outline, int max)
+        {
+            var o = outline.ToList();
+            while (o.Count > max)
+            {
+                int best = 1; float least = float.MaxValue;
+                for (int i = 1; i + 1 < o.Count; i++)
+                {
+                    Vector2 a = o[i] - o[i - 1], b = o[i + 1] - o[i - 1]; float area = Mathf.Abs(a.x * b.y - a.y * b.x);
+                    if (area < least) { least = area; best = i; }
+                }
+                o.RemoveAt(best);
+            }
+            return o.ToArray();
+        }
+
+        /// <summary>Slight green tint of the leaning combiner seen from the seat; no reflections, so it stays clear.</summary>
+        static Material LeaningGlassMaterial()
+        {
+            const string path = ProjectSetup.Root + "/Materials/HUD_GlassGreen.mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null) { m = new Material(GlassTintMaterial()) { name = "HUD_GlassGreen" }; AssetDatabase.CreateAsset(m, path); }
+            m.SetColor("_BaseColor", new Color(0.12f, 0.75f, 0.42f, 0.10f)); m.SetFloat("_Smoothness", 0f);
+            m.SetFloat("_SpecularHighlights", 0f); m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF"); m.SetFloat("_EnvironmentReflections", 0f); m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+            EditorUtility.SetDirty(m); return m;
+        }
+
+        /// <summary>Green reflection of the combiner's coating, seen from the nose side only.</summary>
+        static Material GlassCoatingMaterial()
+        {
+            const string path = ProjectSetup.Root + "/Materials/HUD_GlassCoating.mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null) { m = new Material(GlassTintMaterial()) { name = "HUD_GlassCoating" }; AssetDatabase.CreateAsset(m, path); }
+            m.SetColor("_BaseColor", new Color(0.05f, 0.75f, 0.28f, 0.5f)); m.SetFloat("_Cull", 2f); m.doubleSidedGI = false; m.SetFloat("_Smoothness", 0.95f);
+            EditorUtility.SetDirty(m); return m;
         }
 
         static Material GlassTintMaterial()
@@ -610,6 +728,22 @@ namespace AeroSimVR.Editor
         static Quaternion OnFace(Vector3 n, Vector3 v) => Quaternion.LookRotation(-n, Vector3.ProjectOnPlane(v, n));
 
         /// <summary>Root-space grab point near the top of a handle mesh (where the palm closes).</summary>
+        /// <summary>Lays both hands on the grips with the poses fitted to their shapes (HandFits.cs, written by fit_hand.py).</summary>
+        static void AddHandPoses(Transform rt, VirtualFlightStick stick, Transform grip, VirtualThrottle throttle, Transform lever)
+        {
+            void Pose(CockpitGrabControl g, Transform on)
+            {
+                Transform At(HandFits.Fit f)
+                {
+                    var t = new GameObject("Hand_" + f.hand).transform;
+                    t.SetPositionAndRotation(g.grabPoint.position + rt.TransformDirection(f.offset), rt.rotation * f.rotation); t.SetParent(on, true); return t;
+                }
+                HandFits.Fit r = HandFits.Get(spec.glassCockpit, g is VirtualThrottle, Hand.Right), l = HandFits.Get(spec.glassCockpit, g is VirtualThrottle, Hand.Left);
+                g.rightHandPose = At(r); g.leftHandPose = At(l); g.rightHandFingers = r.fingers; g.leftHandFingers = l.fingers;
+            }
+            Pose(stick, grip); Pose(throttle, lever);
+        }
+
         static Vector3 GrabPoint(Transform part, Transform root, float belowTop)
         {
             var r = part.GetComponent<Renderer>();
@@ -630,8 +764,8 @@ namespace AeroSimVR.Editor
         {
             var oldInterior = root.transform.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Jet_Cockpit");
             if (oldInterior != null) oldInterior.gameObject.SetActive(false);   // superseded placeholder interior
-            var cockpitModel = AssetDatabase.LoadAssetAtPath<GameObject>(CockpitFbx);
-            if (cockpitModel == null) { Debug.LogWarning("[AeroSim] Cockpit FBX missing: " + CockpitFbx); return; }
+            var cockpitModel = AssetDatabase.LoadAssetAtPath<GameObject>(spec.cockpitFbx);
+            if (cockpitModel == null) throw new InvalidOperationException("Cockpit FBX missing: " + spec.cockpitFbx);
             var cockpit = (GameObject)PrefabUtility.InstantiatePrefab(cockpitModel, root.transform);
             cockpit.name = "Cockpit";
             cockpit.transform.localPosition = Vector3.zero;
@@ -651,8 +785,8 @@ namespace AeroSimVR.Editor
             foreach (var (name, axisRoot, want) in new[]
             {
                 ("Gear_Nose", Vector3.right, Vector3.forward),        // nose leg swings forward
-                ("Gear_Main_L", Vector3.forward, Vector3.right),      // mains fold inboard
-                ("Gear_Main_R", Vector3.forward, Vector3.left),
+                ("Gear_Main_L", spec.mainsFoldOutboard ? Vector3.forward : Vector3.right, spec.mainsFoldOutboard ? Vector3.left : Vector3.back),      // F/A-18: aft
+                ("Gear_Main_R", spec.mainsFoldOutboard ? Vector3.forward : Vector3.right, spec.mainsFoldOutboard ? Vector3.right : Vector3.back),
             })
             {
                 var leg = rt.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name);
@@ -671,14 +805,14 @@ namespace AeroSimVR.Editor
             var modelRoot = rt.Find("Model");
             if (modelRoot != null && PrefabUtility.IsPartOfPrefabInstance(modelRoot.gameObject))
                 PrefabUtility.UnpackPrefabInstance(modelRoot.gameObject, PrefabUnpackMode.OutermostRoot, InteractionMode.AutomatedAction);
-            var fold = root.AddComponent<WingFoldAnimator>();
-            fold.systems = systems;
+            var fold = spec.bayDoors ? null : root.AddComponent<WingFoldAnimator>();
+            if (fold != null) fold.systems = systems;
             var foldPanels = new System.Collections.Generic.List<WingFoldAnimator.Panel>();
             foreach (var tag in new[] { "L", "R" })
             {
                 var wp = rt.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "WingFold_" + tag);
                 if (wp == null) continue;
-                foreach (var n in new[] { "Aileron_" + tag, "WingtipRail_" + tag, "Wing_Outboard_" + tag })
+                foreach (var n in new[] { "Aileron_" + tag, "WingtipRail_" + tag, "Wing_Outboard_" + tag, "Store_Tip" + tag, $"Store_Rad{tag}1" })
                 {
                     var c = rt.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == n);
                     if (c != null) c.SetParent(wp, true);
@@ -688,7 +822,7 @@ namespace AeroSimVR.Editor
                 float sign = SwingSign(wp, rt, rt.InverseTransformDirection(wp.TransformDirection(axis)), Vector3.up);
                 foldPanels.Add(new WingFoldAnimator.Panel { panel = wp, localAxis = axis * sign, foldDegrees = 105f });
             }
-            fold.panels = foldPanels.ToArray();
+            if (fold != null) fold.panels = foldPanels.ToArray();
 
             // Panel frames (toward-the-pilot hints: aft, and up for the up-front panel and pedestal).
             var main = Panel(ct, rt, "Face_Main", Vector3.back);
@@ -712,6 +846,8 @@ namespace AeroSimVR.Editor
             throttle.commands = commands; throttle.leverVisual = lever; throttle.grabPoint = thrGrab; throttle.aircraftFrame = rt;
             throttle.grabRadius = 0.22f; throttle.travelMetres = K(0.24f);
             throttle.highlightRenderers = lever.GetComponentsInChildren<Renderer>();
+
+            AddHandPoses(rt, stick, grip, throttle, lever);
 
             var labelColour = new Color(0.95f, 0.95f, 0.9f);
             var cautionColour = new Color(1f, 0.8f, 0.2f);
@@ -770,18 +906,21 @@ namespace AeroSimVR.Editor
             Label("Label_SW_Canopy", Local(canopy.transform) + side.U * K(0.045f), side, "CANOPY", 0.045f, cautionColour, 0.05f);
 
             // Left wing panel (compact): FLAPS (UP / 1/2 / FULL) and LDG GEAR (UP / DN) slide in vertical slots.
+            bool glassPit = spec.glassCockpit;
             Toggle("LVR_Flaps", SwitchFunction.Flaps, new[] { 0f, K(-0.05f), K(-0.10f) }, CockpitToggleSwitch.Motion.Slide, wingL.V);
             Toggle("LVR_Gear", SwitchFunction.Gear, new[] { K(0.12f), 0f }, CockpitToggleSwitch.Motion.Slide, wingL.V);
             Vector3 flapUp = Local(Find(ct, "LVR_Flaps")), gearDn = Local(Find(ct, "LVR_Gear"));
             // 2026-11-25c side faces are ~10 cm wide: flap column outboard, gear column inboard; position labels sit
             // between the two columns (the gear slot ends below FULL), FLAPS above its slot, GEAR below its slot.
-            Label("Label_Flaps", flapUp + wingL.V * K(0.045f), wingL, "FLAPS", 0.05f, null, 0.05f);
-            Label("Label_FlapUp", flapUp + wingL.U * K(0.03f), wingL, "UP", 0.04f, null, 0.022f);
-            Label("Label_FlapHalf", flapUp + wingL.U * K(0.03f) - wingL.V * K(0.05f), wingL, "1/2", 0.04f, null, 0.022f);
-            Label("Label_FlapFull", flapUp + wingL.U * K(0.03f) - wingL.V * K(0.10f), wingL, "FULL", 0.04f, null, 0.022f);
+            // The F-22 slots are level with each other, so there the gear labels stand on the inboard side (2026-12-25).
+            float gearSide = glassPit ? 1f : -1f, between = K(glassPit ? 0.026f : 0.03f);
+            Label("Label_Flaps", flapUp + wingL.V * K(glassPit ? 0.030f : 0.045f), wingL, "FLAPS", 0.05f, null, 0.05f);
+            Label("Label_FlapUp", flapUp + wingL.U * between, wingL, "UP", 0.04f, null, 0.022f);
+            Label("Label_FlapHalf", flapUp + wingL.U * between - wingL.V * K(0.05f), wingL, "1/2", 0.04f, null, 0.022f);
+            Label("Label_FlapFull", flapUp + wingL.U * between - wingL.V * K(0.10f), wingL, "FULL", 0.04f, null, 0.022f);
             Label("Label_Gear", gearDn - wingL.V * K(0.032f), wingL, "GEAR", 0.05f, null, 0.05f);
-            Label("Label_GearUp", gearDn - wingL.U * K(0.03f) + wingL.V * K(0.12f), wingL, "UP", 0.04f, null, 0.022f);
-            Label("Label_GearDn", gearDn - wingL.U * K(0.03f), wingL, "DN", 0.04f, null, 0.022f);
+            Label("Label_GearUp", gearDn + wingL.U * gearSide * between + wingL.V * K(0.12f), wingL, "UP", 0.04f, null, 0.022f);
+            Label("Label_GearDn", gearDn + wingL.U * gearSide * between, wingL, "DN", 0.04f, null, 0.022f);
 
             // Up-front panel: HUD and MFD power.
             foreach (var (mesh, fn, label) in new[] { ("SW_HudPower", SwitchFunction.HudPower, "HUD"), ("SW_MfdPower", SwitchFunction.MfdPower, "MFD") })
@@ -794,22 +933,34 @@ namespace AeroSimVR.Editor
             var flat = Quaternion.LookRotation(-Vector3.up, Vector3.forward);   // lies on a console, readable from above
             void FlatLabel(string name, Transform t, string text, Color? colour = null, float aft = 0.03f) =>
                 Text(ct, name, Local(t) + new Vector3(0f, 0.004f, -K(aft)), flat, K(0.06f), TMPro.TextAlignmentOptions.Center, colour ?? labelColour, new Vector2(K(0.06f), K(0.012f)), text);
-            var brake = Bat("SW_BrakeLock", SwitchFunction.ParkingBrake, Vector3.right, Vector3.forward);
-            FlatLabel("Label_SW_BrakeLock", brake.transform, "BRK LOCK", cautionColour);
-            var wings = Bat("SW_Wings", SwitchFunction.WingFold, Vector3.right, Vector3.forward);
-            FlatLabel("Label_SW_Wings", wings.transform, "WING FOLD");
+            var brake = glassPit ? Bat("SW_BrakeLock", SwitchFunction.ParkingBrake, wingL.U, wingL.V) : Bat("SW_BrakeLock", SwitchFunction.ParkingBrake, Vector3.right, Vector3.forward);
+            if (glassPit) Label("Label_SW_BrakeLock", Local(brake.transform) - wingL.V * 0.031f, wingL, "PARK BRK", 0.04f, cautionColour, 0.045f);
+            else FlatLabel("Label_SW_BrakeLock", brake.transform, "BRK LOCK", cautionColour);
+            // Aircraft without folding wings use this switch for the bay doors.
+            var wings = Bat("SW_Wings", spec.bayDoors ? SwitchFunction.BayDoors : SwitchFunction.WingFold, Vector3.right, Vector3.forward);
+            FlatLabel("Label_SW_Wings", wings.transform, spec.bayDoors ? "BAY" : "WING FOLD");
 
             var nws = Find(ct, "BTN_NWS");
             var btn = nws.gameObject.AddComponent<CockpitPushButton>();
             btn.function = SwitchFunction.NoseWheelSteering; btn.cap = nws; btn.aircraftFrame = rt; btn.systems = systems; btn.pressRadius = 0.03f;
-            FlatLabel("Label_NWS", nws, "NWS", null, 0.032f);
+            if (glassPit) { btn.pressRadius = 0.026f; Label("Label_NWS", Local(nws) - wingL.V * 0.026f, wingL, "NWS", 0.04f, null, 0.04f); }
+            else FlatLabel("Label_NWS", nws, "NWS", null, 0.032f);
+
+            // Lights: exterior, landing, and cockpit (OFF / DIM / BRT) on the left console ahead of the throttle.
+            var lightPanel = Panel(ct, rt, "Face_LightPanel", Vector3.up, Vector3.forward);
+            foreach (var (mesh, fn, label) in new[] { ("SW_ExtLights", SwitchFunction.ExteriorLights, "EXT LT"), ("SW_LandingLight", SwitchFunction.LandingLight, "LDG LT"), ("SW_CockpitLights", SwitchFunction.CockpitLights, "CKPT LT") })
+            {
+                var sw = Bat(mesh, fn, Vector3.right, Vector3.forward); sw.pressRadius = 0.019f;
+                if (fn == SwitchFunction.CockpitLights) sw.positionValues = new[] { 0f, sw.positionValues[1] * 0.5f, sw.positionValues[1] };
+                Label("Label_" + mesh, Local(sw.transform) - lightPanel.V * K(0.027f), lightPanel, label, glassPit ? 0.045f : 0.055f, null, glassPit ? 0.036f : 0.046f);
+            }
 
             // Seat: pedestal rockers move the seat mesh, XR origin and recenter anchor together.
             var eye = Find(rt, "PilotEye");
             var seatEye = Child(rt, "SeatEyeAnchor", rt.InverseTransformPoint(eye.position), Quaternion.identity);
             var seat = root.AddComponent<SeatAdjuster>();
             seat.aircraftFrame = rt; seat.eyeAnchor = seatEye; seat.seatVisual = Find(ct, "Cockpit_Seat");
-            root.AddComponent<CockpitPilotRig>();   // drag-and-drop: seats a pilot when no scene rig is wired in
+            root.AddComponent<CockpitPilotRig>().gloveMaterial = JetAssets.PropMaterial();   // drag-and-drop: seats a pilot when no scene rig is wired in
             // Seat rockers: flat panel on the left console aft of the throttle (moved off the centre pedestal 2026-11-25d);
             // forward half of a rocker = seat up / forward. Labels aft of each rocker, SEAT ahead of the pair.
             var seatPanel = Panel(ct, rt, "Face_SeatPanel", Vector3.up, Vector3.forward);
@@ -822,6 +973,13 @@ namespace AeroSimVR.Editor
                 Label("Label_" + mesh, Local(t) - seatPanel.V * K(0.036f), seatPanel, label, 0.04f, null, 0.04f);
             }
             Label("Label_Seat", (Local(Find(ct, "RKR_SeatV")) + Local(Find(ct, "RKR_SeatH"))) * 0.5f + seatPanel.V * K(0.045f), seatPanel, "SEAT", 0.045f);
+            // PAUSE and outside camera behind them (2026-12-25)
+            foreach (var (mesh, action, label) in new[] { ("BTN_Pause", CockpitSessionButton.Action.Pause, "PAUSE"), ("BTN_View", CockpitSessionButton.Action.View, "VIEW") })
+            {
+                var t = Find(ct, mesh); var b = t.gameObject.AddComponent<CockpitSessionButton>();
+                b.action = action; b.cap = t; b.aircraftFrame = rt; b.systems = systems; b.pressRadius = 0.026f;
+                Label("Label_" + mesh, Local(t) - seatPanel.V * K(0.027f), seatPanel, label, 0.045f, null, 0.05f);
+            }
 
             // Gauges: RPM on the right wing panel, standby airspeed and altimeter on the main panel.
             foreach (var (mesh, src, scale, sweep, f, label, below, left) in new[]
@@ -831,7 +989,7 @@ namespace AeroSimVR.Editor
                 ("NDL_APU", AeroSimVR.Avionics.GaugeNeedle.Source.ApuRpm, 110f, 300f, wingR, "APU RPM", 0f, 0.058f),
                 ("NDL_Speed", AeroSimVR.Avionics.GaugeNeedle.Source.AirspeedKnots, 800f, 320f, main, "KNOTS", 0.056f, 0f),
                 ("NDL_Alt", AeroSimVR.Avionics.GaugeNeedle.Source.AltitudeFeet, 1000f, 360f, main, "ALT", 0.056f, 0f),
-            })
+            }.Where(_ => !glassPit))      // no round instruments in the glass cockpit
             {
                 var t = Find(ct, mesh);
                 var c = rt.InverseTransformPoint(PartCentre(t)) - Local(t);
@@ -854,7 +1012,7 @@ namespace AeroSimVR.Editor
                 ("IND_Eng1", AeroSimVR.Avionics.IndicatorLight.Source.Engine1), ("IND_Eng2", AeroSimVR.Avionics.IndicatorLight.Source.Engine2),
                 ("IND_HudPower", AeroSimVR.Avionics.IndicatorLight.Source.HudPower), ("IND_MfdPower", AeroSimVR.Avionics.IndicatorLight.Source.MfdPower),
                 ("IND_Canopy", AeroSimVR.Avionics.IndicatorLight.Source.Canopy), ("IND_BrakeLock", AeroSimVR.Avionics.IndicatorLight.Source.ParkingBrake),
-                ("IND_NWS", AeroSimVR.Avionics.IndicatorLight.Source.NoseWheelSteering), ("IND_Wings", AeroSimVR.Avionics.IndicatorLight.Source.WingFold),
+                ("IND_NWS", AeroSimVR.Avionics.IndicatorLight.Source.NoseWheelSteering), ("IND_Wings", spec.bayDoors ? AeroSimVR.Avionics.IndicatorLight.Source.BayDoors : AeroSimVR.Avionics.IndicatorLight.Source.WingFold),
                 ("IND_GearNose", AeroSimVR.Avionics.IndicatorLight.Source.GearNose), ("IND_GearLeft", AeroSimVR.Avionics.IndicatorLight.Source.GearLeft),
                 ("IND_GearRight", AeroSimVR.Avionics.IndicatorLight.Source.GearRight),
             })
@@ -869,7 +1027,9 @@ namespace AeroSimVR.Editor
             // Topless HUD: symbology plane on the combiner glass, facing forward.
             var glass = Find(ct, "HUD_Glass");
             var glassRenderer = glass.GetComponent<Renderer>();
-            if (glassRenderer != null) glassRenderer.sharedMaterial = GlassTintMaterial();
+            if (glassRenderer != null) glassRenderer.sharedMaterial = spec.leaningHud ? LeaningGlassMaterial() : GlassTintMaterial();
+            var coating = ct.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "HUD_Coating");
+            if (coating != null) coating.GetComponent<Renderer>().sharedMaterial = GlassCoatingMaterial();
             var glassN = FaceNormal(glass, rt, Vector3.forward);
             var hudGo = Child(ct, "HUD", rt.InverseTransformPoint(PartCentre(glass)) - glassN * 0.002f,
                               Quaternion.LookRotation(glassN, Vector3.ProjectOnPlane(Vector3.up, glassN))).gameObject;
@@ -885,50 +1045,33 @@ namespace AeroSimVR.Editor
             // Horizontally the layout stays within the part of the glass both eyes see (each eye's view of the far
             // symbology is shifted by half the eye separation, ≈3.2 cm), so the speed/altitude boxes are not cut in one eye.
             hud.windowHalfExtents = MeasureHalfExtents(glass, hudGo.transform, new Vector2(K(0.125f), K(0.095f)));
+            if (spec.leaningHud) FitLeaningGlass(hud, glass, rt, ct, seatEye, glassN);
             hud.halfExtents = new Vector2(hud.windowHalfExtents.x * 0.80f, hud.windowHalfExtents.y * 0.88f);
             var green = new Color(0.35f, 1f, 0.45f);
-            var hx = hud.halfExtents;
+            var hx = hud.halfExtents; float hk = hud.symbolScale = 1.25f;      // 2026-12-25: wider glass on both jets, larger symbols and text
+            // 2026-12-25e (user: "hud font size too small"): text 1.7 x larger, letters about 0.65 degrees high = some 14 pixels on a Quest 3.
+            float ht = hk * (hud.textScale = 1.7f), edge = hx.x * 0.91f;
             const float z = -0.0006f;
-            hud.speedText = Text(hudGo.transform, "HUD_Speed", new Vector3(-hx.x * 0.78f, 0f, z), Quaternion.identity, K(0.06f), TMPro.TextAlignmentOptions.Center, green, new Vector2(K(0.03f), K(0.01f)));
-            hud.altitudeText = Text(hudGo.transform, "HUD_Altitude", new Vector3(hx.x * 0.78f, 0f, z), Quaternion.identity, K(0.06f), TMPro.TextAlignmentOptions.Center, green, new Vector2(K(0.034f), K(0.01f)));
-            hud.headingText = Text(hudGo.transform, "HUD_Heading", new Vector3(0f, hx.y * 0.86f - K(0.013f), z), Quaternion.identity, K(0.055f), TMPro.TextAlignmentOptions.Center, green, new Vector2(K(0.03f), K(0.01f)));
-            hud.infoText = Text(hudGo.transform, "HUD_Info", new Vector3(-hx.x * 0.7f, -hx.y * 0.62f, z), Quaternion.identity, K(0.05f), TMPro.TextAlignmentOptions.TopLeft, green, new Vector2(K(0.045f), K(0.03f)));
-            hud.configText = Text(hudGo.transform, "HUD_Config", new Vector3(hx.x * 0.7f, -hx.y * 0.62f, z), Quaternion.identity, K(0.05f), TMPro.TextAlignmentOptions.TopRight, green, new Vector2(K(0.045f), K(0.03f)));
-            hud.warningText = Text(hudGo.transform, "HUD_Warning", new Vector3(0f, -hx.y * 0.35f, z), Quaternion.identity, K(0.075f), TMPro.TextAlignmentOptions.Center, green, new Vector2(K(0.05f), K(0.012f)));
-            hud.ladderLabels = Enumerable.Range(0, 8).Select(i => (TMPro.TMP_Text)Text(hudGo.transform, "HUD_Ladder" + i, new Vector3(0, 0, z), Quaternion.identity, K(0.04f), TMPro.TextAlignmentOptions.Left, green, new Vector2(K(0.012f), K(0.006f)))).ToArray();
-            hud.headingLabels = Enumerable.Range(0, 5).Select(i => (TMPro.TMP_Text)Text(hudGo.transform, "HUD_Hdg" + i, new Vector3(0, 0, z), Quaternion.identity, K(0.04f), TMPro.TextAlignmentOptions.Bottom, green, new Vector2(K(0.012f), K(0.006f)))).ToArray();
+            hud.speedText = Text(hudGo.transform, "HUD_Speed", new Vector3(-hx.x * 0.75f, 0f, z), Quaternion.identity, ht * K(0.06f), TMPro.TextAlignmentOptions.Center, green, new Vector2(ht * K(0.03f), ht * K(0.01f)));
+            hud.altitudeText = Text(hudGo.transform, "HUD_Altitude", new Vector3(hx.x * 0.75f, 0f, z), Quaternion.identity, ht * K(0.06f), TMPro.TextAlignmentOptions.Center, green, new Vector2(ht * K(0.034f), ht * K(0.01f)));
+            hud.headingText = Text(hudGo.transform, "HUD_Heading", new Vector3(0f, hx.y * hud.headingTapeHeight - hk * K(0.0085f) - ht * K(0.0045f), z), Quaternion.identity, ht * K(0.055f), TMPro.TextAlignmentOptions.Center, green, new Vector2(ht * K(0.03f), ht * K(0.01f)));
+            hud.infoText = Text(hudGo.transform, "HUD_Info", new Vector3(-edge + ht * K(0.0225f), -hx.y * 0.14f - ht * K(0.015f), z), Quaternion.identity, ht * K(0.05f), TMPro.TextAlignmentOptions.TopLeft, green, new Vector2(ht * K(0.045f), ht * K(0.03f)));
+            hud.configText = Text(hudGo.transform, "HUD_Config", new Vector3(edge - ht * K(0.0225f), -hx.y * 0.14f - ht * K(0.015f), z), Quaternion.identity, ht * K(0.05f), TMPro.TextAlignmentOptions.TopRight, green, new Vector2(ht * K(0.045f), ht * K(0.03f)));
+            hud.warningText = Text(hudGo.transform, "HUD_Warning", new Vector3(0f, -hx.y * 0.42f, z), Quaternion.identity, ht * K(0.07f), TMPro.TextAlignmentOptions.Center, green, new Vector2(ht * K(0.05f), ht * K(0.012f)));
+            hud.ladderLabels = Enumerable.Range(0, 8).Select(i => (TMPro.TMP_Text)Text(hudGo.transform, "HUD_Ladder" + i, new Vector3(0, 0, z), Quaternion.identity, ht * K(0.04f), TMPro.TextAlignmentOptions.Left, green, new Vector2(ht * K(0.012f), ht * K(0.006f)))).ToArray();
+            hud.headingLabels = Enumerable.Range(0, 5).Select(i => (TMPro.TMP_Text)Text(hudGo.transform, "HUD_Hdg" + i, new Vector3(0, 0, z), Quaternion.identity, ht * K(0.04f), TMPro.TextAlignmentOptions.Bottom, green, new Vector2(ht * K(0.012f), ht * K(0.006f)))).ToArray();
+            hud.statusText = Text(hudGo.transform, "HUD_Status", new Vector3(0f, -hx.y * 0.9f, z), Quaternion.identity, ht * K(0.05f), TMPro.TextAlignmentOptions.Center, green, new Vector2(ht * K(0.07f), ht * K(0.01f)));
+            hud.cueText = Text(hudGo.transform, "HUD_Cue", new Vector3(0f, -hx.y * 0.72f, z), Quaternion.identity, ht * K(0.05f), TMPro.TextAlignmentOptions.Center, green, new Vector2(ht * K(0.09f), ht * K(0.01f)));
             var hudText = HudTextMaterial();
             foreach (var t in hudGo.GetComponentsInChildren<TMPro.TMP_Text>(true)) t.fontSharedMaterial = hudText;
 
-            // MFD pages: left = flight data, right = systems and start checklist (screens are 0.185 m square).
-            TMPro.TextMeshPro OnScreen(string screenName, string textName, float size)
-            {
-                var sc = Find(ct, screenName);
-                var n = FaceNormal(sc, rt, Vector3.back);
-                // 2026-11-25d: box = the actual screen minus a 7 % margin, and the text shrinks to fit (no wrapping): at a
-                // fixed size the flight page ran off the sides and the 16-line systems page ran off the bottom.
-                var f = new PanelFrame(n);
-                var mf = sc.GetComponent<MeshFilter>();
-                Vector2 screen = new Vector2(K(0.17f) * MfdScale, K(0.17f) * MfdScale);
-                if (mf != null && mf.sharedMesh != null && mf.sharedMesh.vertexCount > 2)
-                {
-                    var vs = mf.sharedMesh.vertices.Select(v => rt.InverseTransformPoint(sc.TransformPoint(v))).ToArray();
-                    screen = new Vector2(vs.Max(v => Vector3.Dot(v, f.U)) - vs.Min(v => Vector3.Dot(v, f.U)),
-                                         vs.Max(v => Vector3.Dot(v, f.V)) - vs.Min(v => Vector3.Dot(v, f.V)));
-                }
-                var t = Text(ct, textName, rt.InverseTransformPoint(PartCentre(sc)) + n * 0.004f, OnFace(n, Vector3.up), K(size) * MfdScale,
-                             TMPro.TextAlignmentOptions.TopLeft, new Color(0.55f, 1f, 0.6f), screen * 0.86f);
-                t.enableAutoSizing = true;
-                t.fontSizeMax = K(size) * MfdScale;
-                t.fontSizeMin = t.fontSizeMax * 0.3f;
-                t.overflowMode = TMPro.TextOverflowModes.Truncate;
-                return t;
-            }
-            var display = root.AddComponent<AeroSimVR.Avionics.FlightDataDisplay>();
-            display.flight = flight; display.systems = systems; display.text = OnScreen("MFD_Left_Screen", "MFD_Left_FlightData", 0.17f);
-            var sysDisplay = root.AddComponent<AeroSimVR.Avionics.SystemsDisplay>();
-            sysDisplay.systems = systems; sysDisplay.flight = flight; sysDisplay.text = OnScreen("MFD_Right_Screen", "MFD_Right_Systems", 0.105f);
+            // All screens are GlassDisplay pages on both jets since 2026-12-25 (the first jet had two text pages before).
+            AddGlassDisplays(root, ct, flight, systems);
         }
+
+        /// <summary>1 when the aircraft brakes with its control surfaces (no speed-brake panel), else 0.</summary>
+        static float Brakes => spec.brakesWithSurfaces ? 1f : 0f;
+        static float SwingY(Transform root, Transform part, Vector3 axis) => -1f;   // ailerons go up while the flaps go down
 
         static ControlSurfaceRig.Surface Surface(Transform root, Transform part, Kind kind)
         {
@@ -939,11 +1082,11 @@ namespace AeroSimVR.Editor
             {
                 case Kind.Aileron:   // roll right: right trailing edge up, left down
                     s.localAxis = HingeAxis(part, root, Vector3.right, d => d.y);
-                    s.rollGain = 25f * side; s.minDegrees = -25; s.maxDegrees = 25;
+                    s.speedBrakeDegrees = -28f * Brakes * SwingY(root, part, s.localAxis); s.rollGain = 25f * side; s.minDegrees = -25; s.maxDegrees = 25;
                     break;
                 case Kind.Flap:
                     s.localAxis = HingeAxis(part, root, Vector3.right, d => d.y);
-                    s.flapGain = -45f; s.minDegrees = -45; s.maxDegrees = 0;
+                    s.speedBrakeDegrees = -30f * Brakes; s.flapGain = -spec.flapDegrees; s.minDegrees = -45; s.maxDegrees = 0;
                     break;
                 case Kind.Stabilator: // stick back: trailing edge up; differential tail adds roll authority
                     s.localAxis = HingeAxis(part, root, Vector3.right, d => d.y);
@@ -951,7 +1094,7 @@ namespace AeroSimVR.Editor
                     break;
                 case Kind.Rudder:     // right pedal: trailing edges swing right
                     s.localAxis = HingeAxis(part, root, Vector3.up, d => d.x);
-                    s.yawGain = 30f; s.minDegrees = -30; s.maxDegrees = 30;
+                    s.speedBrakeDegrees = 28f * side * Brakes; s.yawGain = 30f; s.minDegrees = -30; s.maxDegrees = 30;
                     break;
                 case Kind.Canopy:     // hinge at the rear: front lifts
                     s.localAxis = HingeAxis(part, root, Vector3.right, d => d.y);
@@ -997,25 +1140,18 @@ namespace AeroSimVR.Editor
             c.speedBrakeDragAreaM2 = 2.2f; c.speedBrakeTravelSeconds = 1.5f;   // ≈+1.6 m/s² at 160 m/s, sea level
             c.controlFadeDynamicPressure = 40000f;
             c.maxBrakeTorqueNm = 13000f;
+            c.fuelKg = 6500f; c.postStallAoaDegrees = 0f; c.thrustVectorRollDegrees = 0f; c.automaticFlaps = false;   // conventional: stays at its 26° limit
         }
 
         static void AssignConfig(GameObject prefab)
         {
-            var config = AssetDatabase.LoadAssetAtPath<AircraftConfig>(ConfigPath)
-                         ?? throw new InvalidOperationException("Missing " + ConfigPath);
-            config.visualPrefab = prefab;
+            var config = LoadConfig();
+            config.visualPrefab = prefab; config.displayName = spec.displayName;
             // Centre of mass ahead of the wing aerodynamic centre for positive static margin (first-pass estimate),
             // moved aft with the v2 wing so the margin matches the earlier tested layout.
-            config.centreOfMassMetres = CentreOfMass;
-            ApplyFlightTuning(config);
-            config.developmentNotes =
-                "Conventional twin-engine jet. Numerical defaults are provisional tuning inputs, not validated aircraft data. " +
-                "Visual: FA18Inspired.fbx, airframe v2 built by script in Blender (build_airframe_v2.py) to F/A-18E/F-class " +
-                "proportions (13.6 m span, 18.3 m length, 4.9 m height): wing root trailing edge 13.55 m from the nose, raked " +
-                "intakes under the LEX, nozzles inside the stabilator tips. Uses the existing paint atlas (2K ASTC on Quest); " +
-                "hinge pivots on ailerons, flaps, stabilators, rudders and canopy driven by ControlSurfaceRig. Model origin is the " +
-                "fuselage datum; wheels touch down 1.75 m below it. The earlier Assets/fa18.fbx and FA18_VisualReview prefab are " +
-                "kept but no longer referenced.";
+            config.centreOfMassMetres = spec.centreOfMass;
+            spec.tuning(config);
+            config.developmentNotes = spec.notes;
             EditorUtility.SetDirty(config);
         }
 
@@ -1072,6 +1208,22 @@ namespace AeroSimVR.Editor
         [MenuItem("AeroSim VR/Setup/Build FA18-Inspired Flight Test Scene")]
         public static void BuildFlightTestSceneMenu() => BuildFlightTestScene();
 
+        public const string RaptorFlightTestScene = ProjectSetup.Root + "/Scenes/FlightTest_F22.unity";
+        [MenuItem("AeroSim VR/Setup/Build F-22A Flight Test Scene")]
+        /// <summary>The field of the first scene with the F-22A in place of the F/A-18, so both share the scenery meshes.</summary>
+        public static void BuildRaptorFlightTestScene()
+        {
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Raptor.PrefabPath) ?? throw new InvalidOperationException("Import the F-22A first.");
+            var scene = EditorSceneManager.OpenScene(FlightTestScene);
+            foreach (var g in scene.GetRootGameObjects())
+                if (g.GetComponentInChildren<FlightModel>(true) != null || g.name is "Simulation Session" or "XR Interaction Manager" || g.CompareTag("EditorOnly")) UnityEngine.Object.DestroyImmediate(g);
+            var jet = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
+            jet.transform.position = new Vector3(0, AeroSimVR.EditorTools.AeroSimJetTools.WheelClearance(jet), -50f);
+            AddSeatedPilot(jet);
+            EditorSceneManager.SaveScene(scene, RaptorFlightTestScene);
+        }
+
         /// <summary>
         /// Flat 12 km test field with a 3 km runway along +Z, the aircraft at the threshold and a seated pilot, plus
         /// speed-reference scenery (FlightTestEnvironment: field texture, trees, buildings, runway distance boards).
@@ -1110,8 +1262,11 @@ namespace AeroSimVR.Editor
                 Slab("Centreline " + i, new Vector3(0, 0.012f, -60f + i * 60f), new Vector3(0.6f, 0.005f, 24f), markMat).transform.SetParent(marks, true);
             FlightTestEnvironment.Build(RunwayLength * 0.5f, -100f, RunwayLength - 100f, groundMat);   // speed cues
             var aircraft = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
-            aircraft.transform.position = new Vector3(0, GearHeight + 0.01f, -50f);
+            aircraft.transform.position = new Vector3(0, AeroSimVR.EditorTools.AeroSimJetTools.WheelClearance(aircraft), -50f);
             AddSeatedPilot(aircraft);
+            var flyby = new GameObject("AI_Flyby").AddComponent<AeroSimVR.Audio.FlybyAircraft>();   // passing jet (ambience)
+            flyby.transform.position = flyby.startPoint;
+            flyby.engineLoop = AssetDatabase.LoadAssetAtPath<AudioClip>(ProjectSetup.Root + "/Audio/engine_idle.wav");
             EditorSceneManager.SaveScene(scene, FlightTestScene);
         }
 
@@ -1119,7 +1274,7 @@ namespace AeroSimVR.Editor
         /// Seats an XRI Starter Assets rig in the cockpit: parented to the aircraft so it travels with it,
         /// device tracking, locomotion off, camera height placed on the model's PilotEye. Mirrors the proof scene.
         /// </summary>
-        static void AddSeatedPilot(GameObject aircraft)
+        internal static void AddSeatedPilot(GameObject aircraft)
         {
             var rigSource = AssetDatabase.LoadAssetAtPath<GameObject>(ProjectSetup.Samples + "/Starter Assets/Prefabs/XR Origin (XR Rig).prefab")
                             ?? throw new InvalidOperationException("Import the XR Interaction Toolkit Starter Assets sample first (Package Manager > XR Interaction Toolkit > Samples).");
@@ -1144,7 +1299,7 @@ namespace AeroSimVR.Editor
             var character = rig.GetComponent<CharacterController>();
             if (character != null) character.enabled = false;
             var cam = origin.Camera;
-            cam.nearClipPlane = 0.05f;
+            cam.nearClipPlane = 0.1f;
             cam.farClipPlane = ViewDistance + 500f;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = SkyColour;          // matches the fog so the horizon blends

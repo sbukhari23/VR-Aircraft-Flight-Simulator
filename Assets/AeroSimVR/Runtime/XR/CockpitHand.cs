@@ -6,6 +6,8 @@ using UnityEngine.InputSystem.XR.Haptics;
 namespace AeroSimVR.XR
 {
     public enum Hand { Left, Right }
+    /// <summary>What a hand is doing: it decides what that controller's buttons mean (<see cref="ContextControls"/>).</summary>
+    public enum ControlContext { Free, Stick, Throttle }
 
     /// <summary>
     /// One tracked controller in the cockpit. Owns at most one CockpitGrabControl at a time (single lease).
@@ -29,7 +31,30 @@ namespace AeroSimVR.XR
         /// <summary>Grab control currently in reach of this free hand (highlighted, buzzes once on entry).</summary>
         public CockpitGrabControl HoverTarget { get; private set; }
 
-        InputAction grip, gripButton, tracked, trigger;
+        /// <summary>Switch the free fingertip would press now; the glove settles on it.</summary>
+        public CockpitPokeControl PokeTarget { get; private set; }
+        public PilotGlove Glove { get; internal set; }
+        public float GripValue { get; private set; }
+        public float TriggerValue { get; private set; }
+
+        /// <summary>Where the hand points. The runtime's pointing pose if it has one: the pose of the controller itself follows
+        /// the handle, which leans away from the direction of the fingers.</summary>
+        public Quaternion Aim
+        {
+            get
+            {
+                if (aim == null || aim.activeControl == null) return Pose.rotation;
+                var q = aim.ReadValue<Quaternion>();
+                if (q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w < 0.5f) return Pose.rotation;
+                return (Pose.parent != null ? Pose.parent.rotation : Quaternion.identity) * q;
+            }
+        }
+
+        /// <summary>The point that presses switches: the tip of the glove's index finger.</summary>
+        public Vector3 FingerTip => Glove != null ? Pose.position + Aim * PilotGlove.Tip(hand) : Pose.position;
+        public Ray AimRay => new(FingerTip, Aim * Vector3.forward);
+
+        InputAction grip, gripButton, tracked, trigger, aim;
         bool gripDown, triggerDown;
         float lostTimer;
         int generation;
@@ -49,11 +74,19 @@ namespace AeroSimVR.XR
             gripButton.AddBinding("<XRController>" + side + "/gripButton");
             tracked = new InputAction("Tracked " + hand, InputActionType.Button, "<XRController>" + side + "/isTracked");
             trigger = new InputAction("Trigger " + hand, InputActionType.Value, "<XRController>" + side + "/{Trigger}", expectedControlType: "Axis");
+            aim = new InputAction("Aim " + hand, InputActionType.Value, "<XRController>" + side + "/pointerRotation", expectedControlType: "Quaternion");
         }
 
-        void OnEnable() { hands.Add(this); grip.Enable(); gripButton.Enable(); tracked.Enable(); trigger.Enable(); }
-        void OnDisable() { hands.Remove(this); ReleaseHeld(); EndPoke(); grip.Disable(); gripButton.Disable(); tracked.Disable(); trigger.Disable(); }
-        void OnDestroy() { grip.Dispose(); gripButton.Dispose(); tracked.Dispose(); trigger.Dispose(); }
+        void OnEnable() { hands.Add(this); grip.Enable(); gripButton.Enable(); tracked.Enable(); trigger.Enable(); aim.Enable(); }
+        void OnDisable() { hands.Remove(this); ReleaseHeld(); EndPoke(); grip.Disable(); gripButton.Disable(); tracked.Disable(); trigger.Disable(); aim.Disable(); }
+        void OnDestroy() { grip.Dispose(); gripButton.Dispose(); tracked.Dispose(); trigger.Dispose(); aim.Dispose(); }
+
+        public ControlContext Context => Held is VirtualFlightStick ? ControlContext.Stick : Held is VirtualThrottle ? ControlContext.Throttle : ControlContext.Free;
+
+        public static CockpitHand Get(Hand h) { foreach (var x in hands) if (x.hand == h) return x; return null; }
+        public static ControlContext ContextOf(Hand h) { var x = Get(h); return x != null ? x.Context : ControlContext.Free; }
+        /// <summary>The hand holding the stick or the throttle; null when nobody does.</summary>
+        public static CockpitHand Holding(ControlContext c) { foreach (var x in hands) if (x.Context == c) return x; return null; }
 
         /// <summary>True when this hand's trigger is being used on a cockpit switch (so it is not a brake input).</summary>
         public static bool IsPoking(Hand h)
@@ -66,7 +99,7 @@ namespace AeroSimVR.XR
         public bool TryPoke()
         {
             if (Poking != null || Held != null || !Tracked) return false;
-            var c = CockpitPokeControl.FindNearest(Pose.position);
+            var c = CockpitPokeControl.FindNearest(FingerTip, PokeTarget);
             if (c == null) return false;
             Poking = c; c.Press(this);
             return true;
@@ -119,7 +152,8 @@ namespace AeroSimVR.XR
                 var d = XrDevice();
                 Debug.Log($"[AeroSim] Hand {hand} grip={grip.activeControl?.path ?? "none"} gripBtn={gripButton.activeControl?.path ?? "none"} " +
                           $"tracked={tracked.activeControl?.path ?? "none"}:{tracked.IsPressed()} xr={(d.isValid ? d.name : "none")} " +
-                          $"xrTracked={xrTracked}({xrKnown}) isGrip={isGrip:0.00} xrGrip={xrGrip:0.00} pose={Pose.position}");
+                          $"xrTracked={xrTracked}({xrKnown}) isGrip={isGrip:0.00} xrGrip={xrGrip:0.00} pose={Pose.position} " +
+                          $"aim={(aim.activeControl != null ? "yes" : "no")} lean={Quaternion.Angle(Aim, Pose.rotation):0}");
             }
             if (!gripDown && g >= gripPress)
             {
@@ -131,6 +165,8 @@ namespace AeroSimVR.XR
             if (Held != null && Tracked) Held.HoldUpdate(this, Time.deltaTime);
             UpdateHover();
             float t = trigger.ReadValue<float>();
+            GripValue = g; TriggerValue = t;
+            UpdatePokeTarget();
             if (!triggerDown && t >= gripPress) { triggerDown = true; TryPoke(); }
             else if (triggerDown && t <= gripRelease) { triggerDown = false; EndPoke(); }
             if (Poking != null) Poking.HoldUpdate(this, Time.deltaTime);
@@ -153,6 +189,15 @@ namespace AeroSimVR.XR
             if (HoverTarget != null && !HoverTarget.IsHeld && !AnyOtherHandHovers(HoverTarget)) HoverTarget.SetHovered(false);
             HoverTarget = target;
             if (target != null) { target.SetHovered(true); Pulse(0.15f, 0.02f); }
+        }
+
+        /// <summary>Follows the switch under the fingertip, with a tick when the finger settles on another one.</summary>
+        public void UpdatePokeTarget()
+        {
+            var next = Held != null || !Tracked ? null : Poking != null ? Poking : CockpitPokeControl.FindNearest(FingerTip, PokeTarget);
+            if (next == PokeTarget) return;
+            PokeTarget = next;
+            if (next != null && Poking == null) Pulse(0.12f, 0.015f);
         }
 
         bool AnyOtherHandHovers(CockpitGrabControl c)

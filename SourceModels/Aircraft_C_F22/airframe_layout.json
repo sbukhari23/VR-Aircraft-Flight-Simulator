@@ -1,0 +1,59 @@
+{
+ "note": "Blender coords; Unity aircraft-local = (-x, z, -y)",
+ "length": 18.92,
+ "span": 13.56,
+ "wing_inboard_area": 12.71,
+ "wing_outboard_area": 7.53,
+ "stab_area": 5.9,
+ "fin_area": 7.99,
+ "inboard_mean": [
+  3.225,
+  9.457934347620178,
+  15.37133951743194
+ ],
+ "outboard_mean": [
+  5.54,
+  11.542369710169677,
+  14.580354385203979
+ ],
+ "nozzle": [
+  0.715,
+  8.27,
+  -0.11
+ ],
+ "sill_delta_vs_aircraft1": 0.0,
+ "tris": {
+  "Aileron_L": 116,
+  "Aileron_R": 116,
+  "BayDoor_LI": 36,
+  "BayDoor_LO": 36,
+  "BayDoor_RI": 36,
+  "BayDoor_RO": 36,
+  "Flap_L": 116,
+  "Flap_R": 116,
+  "Gear_Main_L": 336,
+  "Gear_Main_R": 336,
+  "Gear_Nose": 364,
+  "Ground_Tarmac": 2,
+  "Jet_Canopy": 5176,
+  "Jet_Fin_L": 262,
+  "Jet_Fin_R": 262,
+  "Jet_Fuselage": 2944,
+  "Jet_Nose": 646,
+  "Jet_Tail": 678,
+  "Jet_Wing_L": 186,
+  "Jet_Wing_R": 186,
+  "Nozzle_L": 116,
+  "Nozzle_R": 116,
+  "Rudder_L": 116,
+  "Rudder_R": 116,
+  "SideBayDoor_L": 28,
+  "SideBayDoor_R": 28,
+  "Stabilator_L": 224,
+  "Stabilator_R": 224,
+  "WingFold_L": 224,
+  "WingFold_R": 224
+ },
+ "total_tris": 13402,
+ "deleted_top_faces": 56
+}

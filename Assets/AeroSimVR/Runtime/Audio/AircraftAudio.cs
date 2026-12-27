@@ -27,9 +27,9 @@ namespace AeroSimVR.Audio
 
         [Header("Mix")]
         public AudioMixerGroup output;
-        [Range(0, 1)] public float apuVolume = 0.6f;
-        [Range(0, 1)] public float engineVolume = 0.9f;
-        [Range(0, 1)] public float afterburnerVolume = 0.8f;
+        [Range(0, 1)] public float apuVolume = 0.5f;
+        [Range(0, 1)] public float engineVolume = 0.8f;
+        [Range(0, 1)] public float afterburnerVolume = 0.7f;
         [Tooltip("Pitch at zero spool, at idle and at full power (used when no high loop is assigned).")]
         public Vector3 enginePitch = new Vector3(0.55f, 1f, 1.6f);
         [Tooltip("Volume/pitch smoothing time, seconds.")]
@@ -51,7 +51,7 @@ namespace AeroSimVR.Audio
         {
             public AudioSource start, idle, high, ab, oneShot;
             public EngineState last = EngineState.Off;
-            public float startTimer = -1f;
+            public float startTimer = -1f, startLevel;
         }
 
         void Awake()
@@ -96,6 +96,7 @@ namespace AeroSimVR.Audio
             s.minDistance = minDistance;
             s.maxDistance = maxDistance;
             s.outputAudioMixerGroup = output;
+            CabinAcoustics.Muffle(s);
             if (loop && clip != null) s.time = Random.Range(0f, clip.length * 0.9f); // de-phase the two engines
             return s;
         }
@@ -103,15 +104,16 @@ namespace AeroSimVR.Audio
         void Update()
         {
             float k = 1f - Mathf.Exp(-Time.deltaTime / Mathf.Max(smoothing, 0.01f));
-            UpdateApu(k);
+            CabinAcoustics.Step(systems != null && systems.CabinOpen, Time.deltaTime);
             float idleSpool = flight.config != null ? flight.config.idleSpool : 0.12f;
+            UpdateApu(k);
             for (int i = 0; i < voices.Length; i++) UpdateEngine(voices[i], flight.engines[i], idleSpool, k);
         }
 
         void UpdateApu(float k)
         {
             float spool = systems != null ? systems.ApuSpool : 0f;
-            Drive(apu, spool * apuVolume, Mathf.Lerp(0.5f, 1f, spool), k);
+            Drive(apu, spool * apuVolume * CabinAcoustics.Outside, Mathf.Lerp(0.5f, 1f, spool), k);
         }
 
         void UpdateEngine(EngineVoice v, EngineModel e, float idleSpool, float k)
@@ -121,13 +123,13 @@ namespace AeroSimVR.Audio
             {
                 if (state == EngineState.Starting && engineStart != null)
                 {
-                    v.start.time = 0f; v.start.volume = engineVolume; v.start.pitch = 1f; v.start.Play();
+                    v.start.time = 0f; v.startLevel = 1f; v.start.pitch = 1f; v.start.Play();
                     v.startTimer = 0f;
                 }
                 if ((state == EngineState.ShuttingDown || state == EngineState.Failed) && v.last != EngineState.Off)
                 {
                     FadeStart(v);
-                    if (engineShutdown != null) v.oneShot.PlayOneShot(engineShutdown, engineVolume);
+                    if (engineShutdown != null) { v.oneShot.volume = CabinAcoustics.Outside; v.oneShot.PlayOneShot(engineShutdown, engineVolume); }
                 }
                 v.last = state;
             }
@@ -138,15 +140,16 @@ namespace AeroSimVR.Audio
                 v.startTimer += Time.deltaTime;
                 bool done = engineStartMaxSeconds > 0f && v.startTimer > engineStartMaxSeconds;
                 bool running = state == EngineState.Running && v.startTimer > 2f;
-                if (done || running) v.start.volume = Mathf.MoveTowards(v.start.volume, 0f, Time.deltaTime / 1.5f);
-                if (v.start.volume <= 0.001f) FadeStart(v);
+                if (done || running) v.startLevel = Mathf.MoveTowards(v.startLevel, 0f, Time.deltaTime / 1.5f);
+                v.start.volume = v.startLevel * engineVolume * CabinAcoustics.Outside;
+                if (v.startLevel <= 0.001f) FadeStart(v);
             }
 
             float spool = e.Spool;
             float toIdle = Mathf.Clamp01(spool / Mathf.Max(idleSpool, 1e-3f));          // 0..1 during start
             float power = Mathf.Clamp01((spool - idleSpool) / Mathf.Max(1f - idleSpool, 1e-3f)); // 0..1 idle->full
             // While the start clip is audible keep the idle loop under it.
-            float startDuck = v.start.isPlaying ? 1f - v.start.volume / Mathf.Max(engineVolume, 1e-3f) : 1f;
+            float startDuck = (v.start.isPlaying ? 1f - v.startLevel : 1f) * CabinAcoustics.Outside;
 
             float idleVol, idlePitch;
             if (engineHighLoop != null)
@@ -161,7 +164,7 @@ namespace AeroSimVR.Audio
                 idlePitch = spool <= idleSpool ? Mathf.Lerp(enginePitch.x, enginePitch.y, toIdle) : Mathf.Lerp(enginePitch.y, enginePitch.z, power);
             }
             Drive(v.idle, idleVol * startDuck, idlePitch, k);
-            Drive(v.ab, e.Afterburner ? afterburnerVolume : 0f, 1f, k);
+            Drive(v.ab, e.Afterburner ? afterburnerVolume * CabinAcoustics.Outside : 0f, 1f, k);
         }
 
         static void FadeStart(EngineVoice v) { v.start.Stop(); v.startTimer = -1f; }
