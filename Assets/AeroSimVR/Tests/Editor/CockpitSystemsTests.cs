@@ -413,6 +413,22 @@ namespace AeroSimVR.Tests
             finally { Object.DestroyImmediate(jet); }
         }
 
+        /// <summary>User, 2026-12-27: "misaligned a bit". The layout settles to where the pilot sits, but never follows a glance.</summary>
+        [Test]
+        public void HudSettlesToTheSeatedHeadButDoesNotFollowIt()
+        {
+            var hud = aircraft.GetComponentInChildren<HudRenderer>(); var sits = new Vector3(0.03f, -0.02f, 0.01f); const float dt = 1f / 72f;
+            for (float t = 0f; t < 1f; t += dt) hud.Settle(sits, dt);
+            Assert.That(hud.Settled.magnitude, Is.LessThan(0.005f), "a short lean moves nothing");
+            for (float t = 0f; t < 20f; t += dt) hud.Settle(sits, dt);
+            Assert.That((hud.Settled - sits).magnitude, Is.LessThan(0.004f), "centred for the way this pilot sits");
+            Vector3 before = hud.Settled;
+            for (float t = 0f; t < 20f; t += dt) hud.Settle(sits + new Vector3(Mathf.Sin(t * 1.5f) * 0.06f, 0f, 0f), dt);
+            Assert.That((hud.Settled - before).magnitude, Is.LessThan(0.015f), "a moving head does not drag the numbers along");
+            for (float t = 0f; t < 20f; t += dt) hud.Settle(new Vector3(0.3f, 0f, 0f), dt);
+            Assert.That((hud.Settled - before).magnitude, Is.LessThan(0.015f), "leaning out to look around does not count");
+        }
+
         [Test]
         public void HudSymbologyIsOnlyVisibleThroughTheGlass()
         {
@@ -425,7 +441,7 @@ namespace AeroSimVR.Tests
             Assert.That(hud.windowHalfExtents.y, Is.EqualTo(0.125f).Within(0.005f), "window = measured glass height");
             Assert.That(hud.halfExtents.x, Is.LessThan(hud.windowHalfExtents.x - 0.02f), "glass-fixed layout inside the glass (both eyes)");
             Assert.That(hud.halfExtents.y, Is.LessThan(hud.windowHalfExtents.y), "glass-fixed layout inside the glass");
-            Assert.That(hud.speedText.fontSharedMaterial.shader.name, Does.Contain("Overlay"), "HUD text drawn on top (ZTest Always)");
+            Assert.That(hud.speedText.fontSharedMaterial.shader.name, Is.EqualTo("AeroSim/HudText"), "HUD text drawn on top and cut at the edge of the glass");
             var head = new GameObject("TestHead").transform;
             try
             {
@@ -443,12 +459,12 @@ namespace AeroSimVR.Tests
                             "a sight line through the glass centre");
                 Assert.That(hud.ThroughWindow(head.position, head.position + (hud.transform.position + hud.transform.up * 0.15f - head.position) * 60f), Is.False,
                             "a sight line above the glass misses the window");
-                // Leaning 6 cm right slides the (near) glass left across the (far) symbology: the altitude readout at
-                // the right edge is cropped by the frame, the airspeed on the left stays visible.
+                // Leaning 6 cm right slides the (near) glass left across the (far) symbology: the altitude readout at the right edge is
+                // cropped by the frame. It must not switch off whole (user, 2026-12-27): the shader cuts it, so it stays enabled.
                 head.position += hud.transform.right * 0.06f;
                 hud.Render();
-                Assert.That(hud.altitudeText.enabled, Is.False, "altitude cropped at the right frame when leaning right");
-                Assert.That(hud.speedText.enabled, Is.True, "airspeed still seen through the glass");
+                Assert.That(hud.InsideWindow(hud.altitudeText), Is.False, "altitude partly behind the right frame when leaning right");
+                Assert.That(hud.altitudeText.enabled && hud.speedText.enabled, Is.True, "a half covered number is cut, not switched off");
             }
             finally { hud.eye = null; Object.DestroyImmediate(head.gameObject); }
         }

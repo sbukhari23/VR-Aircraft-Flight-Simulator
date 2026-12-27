@@ -104,7 +104,7 @@ namespace AeroSimVR.EditorTools
             var problems = new List<string>();
             void Check(bool condition, string what) { sb.AppendLine((condition ? "  ok   " : "  FAIL ") + what); if (!condition) problems.Add(what); }
 
-            Check(Shader.Find("AeroSim/HudOverlay") != null, "HUD overlay shader");
+            Check(Shader.Find("AeroSim/HudOverlay") != null && Shader.Find("AeroSim/HudText") != null, "HUD shaders");
             Check(Shader.Find("TextMeshPro/Mobile/Distance Field Overlay") != null, "TextMesh Pro overlay shader (TMP Essentials)");
             Check(Shader.Find("Universal Render Pipeline/Lit") != null, "URP Lit shader");
             var prefab = FindJetPrefab(name);

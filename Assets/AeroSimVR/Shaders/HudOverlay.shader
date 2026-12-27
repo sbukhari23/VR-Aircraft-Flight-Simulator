@@ -32,14 +32,7 @@ Shader "AeroSim/HudOverlay"
                 half4 _BaseColor;
             CBUFFER_END
 
-            // Combiner window (world space): centre (w = 1 enables the clip), right axis (w = half width),
-            // up axis (w = half height).
-            float4 _AeroHudWinCentre;
-            float4 _AeroHudWinRight;
-            float4 _AeroHudWinUp;
-            // glass outline (symmetric, convex): outward normal (|x|, y) and distance of each edge; count 0 = plain rectangle
-            float4 _AeroHudWinEdge[16];
-            float _AeroHudWinEdges;
+            #include "AeroHudWindow.hlsl"
 
             struct Attributes
             {
@@ -67,23 +60,7 @@ Shader "AeroSim/HudOverlay"
             half4 frag (Varyings i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-                if (_AeroHudWinCentre.w > 0.5)
-                {
-                    float3 cam = GetCameraPositionWS();
-                    float3 d = i.positionWS - cam;
-                    float3 n = cross(_AeroHudWinRight.xyz, _AeroHudWinUp.xyz);
-                    float denom = dot(d, n);
-                    float t = dot(_AeroHudWinCentre.xyz - cam, n) / (abs(denom) > 1e-6 ? denom : 1e-6);
-                    float3 l = cam + d * t - _AeroHudWinCentre.xyz;
-                    float2 q = float2(abs(dot(l, _AeroHudWinRight.xyz)), dot(l, _AeroHudWinUp.xyz));
-                    float inside = min(_AeroHudWinRight.w - q.x, _AeroHudWinUp.w - abs(q.y));
-                    if (_AeroHudWinEdges > 0.5)
-                    {
-                        inside = 1.0;
-                        for (int e = 0; e < 16; e++) inside = min(inside, _AeroHudWinEdge[e].z - dot(q, _AeroHudWinEdge[e].xy));
-                    }
-                    clip(t > 0.0 && t < 1.0 ? inside : -1.0);
-                }
+                AeroHudClip(i.positionWS);
                 return _BaseColor;
             }
             ENDHLSL

@@ -552,6 +552,16 @@ namespace AeroSimVR.Editor
             return m;
         }
 
+        /// <summary>The same letters for the HUD itself, cut at the edge of the combiner glass (2026-12-27). Everything else that is
+        /// drawn on top (visor, boards, radio) keeps <see cref="HudTextMaterial"/>, which knows no glass.</summary>
+        static Material HudGlassTextMaterial()
+        {
+            const string path = ProjectSetup.Root + "/Materials/HUD_TextGlass.mat"; var m = AssetDatabase.LoadAssetAtPath<Material>(path); var shader = Shader.Find("AeroSim/HudText") ?? throw new InvalidOperationException("AeroSim/HudText shader missing");
+            if (m == null) { m = new Material(TMPro.TMP_Settings.defaultFontAsset.material) { name = "HUD_TextGlass" }; AssetDatabase.CreateAsset(m, path); }
+            m.shader = shader; m.renderQueue = 4001; EditorUtility.SetDirty(m);
+            return m;
+        }
+
         /// <summary>Half size of a mesh's vertices in another transform's local XY (the HUD glass in the HUD frame).</summary>
         static Vector2 MeasureHalfExtents(Transform part, Transform frame, Vector2 fallback)
         {
@@ -1058,11 +1068,11 @@ namespace AeroSimVR.Editor
             hud.infoText = Text(hudGo.transform, "HUD_Info", new Vector3(-edge + ht * K(0.0225f), -hx.y * 0.14f - ht * K(0.015f), z), Quaternion.identity, ht * K(0.05f), TMPro.TextAlignmentOptions.TopLeft, green, new Vector2(ht * K(0.045f), ht * K(0.03f)));
             hud.configText = Text(hudGo.transform, "HUD_Config", new Vector3(edge - ht * K(0.0225f), -hx.y * 0.14f - ht * K(0.015f), z), Quaternion.identity, ht * K(0.05f), TMPro.TextAlignmentOptions.TopRight, green, new Vector2(ht * K(0.045f), ht * K(0.03f)));
             hud.warningText = Text(hudGo.transform, "HUD_Warning", new Vector3(0f, -hx.y * 0.42f, z), Quaternion.identity, ht * K(0.07f), TMPro.TextAlignmentOptions.Center, green, new Vector2(ht * K(0.05f), ht * K(0.012f)));
-            hud.ladderLabels = Enumerable.Range(0, 8).Select(i => (TMPro.TMP_Text)Text(hudGo.transform, "HUD_Ladder" + i, new Vector3(0, 0, z), Quaternion.identity, ht * K(0.04f), TMPro.TextAlignmentOptions.Left, green, new Vector2(ht * K(0.012f), ht * K(0.006f)))).ToArray();
+            hud.ladderLabels = Enumerable.Range(0, 12).Select(i => (TMPro.TMP_Text)Text(hudGo.transform, "HUD_Ladder" + i, new Vector3(0, 0, z), Quaternion.identity, ht * K(0.04f), TMPro.TextAlignmentOptions.Left, green, new Vector2(ht * K(0.012f), ht * K(0.006f)))).ToArray();
             hud.headingLabels = Enumerable.Range(0, 5).Select(i => (TMPro.TMP_Text)Text(hudGo.transform, "HUD_Hdg" + i, new Vector3(0, 0, z), Quaternion.identity, ht * K(0.04f), TMPro.TextAlignmentOptions.Bottom, green, new Vector2(ht * K(0.012f), ht * K(0.006f)))).ToArray();
             hud.statusText = Text(hudGo.transform, "HUD_Status", new Vector3(0f, -hx.y * 0.9f, z), Quaternion.identity, ht * K(0.05f), TMPro.TextAlignmentOptions.Center, green, new Vector2(ht * K(0.07f), ht * K(0.01f)));
             hud.cueText = Text(hudGo.transform, "HUD_Cue", new Vector3(0f, -hx.y * 0.72f, z), Quaternion.identity, ht * K(0.05f), TMPro.TextAlignmentOptions.Center, green, new Vector2(ht * K(0.09f), ht * K(0.01f)));
-            var hudText = HudTextMaterial();
+            var hudText = HudGlassTextMaterial();
             foreach (var t in hudGo.GetComponentsInChildren<TMPro.TMP_Text>(true)) t.fontSharedMaterial = hudText;
 
             // All screens are GlassDisplay pages on both jets since 2026-12-25 (the first jet had two text pages before).

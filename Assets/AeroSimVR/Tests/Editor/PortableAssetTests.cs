@@ -175,7 +175,7 @@ namespace AeroSimVR.Tests
             Assert.That(paths, Does.Contain($"Assets/AeroSimVR/Prefabs/Aircraft/{jet}.prefab"));
             Assert.That(paths, Does.Contain("Assets/AeroSimVR/Runtime/AeroSimVR.Runtime.asmdef"));
             Assert.That(paths, Does.Contain("Assets/AeroSimVR/Editor/Portable/AeroSimJetTools.cs"));
-            Assert.That(paths, Does.Contain("Assets/AeroSimVR/Shaders/HudOverlay.shader"));
+            Assert.That(paths, Does.Contain("Assets/AeroSimVR/Shaders/HudOverlay.shader").And.Contain("Assets/AeroSimVR/Shaders/HudText.shader"));
             Assert.That(paths.Any(p => p.EndsWith("LiberationSans SDF.asset")), "TMP font it uses");
             Assert.That(paths.Where(p => p.EndsWith(".cs")).All(p => p.Contains("/Runtime/") || p.Contains("/Editor/Portable/")), "only runtime and portable scripts");
             Assert.That(paths.Any(p => p.Contains("/Scenes/") || p.Contains("/Tests/") || p.Contains("FA18_VisualReview")), Is.False);
