@@ -33,6 +33,7 @@ namespace AeroSimVR.XR
             // Move the origin once; the runtime continues to own the tracked camera pose.
             origin.MatchOriginUpCameraForward(eyeAnchor.up, eyeAnchor.forward);
             origin.MoveCameraToWorldLocation(eyeAnchor.position + eyeAnchor.up * heightAdjustment);
+            foreach (var h in CockpitHand.All) if (h.Held != null) h.Held.Rebase(h);      // the hands moved with the rig: a held throttle must not
             RecenterCount++;
         }
     }

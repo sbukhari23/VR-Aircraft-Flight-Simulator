@@ -17,7 +17,7 @@ namespace AeroSimVR.XR
         [Tooltip("Text material that draws over the cockpit.")] public Material textMaterial;
         [Tooltip("Seconds the button list stays after a control is grabbed.")] [Min(1)] public float listSeconds = 7f;
 
-        sealed class Side { public Hand hand; public TextMeshPro text; public ControlContext context; public float left; public bool ground; }
+        sealed class Side { public Hand hand; public TextMeshPro text; public ControlContext context; public float left; public bool ground, latched; }
         readonly Side[] sides = { new() { hand = Hand.Left }, new() { hand = Hand.Right } };
         FlightModel flight; AircraftSystems systems; WeaponSystem weapons; Mission.SessionControls session;
 
@@ -46,9 +46,14 @@ namespace AeroSimVR.XR
         string Text(Side s, CockpitHand hand, float dt)
         {
             bool ground = flight == null || flight.State.onGround;
-            if (s.context != hand.Context || (s.ground != ground && hand.Context == ControlContext.Throttle)) { s.context = hand.Context; s.ground = ground; s.left = listSeconds; }
+            if (s.context != hand.Context || s.latched != hand.Latched || (s.ground != ground && hand.Context == ControlContext.Throttle)) { s.context = hand.Context; s.latched = hand.Latched; s.ground = ground; s.left = listSeconds; }
             s.left -= dt;
-            if (hand.Context != ControlContext.Free) return s.left > 0f ? Describe(hand.Context, s.hand, ground, weapons != null) : null;
+            if (hand.Context != ControlContext.Free)
+            {
+                string grip = hand.Latched ? "GRIP  let go" : "TAP GRIP  keep hold";
+                if (hand.Latched && session != null && session.OfferClimbOut) { s.left = 1f; return grip; }      // the hand must be free to climb out
+                return s.left > 0f ? Describe(hand.Context, s.hand, ground, weapons != null) + "\n" + grip : null;
+            }
             var c = hand.Poking != null ? hand.Poking : hand.PokeTarget;
             return c != null ? Name(c, systems) : Prompt(s, hand);
         }

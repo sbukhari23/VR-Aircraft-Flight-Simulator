@@ -82,7 +82,7 @@ namespace FlightSim.Walkthrough
                 new WalkthroughGuide.Step
                 {
                     title = "Ready to taxi",
-                    body = "The jet is ready. Grab the throttle with your LEFT hand (hold the GRIP button) and push it gently forward to start rolling.",
+                    body = "The jet is ready. Grab the throttle with your LEFT hand (hold the GRIP button, or tap it once to keep hold) and push it gently forward to start rolling.",
                     hint = "The walkthrough ends when the jet starts moving. Enjoy the flight!",
                     target = () => Control("ThrottleControl"), beaconHeight = 0.1f, beaconSize = 0.12f,
                     isDone = () => Flight != null && Flight.State.groundSpeed > 1f,

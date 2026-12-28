@@ -39,9 +39,9 @@ namespace AeroSimVR.Avionics
         public Transform windowFrame;
         [Tooltip("Optional: right half of the glass outline in windowFrame's XY, from the foot up to the top centre (convex, at most 16 points). Empty = rectangle.")]
         public Vector2[] windowOutline = System.Array.Empty<Vector2>();
-        [Tooltip("Collimation: symbols that lie on something outside (horizon, ladder, flight path, gun cross, targets) are placed at this " +
-                 "distance (m) from the head in their true direction. Numbers, boxes and the heading tape are drawn on the glass itself: " +
-                 "at a distance the two eyes see them at different places of the near glass. 0 draws everything on the glass plane.")]
+        [Tooltip("Collimation: every symbol is placed at this distance (m) from the head, so the display floats out over the horizon. " +
+                 "Horizon, ladder, flight path, gun cross and targets lie in their true direction; numbers, boxes and the heading tape are " +
+                 "centred on the glass as seen from the middle between the eyes. 0 draws everything on the glass plane.")]
         [Min(0)] public float collimationDistance = 40f;
         [Min(0.0001f)] public float lineWidth = 0.0007f;
         [Tooltip("Size of the symbols (not of the layout): 1 = the size made for the first, 25 cm wide glass.")] [Range(0.5f, 2f)] public float symbolScale = 1f;
@@ -72,9 +72,10 @@ namespace AeroSimVR.Avionics
         readonly List<int> tris = new(1536);
         float nextText;
         int ladderUsed, headingUsed;
-        readonly List<bool> onGlass = new(1024); bool painting;      // drawn on the glass, not at a distance
         TMP_Text[] fixedTexts;
-        Vector3 eyeNow;          // live head: the symbols that lie on something outside are placed from here
+        Vector3[] fixedGlassPos, fixedGlassScale;      // where the import put them on the glass, moved in as far as both eyes need
+        Vector3 eyeNow;          // the middle between the eyes, now: every symbol is laid out and placed from here, without delay
+        const float BothEyes = 0.042f;                 // half the distance between the eyes and 1 cm to spare
         AircraftDamage damage;
 
         public Vector3 LayoutEye => eyeNow;
@@ -140,7 +141,8 @@ namespace AeroSimVR.Avionics
 
         /// <summary>True if every corner of the label's text, seen from the head centre, lies inside the glass window.
         /// Only a question: the text shader cuts what lies outside.</summary>
-        public bool InsideWindow(TMP_Text t)
+        public bool InsideWindow(TMP_Text t) => InsideWindow(t, eyeNow);
+        public bool InsideWindow(TMP_Text t, Vector3 from)
         {
             if (t == null || !WindowActive) return true;
             // textBounds is only valid once the text has been generated while enabled (a never-shown label reports
@@ -156,7 +158,7 @@ namespace AeroSimVR.Avionics
             for (int k = 0; k < 4; k++)
             {
                 Vector3 corner = t.transform.TransformPoint(b.center + new Vector3((k & 1) == 0 ? -ext.x : ext.x, (k & 2) == 0 ? -ext.y : ext.y, 0f));
-                if (!ThroughWindow(eyeNow, corner)) return false;
+                if (!ThroughWindow(from, corner)) return false;
             }
             return true;
         }
@@ -199,18 +201,23 @@ namespace AeroSimVR.Avionics
         public void Render()
         {
             EnsureMesh();
-            verts.Clear(); tris.Clear(); onGlass.Clear(); painting = false;
+            verts.Clear(); tris.Clear();
             bool on = Seen && flight != null;
             if (!on) SetTextVisible(false);
             eyeNow = EyePosition();
             PublishWindow();
-            fixedTexts ??= new[] { speedText, altitudeText, headingText, infoText, configText, warningText, weaponText, cueText };
+            CacheFixedTexts();
             if (on)
             {
                 Draw(flight.State, eyeNow);
                 foreach (var s in symbology) if (s != null) s.DrawHud(this, eyeNow);
             }
-            if (collimationDistance > 0f) for (int i = 0; i < verts.Count; i++) if (!onGlass[i]) verts[i] = Far(verts[i], out _);
+            if (collimationDistance > 0f)
+            {
+                for (int i = 0; i < verts.Count; i++) verts[i] = Far(verts[i], out _);
+                for (int i = 0; i < fixedTexts.Length; i++)
+                    if (fixedTexts[i] != null) { var r = fixedTexts[i].transform; r.localPosition = Far(fixedGlassPos[i], out float k); r.localScale = fixedGlassScale[i] * k; }
+            }
             if (on) foreach (var t in fixedTexts) Show(t, true);        // the shader cuts them at the edge of the glass
             mesh.Clear();
             mesh.SetVertices(verts);
@@ -280,7 +287,7 @@ namespace AeroSimVR.Avionics
 
             // Heading tape (non-conformal), top of the glass.
             float yTop = halfExtents.y * headingTapeHeight, perDeg = 0.0028f * k1;
-            headingUsed = 0; painting = true;
+            headingUsed = 0;
             float hdg = s.headingDegrees;
             for (int k = -15; k <= 15; k++)
             {
@@ -296,10 +303,9 @@ namespace AeroSimVR.Avionics
             Seg(new Vector2(0, yTop - 0.0065f * k1), new Vector2(0.0015f * k1, yTop - 0.0085f * k1));
 
             // Airspeed (left) and altitude (right) boxes.
-            float wide = k1 * Mathf.Lerp(1f, textScale, 0.5f), high = k1 * Mathf.Lerp(1f, textScale, 0.8f);     // the first boxes had room to spare
+            float wide = BoxWide, high = k1 * Mathf.Lerp(1f, textScale, 0.8f);
             Box(BoxCentre(speedText, -1f), new Vector2(0.0125f * wide, 0.0045f * high));
             Box(BoxCentre(altitudeText, 1f), new Vector2(0.0145f * wide, 0.0045f * high));
-            painting = false;
 
             if (Time.unscaledTime >= nextText || !Application.isPlaying)
             {
@@ -333,8 +339,30 @@ namespace AeroSimVR.Avionics
             return transform.InverseTransformPoint(eyeNow + d / len * collimationDistance);
         }
 
+        /// <summary>
+        /// Remembers where the fixed texts belong on the glass. What floats at a distance passes the near glass at another place for each
+        /// eye (3 cm to either side of the middle), so a box close to the frame was cut for one eye and whole for the other: the display
+        /// looked as if it was aligned for one eye only (user, 2026-12-28). The two sides move in until each eye sees its box whole.
+        /// </summary>
+        void CacheFixedTexts()
+        {
+            if (fixedTexts != null) return;
+            fixedTexts = new[] { speedText, altitudeText, headingText, infoText, configText, warningText, weaponText, cueText };
+            fixedGlassPos = System.Array.ConvertAll(fixedTexts, t => t != null ? t.transform.localPosition : Vector3.zero);
+            fixedGlassScale = System.Array.ConvertAll(fixedTexts, t => t != null ? t.transform.localScale : Vector3.one);
+            if (!WindowActive || eyeFallback == null || altitudeText == null) return;
+            Vector3 live = eyeNow; eyeNow = eyeFallback.position;
+            Vector3 box = fixedGlassPos[1] + new Vector3(0.0145f * BoxWide, 0f, 0f); float move = 0f;
+            for (; move < 0.04f; move += 0.001f) if (ThroughWindow(eyeNow + transform.right * BothEyes, transform.TransformPoint(Far(box - new Vector3(move, 0f, 0f), out _)))) break;
+            eyeNow = live;
+            foreach (int i in new[] { 0, 1, 3, 4 }) fixedGlassPos[i].x -= Mathf.Sign(fixedGlassPos[i].x) * move;
+            if (move > 0.005f) fixedGlassPos[5].y = Mathf.Lerp(fixedGlassPos[5].y, fixedGlassPos[7].y, 0.52f);     // the lists now reach under the warning: it gets the free line below them
+        }
+
+        float BoxWide => symbolScale * Mathf.Lerp(1f, textScale, 0.5f);       // the first boxes had room to spare
+
         /// <summary>Where a boxed number stands on the glass.</summary>
-        Vector2 BoxCentre(TMP_Text t, float side) => t != null ? (Vector2)t.transform.localPosition : new Vector2(side * halfExtents.x * 0.78f, 0f);
+        Vector2 BoxCentre(TMP_Text t, float side) => t != null ? (Vector2)fixedGlassPos[side < 0f ? 0 : 1] : new Vector2(side * halfExtents.x * 0.78f, 0f);
 
         static Vector2 Perp(Vector2 d) { d.Normalize(); return new Vector2(-d.y, d.x); }
 
@@ -348,7 +376,7 @@ namespace AeroSimVR.Avionics
             if (Mathf.Abs(pos.x) > lim.x || Mathf.Abs(pos.y) > lim.y) return;
             var l = pool[used++];
             var glassPos = new Vector3(pos.x, pos.y, -0.0005f);
-            if (collimationDistance > 0f && !painting) { l.rectTransform.localPosition = Far(glassPos, out float k); l.rectTransform.localScale = Vector3.one * k; }
+            if (collimationDistance > 0f) { l.rectTransform.localPosition = Far(glassPos, out float k); l.rectTransform.localScale = Vector3.one * k; }
             else { l.rectTransform.localPosition = glassPos; l.rectTransform.localScale = Vector3.one; }
             if (l.text != text) l.text = text;
             Show(l, true);
@@ -408,7 +436,6 @@ namespace AeroSimVR.Avionics
             verts.Add(new Vector3(a.x + n.x, a.y + n.y, z));
             verts.Add(new Vector3(b.x + n.x, b.y + n.y, z));
             verts.Add(new Vector3(b.x - n.x, b.y - n.y, z));
-            for (int k = 0; k < 4; k++) onGlass.Add(painting);
             tris.Add(i); tris.Add(i + 1); tris.Add(i + 2);
             tris.Add(i); tris.Add(i + 2); tris.Add(i + 3);
         }

@@ -355,16 +355,14 @@ namespace AeroSimVR.Tests
         [Test]
         public void HudTextStaysFixedAtInfinityWhenTheHeadMoves()
         {
-            // 2026-11-25d: airspeed/altitude text and boxes followed the head (they were pushed out along the live
-            // head→glass line). Now every symbol keeps its design-eye direction, placed from the live head.
+            // 2026-12-28 (user): "it needs to be in the horizon", and aligned for both eyes: everything floats at a distance, laid out from
+            // the middle between the eyes without delay.
             var sys = aircraft.GetComponent<AircraftSystems>();
             sys.SetSwitch(SwitchFunction.Battery, 1); sys.SetSwitch(SwitchFunction.HudPower, 1);
             var hud = aircraft.GetComponentInChildren<HudRenderer>();
             var head = new GameObject("TestHead").transform;
             try
             {
-                // 2026-12-10b: the design eye is the seat eye by default (it used to follow the head over 2 s, so the
-                // text and boxes slid after a lean or a forward/back move).
                 hud.eye = head;
                 head.position = hud.eyeFallback.position;
                 hud.Render();
@@ -375,15 +373,12 @@ namespace AeroSimVR.Tests
                     // things outside keep their direction ...
                     var mesh = hud.GetComponent<MeshFilter>().sharedMesh; var far = mesh.vertices.Select(v => hud.transform.TransformPoint(v) - head.position).Where(d => d.magnitude > 20f).ToArray();
                     Assert.That(far.Count(d => Vector3.Angle(d, gun) < 0.8f), Is.GreaterThanOrEqualTo(12), "the gun cross lies on the nose from everywhere " + move);
-                    // ... and what belongs to the glass stays where it is on the glass, so both eyes see it at the same place (user, 2026-12-28)
+                    // ... and the numbers float as far away, at the same place of the glass seen from the middle between the eyes.
                     foreach (var t in new TMPro.TMP_Text[] { hud.speedText, hud.altitudeText, hud.headingText, hud.infoText, hud.weaponText })
-                        Assert.That(Mathf.Abs(t.transform.localPosition.z), Is.LessThan(0.01f), t.name + " on the glass");
-                    foreach (float eye in new[] { -0.032f, 0.032f })
-                    {
-                        Vector3 middle = head.position; head.position = middle + aircraft.transform.right * eye; hud.Render();
-                        foreach (var t in new TMPro.TMP_Text[] { hud.speedText, hud.altitudeText, hud.headingText, hud.infoText }) Assert.That(hud.InsideWindow(t), Is.True, t.name + $" whole for the eye at {eye}, head moved {move}");
-                        head.position = middle;
-                    }
+                        Assert.That(Vector3.Distance(t.transform.position, head.position), Is.EqualTo(hud.collimationDistance).Within(0.1f), t.name + " out over the horizon");
+                    Vector2 OnGlass(Component c) { Assert.That(hud.Project(head.position, c.transform.position - head.position, out var p), Is.True); return p; }
+                    Vector2 left = OnGlass(hud.speedText), right = OnGlass(hud.altitudeText);
+                    Assert.That(left.x + right.x, Is.EqualTo(0f).Within(0.0005f), "centred, head moved " + move); Assert.That(right.y, Is.EqualTo(0f).Within(0.0005f));
                 }
             }
             finally { hud.eye = null; Object.DestroyImmediate(head.gameObject); }
@@ -406,11 +401,13 @@ namespace AeroSimVR.Tests
                 {
                     t.text = longest; t.enabled = true; t.ForceMeshUpdate();
                     Assert.That(hud.InsideWindow(t), Is.True, t.name + " fits the glass");
-                    float letter = t.fontSize * 0.1f * 0.69f * t.transform.localScale.y, degrees = Mathf.Atan2(letter, hud.SeatDistance) * Mathf.Rad2Deg;
+                    if (t == hud.speedText || t == hud.altitudeText || t == hud.headingText || t == hud.infoText)
+                        foreach (float eye in new[] { -0.032f, 0.032f }) Assert.That(hud.InsideWindow(t, hud.LayoutEye + jet.transform.right * eye), Is.True, t.name + $" whole for the eye at {eye}");
+                    float letter = t.fontSize * 0.1f * 0.69f * t.transform.localScale.y, degrees = Mathf.Atan2(letter, hud.collimationDistance) * Mathf.Rad2Deg;
                     Assert.That(degrees, Is.GreaterThan(0.5f), t.name + " letter height");
                     Bounds b = t.textBounds; Vector3 k = t.transform.localScale, at = t.transform.localPosition;
                     var r = new Rect(at.x + b.min.x * k.x, at.y + b.min.y * k.y, b.size.x * k.x, b.size.y * k.y);
-                    foreach (var other in areas) Assert.That(r.Overlaps(other.area), Is.False, t.name + " over " + other.name);
+                    foreach (var other in areas) Assert.That(r.Overlaps(other.area), Is.False, t.name + " over " + other.name + $" {r} / {other.area}, scale {k.x:0.0}");
                     areas.Add((t.name, r));
                 }
             }
@@ -446,7 +443,7 @@ namespace AeroSimVR.Tests
                             "a sight line through the glass centre");
                 Assert.That(hud.ThroughWindow(head.position, head.position + (hud.transform.position + hud.transform.up * 0.15f - head.position) * 60f), Is.False,
                             "a sight line above the glass misses the window");
-                // Leaning aside: the numbers are on the glass, so they stay whole and at their place (they used to slide behind the frame).
+                // Leaning aside: the numbers stay in the middle of the glass and whole (they used to slide behind the frame).
                 head.position += hud.transform.right * 0.06f;
                 hud.Render();
                 Assert.That(hud.InsideWindow(hud.altitudeText) && hud.InsideWindow(hud.speedText), Is.True, "numbers whole when leaning right");

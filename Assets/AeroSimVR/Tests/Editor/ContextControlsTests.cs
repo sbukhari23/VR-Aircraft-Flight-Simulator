@@ -50,6 +50,35 @@ namespace AeroSimVR.Tests
             Frame(Hand.Right, ControlContext.Free, new HandButtons { trigger = 1f }); Assert.That(weapons.Firing, Is.False, "letting go of the stick stops the gun");
         }
 
+        /// <summary>User, 2026-12-28: a tap of the grip keeps hold until the next press; squeezing and keeping it works as before.</summary>
+        [TestCase(true), TestCase(false)]
+        public void ATapOfTheGripKeepsHoldUntilTheNextPress(bool stick)
+        {
+            Spawn("F22Inspired", true); var go = new GameObject("hand");
+            var enable = typeof(CockpitGrabControl).GetMethod("OnEnable", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var disable = typeof(CockpitGrabControl).GetMethod("OnDisable", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            CockpitGrabControl c = stick ? jet.GetComponentInChildren<VirtualFlightStick>() : jet.GetComponentInChildren<VirtualThrottle>();
+            if (!CockpitGrabControl.All.Contains(c)) enable.Invoke(c, null);
+            try
+            {
+                var hand = go.AddComponent<CockpitHand>(); hand.hand = stick ? Hand.Right : Hand.Left; go.transform.SetPositionAndRotation(c.GrabCentre, jet.transform.rotation);
+                hand.Squeeze(1f, 10f); Assert.That(hand.Held, Is.SameAs(c)); hand.Squeeze(1f, 12f); hand.Squeeze(0f, 12f);
+                Assert.That(hand.Held, Is.Null, "a long squeeze ends when the hand opens"); Assert.That(c.IsHeld || hand.Latched, Is.False);
+
+                hand.Squeeze(1f, 20f); hand.Squeeze(0f, 20.15f); Assert.That(hand.Latched && hand.Held == c && c.IsHeld, Is.True, "a tap keeps hold");
+                hand.Squeeze(0f, 60f); Assert.That(hand.Held, Is.SameAs(c), "for as long as it takes");
+                Assert.That(hand.Context, Is.EqualTo(stick ? ControlContext.Stick : ControlContext.Throttle), "and its buttons work");
+                float before = stick ? cmd.pitch : cmd.Throttle; go.transform.position += jet.transform.forward * (stick ? -0.04f : before > 0.5f ? -0.04f : 0.04f); c.HoldUpdate(hand, Dt);
+                Assert.That(Mathf.Abs((stick ? cmd.pitch : cmd.Throttle) - before), Is.GreaterThan(0.1f), "the open hand still flies");
+                hand.Squeeze(1f, 61f); Assert.That(hand.Held, Is.Null, "the next press lets go"); hand.Squeeze(0f, 61.1f); Assert.That(hand.Held == null && !hand.Latched, Is.True, "and does not take it again");
+
+                hand.Squeeze(1f, 70f); hand.Squeeze(0f, 70.1f); Assert.That(hand.Latched, Is.True);
+                hand.UpdateTracking(false, 0.2f); hand.UpdateTracking(false, 0.4f); Assert.That(hand.Held == null && !hand.Latched, Is.True, "a lost controller lets go");
+                go.transform.position += Vector3.up * 3f; hand.UpdateTracking(true, Dt); hand.Squeeze(1f, 80f); hand.Squeeze(0f, 80.1f); Assert.That(hand.Latched, Is.False, "nothing in reach, nothing held");
+            }
+            finally { disable.Invoke(c, null); Object.DestroyImmediate(go); }
+        }
+
         [Test]
         public void MasterArmOnSafeKeepsEverythingOnTheJet()
         {

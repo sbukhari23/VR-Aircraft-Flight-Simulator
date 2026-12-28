@@ -22,8 +22,11 @@ namespace AeroSimVR.XR
         [Range(0.3f, 0.95f)] public float gripPress = 0.6f;
         [Range(0.05f, 0.6f)] public float gripRelease = 0.35f;
         [Min(0)] public float trackingGraceSeconds = 0.5f;
+        [Tooltip("A shorter squeeze of the grip keeps hold of the stick or throttle until the grip is pressed again (s).")] [Range(0.1f, 1f)] public float tapSeconds = 0.3f;
 
         public CockpitGrabControl Held { get; private set; }
+        /// <summary>Taken with a short squeeze: stays held with an open hand until the next press of the grip.</summary>
+        public bool Latched { get; private set; }
         public bool Tracked { get; private set; } = true;
         public Transform Pose => pose != null ? pose : transform;
 
@@ -55,7 +58,8 @@ namespace AeroSimVR.XR
         public Ray AimRay => new(FingerTip, Aim * Vector3.forward);
 
         InputAction grip, gripButton, tracked, trigger, aim;
-        bool gripDown, triggerDown;
+        bool gripDown, triggerDown, frozen;
+        float gripSince;
         float lostTimer;
         int generation;
 
@@ -186,14 +190,15 @@ namespace AeroSimVR.XR
                           $"xrTracked={xrTracked}({xrKnown}) isGrip={isGrip:0.00} xrGrip={xrGrip:0.00} pose={Pose.position} " +
                           $"aim={(aim.activeControl != null ? "yes" : "no")} lean={Quaternion.Angle(Aim, Pose.rotation):0}");
             }
-            if (!gripDown && g >= gripPress)
+            Squeeze(g, Time.unscaledTime);
+            // While paused the hand points at the board; the control waits and goes on from where it was.
+            if (Time.timeScale == 0f) frozen = Held != null;
+            else
             {
-                gripDown = true;
-                bool ok = TryGrab();
-                LogGrab(ok);
+                if (frozen && Held != null) Held.Rebase(this);
+                frozen = false;
+                if (Held != null && Tracked) Held.HoldUpdate(this, Time.deltaTime);
             }
-            else if (gripDown && g <= gripRelease) { gripDown = false; ReleaseHeld(); }
-            if (Held != null && Tracked) Held.HoldUpdate(this, Time.deltaTime);
             UpdateHover();
             float t = trigger.ReadValue<float>();
             GripValue = g; TriggerValue = t;
@@ -201,6 +206,26 @@ namespace AeroSimVR.XR
             if (!triggerDown && t >= gripPress) { triggerDown = true; TryPoke(); }
             else if (triggerDown && t <= gripRelease) { triggerDown = false; EndPoke(); }
             if (Poking != null) Poking.HoldUpdate(this, Time.deltaTime);
+        }
+
+        /// <summary>
+        /// The grip (user, 2026-12-28): squeezed and kept = holds as long as it is squeezed; a tap = holds until the next press.
+        /// Public so tests and desktop tools can drive it.
+        /// </summary>
+        public void Squeeze(float value, float now)
+        {
+            if (!gripDown && value >= gripPress)
+            {
+                gripDown = true; gripSince = now;
+                if (Latched) { ReleaseHeld(); Pulse(0.25f, 0.03f); return; }       // this press only lets go
+                LogGrab(TryGrab());
+            }
+            else if (gripDown && value <= gripRelease)
+            {
+                gripDown = false;
+                if (Held != null && now - gripSince < tapSeconds) { Latched = true; Pulse(0.6f, 0.06f); }
+                else ReleaseHeld();
+            }
         }
 
         /// <summary>Logcat diagnostics for grab attempts (tag Unity, prefix [AeroSim]); cheap, only on grip edges.</summary>
@@ -265,6 +290,7 @@ namespace AeroSimVR.XR
 
         public void ReleaseHeld()
         {
+            Latched = false;
             if (Held == null) return;
             var c = Held; Held = null;
             c.Release(this, generation);
