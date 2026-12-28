@@ -33,7 +33,13 @@ namespace AeroSimVR.Flight
         bool initialised;
 
         void Awake() => Initialise();
-        void FixedUpdate() => Step(Time.fixedDeltaTime);
+        void FixedUpdate() { velocityBefore = Body != null ? Body.linearVelocity : Vector3.zero; Step(Time.fixedDeltaTime); }
+
+        Vector3 velocityBefore;
+        /// <summary>The velocity that belongs to the picture: between two physics steps, like the interpolated jet. Symbols drawn from the
+        /// plain velocity move in steps of 50 a second.</summary>
+        public Vector3 ShownVelocity => Body == null ? Vector3.zero : !Application.isPlaying ? Body.linearVelocity :
+            Vector3.Lerp(velocityBefore, Body.linearVelocity, (Time.time - Time.fixedTime) / Time.fixedDeltaTime);
 
         public void Initialise()
         {

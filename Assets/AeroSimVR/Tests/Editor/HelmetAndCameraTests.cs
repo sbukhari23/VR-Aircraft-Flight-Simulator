@@ -77,8 +77,8 @@ namespace AeroSimVR.Tests
         {
             Spawn(name); var hud = jet.GetComponentInChildren<HudRenderer>(); near = Bandit("AHEAD", new Vector3(0f, 0f, 6000f)); side = Bandit("DEPOT", new Vector3(2500f, -900f, 5000f)); side.airborne = false;
             var helmet = jet.GetComponent<HelmetDisplay>(); jet.GetComponent<WeaponSystem>().NextTarget(); helmet.Render();
-            var mesh = jet.transform.Find("Helmet Symbols").GetComponent<MeshFilter>().sharedMesh;
-            foreach (var c in mesh.colors) Assert.That(Mathf.Abs(c.r - hud.colour.r) + Mathf.Abs(c.g - hud.colour.g) + Mathf.Abs(c.b - hud.colour.b), Is.LessThan(0.03f), "one colour");
+            var drawn = jet.transform.Find("Helmet Symbols").GetComponentsInChildren<MeshFilter>().SelectMany(m => m.sharedMesh.colors);
+            foreach (var c in drawn) Assert.That(Mathf.Abs(c.r - hud.colour.r) + Mathf.Abs(c.g - hud.colour.g) + Mathf.Abs(c.b - hud.colour.b), Is.LessThan(0.03f), "one colour");
         }
 
         [Test]
@@ -86,8 +86,53 @@ namespace AeroSimVR.Tests
         {
             Spawn("F22Inspired"); side = Bandit("ASIDE", new Vector3(3000f, 800f, 900f)); head.rotation = Quaternion.LookRotation(side.Position - head.position);
             var helmet = jet.GetComponent<HelmetDisplay>(); helmet.Render();
-            var mesh = jet.transform.Find("Helmet Symbols").GetComponent<MeshFilter>().sharedMesh; Vector3 to = (side.Position - head.position).normalized;
-            Assert.That(mesh.vertices.Count(v => Vector3.Angle(v, to) < 4f), Is.GreaterThan(30)); Assert.That(mesh.vertices.All(v => v.magnitude is > 35f and < 45f), Is.True);
+            var points = jet.transform.Find("Helmet Symbols").GetComponentsInChildren<MeshFilter>().SelectMany(m => m.sharedMesh.vertices).ToArray(); Vector3 to = (side.Position - head.position).normalized;      // lines on the sky and lines that go with the head
+            Assert.That(points.Count(v => Vector3.Angle(v, to) < 4f), Is.GreaterThan(30)); Assert.That(points.All(v => v.magnitude is > 35f and < 45f), Is.True);
+        }
+
+        /// <summary>User, 2026-12-28: "the hud symbology moving or not being in the correct place". The marker used to stop at the edge of the
+        /// glass while the visor drew a second one at the true place.</summary>
+        [TestCase("FA18Inspired"), TestCase("F22Inspired")]
+        public void ThereIsOneFlightPathMarkerAndItIsAtTheTruePlace(string name)
+        {
+            Spawn(name); var hud = jet.GetComponentInChildren<HudRenderer>(); var helmet = jet.GetComponent<HelmetDisplay>(); var body = jet.GetComponent<Rigidbody>();
+            for (int down = 0; down <= 20; down += 2)
+            {
+                Vector3 d = Quaternion.Euler(down, 0f, 0f) * Vector3.forward; body.linearVelocity = d * 150f; helmet.Render(); hud.Render(); helmet.Render();
+                Assert.That(hud.Project(hud.LayoutEye, d, out var place), Is.True); Assert.That((hud.LastFlightPathMarker - place).magnitude, Is.LessThan(1e-4f), $"{down} degrees down: true place on the plane of the glass");
+            }
+            HelmetDisplay.Shown = false; helmet.Render(); hud.Render(); Assert.That(Mathf.Abs(hud.LastFlightPathMarker.y), Is.LessThanOrEqualTo(hud.halfExtents.y * 0.9f + 1e-4f), "without the visor it stays in view at the edge");
+        }
+
+        [Test]
+        public void TheHudLayoutStandsStillInFlight()
+        {
+            Spawn("F22Inspired"); var hud = jet.GetComponentInChildren<HudRenderer>(); hud.Settle(Vector3.zero, 0.02f);
+            for (int i = 0; i < 1000; i++) hud.Settle(new Vector3(0.04f, 0f, 0f), 0.02f);
+            Assert.That(hud.Settled.x, Is.GreaterThan(0.03f)); hud.Centred(); Assert.That(hud.Settled, Is.EqualTo(Vector3.zero)); Assert.That(hud.MaySettle, Is.True, "just after centring the view");
+            typeof(HudRenderer).GetField("settleUntil", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(hud, -1f);
+            jet.GetComponent<FlightModel>().Step(0.02f); Assert.That(jet.GetComponent<FlightModel>().State.onGround, Is.False); Assert.That(hud.MaySettle, Is.False, "in the air nothing drags the numbers along");
+        }
+
+        [TestCase(0f, 0f, false), TestCase(0f, 14f, true), TestCase(15f, 12f, true), TestCase(90f, 12f, false), TestCase(-80f, 25f, true), TestCase(60f, -10f, false)]
+        public void VisorNumbersDoNotLieOnTheInstruments(float side, float down, bool panel)
+        {
+            Assert.That(HelmetDisplay.ReadingPanel(Quaternion.Euler(down, side, 0f) * Vector3.forward, false), Is.EqualTo(panel));
+            Spawn("F22Inspired"); var helmet = jet.GetComponent<HelmetDisplay>(); head.rotation = Quaternion.Euler(down, side, 0f); helmet.Render(); if (panel) Assert.That(helmet.BlockShown, Is.False);
+        }
+
+        [Test]
+        public void TheTargetNameKeepsClearOfTheVisorNumbers()
+        {
+            Spawn("F22Inspired"); var helmet = jet.GetComponent<HelmetDisplay>(); var w = jet.GetComponent<WeaponSystem>(); side = Bandit("ASIDE", Quaternion.Euler(-10f, 70f, 0f) * new Vector3(0f, 0f, 6000f));
+            head.rotation = Quaternion.LookRotation(side.Position - head.position); helmet.Render(); w.NextTarget(); Assert.That(w.Target, Is.EqualTo(side));
+            for (float x = -14f; x <= 14f; x += 2f) for (float y = -4f; y <= 4f; y += 1f)
+            {
+                head.rotation = Quaternion.LookRotation(side.Position - head.position) * Quaternion.Euler(y, -x, 0f); helmet.Render(); Assert.That(helmet.BlockShown, Is.True);
+                var texts = jet.transform.Find("Helmet Symbols").GetComponentsInChildren<TMPro.TextMeshPro>().Where(t => t.enabled).ToArray();
+                var label = texts.Single(t => t.text.StartsWith("ASIDE") && t.text.EndsWith(" km")); Vector3 at = head.InverseTransformPoint(label.transform.position); float lx = Mathf.Atan2(at.x, at.z) * Mathf.Rad2Deg, ly = Mathf.Atan2(at.y, at.z) * Mathf.Rad2Deg;
+                Assert.That(Mathf.Abs(lx) is > 5.6f and < 14.4f && ly < 1.4f && ly > (lx < 0f ? -4.3f : -1.4f), Is.False, $"target at {x}, {y}: name at {lx:0.0}, {ly:0.0}");
+            }
         }
 
         [Test]

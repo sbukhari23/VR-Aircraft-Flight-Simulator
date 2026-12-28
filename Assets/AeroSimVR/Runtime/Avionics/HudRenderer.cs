@@ -199,9 +199,24 @@ namespace AeroSimVR.Avionics
         Vector3 SeatEye(Vector3 live)
         {
             var f = Frame; Vector3 seat = f.InverseTransformPoint(eyeFallback.position);
-            if (Application.isPlaying) Settle(f.InverseTransformPoint(live) - seat, Time.deltaTime);
+            if (Application.isPlaying && MaySettle) Settle(f.InverseTransformPoint(live) - seat, Time.deltaTime);
             return f.TransformPoint(seat + settled);
         }
+
+        /// <summary>
+        /// Only while parked or taxiing, or in the first seconds after sitting down or centring the view (2026-12-28; user: "the hud
+        /// symbology moving"). In flight the layout stands still in the aircraft, as in a real HUD.
+        /// </summary>
+        public bool MaySettle => Time.time < settleUntil || flight != null && flight.State.onGround && flight.State.groundSpeed < 20f;
+        float settleUntil;
+
+        /// <summary>The helmet display is on and takes over what leaves the glass.</summary>
+        public bool VisorOn { get; set; }
+
+        /// <summary>The view was centred: the head is at the seat's eye point now.</summary>
+        public void Centred() { settled = resting = lastHead = Vector3.zero; gliding = false; settleUntil = Time.time + 8f; }
+
+        void OnEnable() => settleUntil = Time.time + 8f;
 
         /// <summary>Public so edit-mode tests can run it.</summary>
         public void Settle(Vector3 head, float dt)
@@ -297,11 +312,11 @@ namespace AeroSimVR.Avionics
             }
 
             // Flight path marker on the velocity vector.
-            Vector3 v = flight.Body != null ? flight.Body.linearVelocity : Vector3.zero;
+            Vector3 v = flight.ShownVelocity;
             Vector3 fpmDir = v.sqrMagnitude > 25f ? v.normalized : ac.forward;
             if (Project(e, fpmDir, out var fpm))
             {
-                fpm = Clamp(fpm, 0.9f);
+                if (!VisorOn) fpm = Clamp(fpm, 0.9f);       // the visor shows it beyond the glass: held at the edge there would be two
                 LastFlightPathMarker = fpm;
                 Circle(fpm, 0.004f * k1, 14);
                 Seg(fpm + new Vector2(-0.011f, 0) * k1, fpm + new Vector2(-0.004f, 0) * k1);
