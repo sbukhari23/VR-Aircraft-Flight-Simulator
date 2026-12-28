@@ -1,0 +1,723 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f236a2fe9ed64f4cb53b8c02f4a5718, type: 3}
+  m_Name: RadioKit
+  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Mission.RadioKit
+  lines:
+  - id: tower_start
+    speaker: GROUND
+    text: Kestrel One One, Ground. Start approved. Wind 340 at 6, altimeter 29.92.
+      Call when ready to taxi.
+    clip: {fileID: 8300000, guid: 21e17000253ec6b4ebbc05f5e9f7658b, type: 3}
+  - id: lead_taxi
+    speaker: KESTREL 1
+    text: Ground, Kestrel One One, engines running, ready to taxi.
+    clip: {fileID: 8300000, guid: 68dada1775a5ef049a6239f0faadf662, type: 3}
+  - id: tower_taxi
+    speaker: GROUND
+    text: Kestrel One One, Ground. Taxi to runway 36, hold short. Contact Tower when
+      ready.
+    clip: {fileID: 8300000, guid: 8632d1e0080279344bc2f837c4fd51f6, type: 3}
+  - id: lead_ready
+    speaker: KESTREL 1
+    text: Tower, Kestrel One One, holding short runway 36, ready for departure.
+    clip: {fileID: 8300000, guid: 701c493c031750e468cc33b3eaf7b616, type: 3}
+  - id: tower_takeoff
+    speaker: TOWER
+    text: Kestrel One One, Tower. Wind 340 at 6, runway 36, cleared for takeoff.
+    clip: {fileID: 8300000, guid: 80f414900363c614d8f866f86d7450d2, type: 3}
+  - id: lead_takeoff
+    speaker: KESTREL 1
+    text: Cleared for takeoff, runway 36, Kestrel One One.
+    clip: {fileID: 8300000, guid: 0731128744fbc1746b3fb73736a14f43, type: 3}
+  - id: tower_departure
+    speaker: TOWER
+    text: Kestrel One One, contact Lighthouse. Good flight.
+    clip: {fileID: 8300000, guid: 2e00e37a24f17d44d86290711702dd0a, type: 3}
+  - id: tower_departure_range
+    speaker: TOWER
+    text: Kestrel One One, contact Range Control. Good flight.
+    clip: {fileID: 8300000, guid: 2f4e5d867068a1a46b8c2110f3d6d0fd, type: 3}
+  - id: lead_inbound
+    speaker: KESTREL 1
+    text: Tower, Kestrel One One, inbound for landing, full stop.
+    clip: {fileID: 8300000, guid: 6a10f6970be252943870060987330649, type: 3}
+  - id: tower_inbound
+    speaker: TOWER
+    text: Kestrel One One, Tower. Runway 36 in use, wind 340 at 6. Report final.
+    clip: {fileID: 8300000, guid: 1cf77e9c806d87641b82688880b26aff, type: 3}
+  - id: tower_land
+    speaker: TOWER
+    text: Kestrel One One, check wheels down. Wind 340 at 6, runway 36, cleared to
+      land.
+    clip: {fileID: 8300000, guid: a237af072ed3f164f92c5eaeb2414d06, type: 3}
+  - id: tower_land_18
+    speaker: TOWER
+    text: Kestrel One One, check wheels down. Wind 340 at 6, runway 18, cleared to
+      land.
+    clip: {fileID: 8300000, guid: a8d66bedcbd86504ab9ffa809815eeae, type: 3}
+  - id: lead_land
+    speaker: KESTREL 1
+    text: Gear down and locked, cleared to land, Kestrel One One.
+    clip: {fileID: 8300000, guid: bb60e552a836129418080d84d8399851, type: 3}
+  - id: lead_land_nogear
+    speaker: KESTREL 1
+    text: Cleared to land, Kestrel One One.
+    clip: {fileID: 8300000, guid: 30936c34eb4d2ef44816a00386cc609f, type: 3}
+  - id: tower_gear
+    speaker: TOWER
+    text: Kestrel One One, go around! Go around! Your gear is up!
+    clip: {fileID: 8300000, guid: 40843ebc50a3f084699cb21419f5220f, type: 3}
+  - id: tower_landed
+    speaker: TOWER
+    text: Kestrel One One, exit when able, contact Ground. Welcome back.
+    clip: {fileID: 8300000, guid: 63cbfc19fa73d874e95ebe5647c6fbe6, type: 3}
+  - id: lead_engine
+    speaker: KESTREL 1
+    text: Mayday, mayday, mayday. Kestrel One One, engine failure, returning to base.
+    clip: {fileID: 8300000, guid: 5855ef66c216d144da8075ac2067c269, type: 3}
+  - id: lead_fire
+    speaker: KESTREL 1
+    text: Mayday, mayday, mayday. Kestrel One One, engine fire, returning to base.
+    clip: {fileID: 8300000, guid: 1076f0c383ac77e4eb9aee9ffd8358d4, type: 3}
+  - id: lead_hyd
+    speaker: KESTREL 1
+    text: Kestrel One One, declaring an emergency. Hydraulic failure, returning to
+      base.
+    clip: {fileID: 8300000, guid: 58ba9ae44f2e7a44d95915456a0ca351, type: 3}
+  - id: lead_elec
+    speaker: KESTREL 1
+    text: Kestrel One One, declaring an emergency. Electrical failure, returning
+      to base.
+    clip: {fileID: 8300000, guid: 5f53f62669a320c4b931ac8f3a82950d, type: 3}
+  - id: lead_jam
+    speaker: KESTREL 1
+    text: Kestrel One One, declaring an emergency. Flight control failure, returning
+      to base.
+    clip: {fileID: 8300000, guid: 6d40aea3b1ad94a499e1b3c436fa690a, type: 3}
+  - id: tower_emergency
+    speaker: TOWER
+    text: Kestrel One One, Tower. Roger your emergency. Wind 340 at 6, any runway
+      is yours. Crash crew is standing by.
+    clip: {fileID: 8300000, guid: 0fc1bd426e6496744840bc5b66355b6a, type: 3}
+  - id: lead_splash1
+    speaker: KESTREL 1
+    text: Splash one!
+    clip: {fileID: 8300000, guid: 1d70bfdd7c9386f4c8880471beb0f97c, type: 3}
+  - id: lead_splash2
+    speaker: KESTREL 1
+    text: Splash two!
+    clip: {fileID: 8300000, guid: 0571d8ca25ffbfb41b8f9641735b5ace, type: 3}
+  - id: lead_splash3
+    speaker: KESTREL 1
+    text: Splash three!
+    clip: {fileID: 8300000, guid: 3e033957892d5464397b2455b7f9d9d9, type: 3}
+  - id: lead_splash4
+    speaker: KESTREL 1
+    text: Splash four!
+    clip: {fileID: 8300000, guid: 1555fd8cdc79c7144a69d59bd6204638, type: 3}
+  - id: lead_splash5
+    speaker: KESTREL 1
+    text: Splash five!
+    clip: {fileID: 8300000, guid: dc02fe26276f92c4ab217e8281b6db07, type: 3}
+  - id: lead_splash6
+    speaker: KESTREL 1
+    text: Splash six!
+    clip: {fileID: 8300000, guid: 328faa63de0ce2c4faa9ab580c07447c, type: 3}
+  - id: lead_fox2
+    speaker: KESTREL 1
+    text: Fox two!
+    clip: {fileID: 8300000, guid: 7c645599e489072479036e4e81dddaee, type: 3}
+  - id: lead_fox3
+    speaker: KESTREL 1
+    text: Fox three!
+    clip: {fileID: 8300000, guid: 258572fe6d221b94d840b870576a4d65, type: 3}
+  - id: lead_pitbull
+    speaker: KESTREL 1
+    text: Pitbull!
+    clip: {fileID: 8300000, guid: 34918270d62de03419a8bf64804f6b30, type: 3}
+  - id: lead_rifle
+    speaker: KESTREL 1
+    text: Rifle!
+    clip: {fileID: 8300000, guid: 7f92b6e9b745628489337afd14c9df74, type: 3}
+  - id: lead_away
+    speaker: KESTREL 1
+    text: One away.
+    clip: {fileID: 8300000, guid: c76cef713f868994dbe9efdc9b4605c2, type: 3}
+  - id: lead_guns
+    speaker: KESTREL 1
+    text: Guns, guns, guns!
+    clip: {fileID: 8300000, guid: f883c6fde3a2d094e954282b90407f78, type: 3}
+  - id: lead_hit
+    speaker: KESTREL 1
+    text: Good hit, target destroyed.
+    clip: {fileID: 8300000, guid: 0f233dce4dc81f54c8890c0f9702ab90, type: 3}
+  - id: lead_defending
+    speaker: KESTREL 1
+    text: Kestrel One One, defending!
+    clip: {fileID: 8300000, guid: e2685697aa2749e4fa51e73ac55b6eac, type: 3}
+  - id: lead_winchester
+    speaker: KESTREL 1
+    text: Kestrel One One, winchester.
+    clip: {fileID: 8300000, guid: ecb90f8efa6fdf0468281f1c2b119389, type: 3}
+  - id: lead_joker
+    speaker: KESTREL 1
+    text: Kestrel One One, joker.
+    clip: {fileID: 8300000, guid: a79af6356cd7c274fadfd06b6c527b8e, type: 3}
+  - id: lead_bingo
+    speaker: KESTREL 1
+    text: Kestrel One One, bingo fuel, returning to base.
+    clip: {fileID: 8300000, guid: aca5a10c313fe614a972562deab6557b, type: 3}
+  - id: lead_commit
+    speaker: KESTREL 1
+    text: Kestrel One One, commit.
+    clip: {fileID: 8300000, guid: 4564537591883d44a874200abf2df056, type: 3}
+  - id: lead_checkin
+    speaker: KESTREL 1
+    text: Lighthouse, Kestrel One One, checking in, two ships, request picture.
+    clip: {fileID: 8300000, guid: 3565bd489e57591478d20e6c15af444d, type: 3}
+  - id: lead_range
+    speaker: KESTREL 1
+    text: Range Control, Kestrel One One, checking in, single ship, request range
+      status.
+    clip: {fileID: 8300000, guid: b87262302c63f78459a1fc0c84d5770b, type: 3}
+  - id: wing_airborne
+    speaker: KESTREL 2
+    text: Two's airborne, visual, joining.
+    clip: {fileID: 8300000, guid: 07b34dc867f60b94a982a4aa1bfc0f9c, type: 3}
+  - id: wing_inposition
+    speaker: KESTREL 2
+    text: Two's saddled.
+    clip: {fileID: 8300000, guid: ae0b2edce19a4af4d83b5214d8c3e225, type: 3}
+  - id: wing_engage
+    speaker: KESTREL 2
+    text: Two's engaged!
+    clip: {fileID: 8300000, guid: c55b56ef2bdf6fb4cbaf66929371e386, type: 3}
+  - id: wing_splash
+    speaker: KESTREL 2
+    text: Two, splash one!
+    clip: {fileID: 8300000, guid: 185054496835f87498d02ec5ea97d437, type: 3}
+  - id: wing_hit_target
+    speaker: KESTREL 2
+    text: Two, good hit, target destroyed.
+    clip: {fileID: 8300000, guid: e629ad452fff9674abe13f6948f06dfb, type: 3}
+  - id: wing_rifle
+    speaker: KESTREL 2
+    text: Two, rifle!
+    clip: {fileID: 8300000, guid: 7d7d23a253f74554eb41044c66059040, type: 3}
+  - id: wing_fox2
+    speaker: KESTREL 2
+    text: Two, fox two!
+    clip: {fileID: 8300000, guid: 4e5470b9290cee94c86d6500c0c7b039, type: 3}
+  - id: wing_fox3
+    speaker: KESTREL 2
+    text: Two, fox three!
+    clip: {fileID: 8300000, guid: a32e75133d4e3fc4c8b9e8f9800e22be, type: 3}
+  - id: wing_mud
+    speaker: KESTREL 2
+    text: Two, mud! They have us on radar. Get low!
+    clip: {fileID: 8300000, guid: 755f8f339e6bede4eb0d75ac54cb213d, type: 3}
+  - id: wing_player_hit
+    speaker: KESTREL 2
+    text: One, you're hit! Check your jet!
+    clip: {fileID: 8300000, guid: 2e2d3bc060327f54699b68d0a3c49038, type: 3}
+  - id: wing_sam_l
+    speaker: KESTREL 2
+    text: SAM launch, left side! Break left! Chaff!
+    clip: {fileID: 8300000, guid: ea492f6a489efda4491bb76d2d93b3ff, type: 3}
+  - id: wing_heat_l
+    speaker: KESTREL 2
+    text: One, break left! Flares, flares!
+    clip: {fileID: 8300000, guid: 42795b854968d8e49b7091d15d2cac9b, type: 3}
+  - id: wing_radar_l
+    speaker: KESTREL 2
+    text: Missile, left side! Notch left! Chaff!
+    clip: {fileID: 8300000, guid: 480f27ab1a7f557449904deda0654bc9, type: 3}
+  - id: wing_sam_r
+    speaker: KESTREL 2
+    text: SAM launch, right side! Break right! Chaff!
+    clip: {fileID: 8300000, guid: 847c445e8f607fa44b1bc7ba09b8619e, type: 3}
+  - id: wing_heat_r
+    speaker: KESTREL 2
+    text: One, break right! Flares, flares!
+    clip: {fileID: 8300000, guid: a2a4125dd2a759045beb44db5098ff2e, type: 3}
+  - id: wing_radar_r
+    speaker: KESTREL 2
+    text: Missile, right side! Notch right! Chaff!
+    clip: {fileID: 8300000, guid: 1d919cb7aa50da04d85b94cc448267ea, type: 3}
+  - id: lh_canyon
+    speaker: LIGHTHOUSE
+    text: Kestrel, Lighthouse. Hostile radar covers the mountains. Stay in the canyon,
+      below the ridges.
+    clip: {fileID: 8300000, guid: 470a8d91e0fb7e34e8d5c919d0cd4384, type: 3}
+  - id: lh_canyon_in
+    speaker: LIGHTHOUSE
+    text: Kestrel, follow the river north to the lake.
+    clip: {fileID: 8300000, guid: a9ae2a611c10c86478314f4997c98438, type: 3}
+  - id: lh_detected
+    speaker: LIGHTHOUSE
+    text: Kestrel, hostile radar has you. Descend, descend.
+    clip: {fileID: 8300000, guid: 1787f87d6cd0372479403facb04f9861, type: 3}
+  - id: lh_target
+    speaker: LIGHTHOUSE
+    text: Kestrel, Lighthouse. Target area on the nose, four miles. Radar and launchers
+      are hostile. Weapons free.
+    clip: {fileID: 8300000, guid: 4115126cf410be84a921af39a8531599, type: 3}
+  - id: lh_targets_done
+    speaker: LIGHTHOUSE
+    text: Kestrel, Lighthouse. All targets destroyed. Good work.
+    clip: {fileID: 8300000, guid: 3185238f60c8b054f926d7d8a4229874, type: 3}
+  - id: lh_cap
+    speaker: LIGHTHOUSE
+    text: Kestrel, Lighthouse, picture clean. Hold over the island. Expect hostile
+      fighters from the north.
+    clip: {fileID: 8300000, guid: 019251e1cd777634cb8ce83b0861939d, type: 3}
+  - id: lh_clean
+    speaker: LIGHTHOUSE
+    text: Kestrel, Lighthouse, picture clean. Airspace is yours.
+    clip: {fileID: 8300000, guid: 3648b62b1c585104fbd9e98c5bedcf02, type: 3}
+  - id: lh_clear
+    speaker: LIGHTHOUSE
+    text: Kestrel, Lighthouse. Hostile group vanished, picture clean. Return to base.
+    clip: {fileID: 8300000, guid: 0c2e09ab66fb8a742916cc6b499ad47b, type: 3}
+  - id: lh_vanished
+    speaker: LIGHTHOUSE
+    text: Kestrel, Lighthouse. Hostile group vanished. Stand by for picture.
+    clip: {fileID: 8300000, guid: 9276132edf509f743840f752da2ff3d1, type: 3}
+  - id: lh_storm
+    speaker: LIGHTHOUSE
+    text: Kestrel, weather advisory. Thunderstorms over the mountains. Expect severe
+      turbulence.
+    clip: {fileID: 8300000, guid: f9803181d9e28f349a8a31740c085321, type: 3}
+  - id: range_hot
+    speaker: RANGE
+    text: Kestrel One One, Range Control. Range is hot. Ground targets and three
+      airborne targets, north of the field. Cleared to engage.
+    clip: {fileID: 8300000, guid: 2767c81a84725c64883c93b30f4017e0, type: 3}
+  - id: lh_group
+    speaker: LIGHTHOUSE
+    text: Kestrel, Lighthouse, group BRAA
+    clip: {fileID: 8300000, guid: 9fd437931ba93954f9d6595a55efc0f8, type: 3}
+  - id: lh_new
+    speaker: LIGHTHOUSE
+    text: Kestrel, Lighthouse, pop-up group BRAA
+    clip: {fileID: 8300000, guid: 4e3c263161f6b2848862175e9a3e8b62, type: 3}
+  - id: b010
+    speaker: LIGHTHOUSE
+    text: 010
+    clip: {fileID: 8300000, guid: 4349508e3ff58de4d9c72d1858825080, type: 3}
+  - id: b020
+    speaker: LIGHTHOUSE
+    text: 020
+    clip: {fileID: 8300000, guid: 148ff16a144e58548aebf2ecefc73072, type: 3}
+  - id: b030
+    speaker: LIGHTHOUSE
+    text: 030
+    clip: {fileID: 8300000, guid: f16dafe9cf7f7d8408b2098f1f945c10, type: 3}
+  - id: b040
+    speaker: LIGHTHOUSE
+    text: 040
+    clip: {fileID: 8300000, guid: 14525d6fd4b6db44c85e69529afb9638, type: 3}
+  - id: b050
+    speaker: LIGHTHOUSE
+    text: 050
+    clip: {fileID: 8300000, guid: 809be71709ded414f87778eb3a5be059, type: 3}
+  - id: b060
+    speaker: LIGHTHOUSE
+    text: 060
+    clip: {fileID: 8300000, guid: 5a177b5bd703caf4caffbc9f3027ec1e, type: 3}
+  - id: b070
+    speaker: LIGHTHOUSE
+    text: 070
+    clip: {fileID: 8300000, guid: e159e33b8b81d8541bf7a9ff81757040, type: 3}
+  - id: b080
+    speaker: LIGHTHOUSE
+    text: 080
+    clip: {fileID: 8300000, guid: 221bd5fe4669d084f9a3a42c87a15c33, type: 3}
+  - id: b090
+    speaker: LIGHTHOUSE
+    text: 090
+    clip: {fileID: 8300000, guid: e2f656f2e35057a47b3d98817354791a, type: 3}
+  - id: b100
+    speaker: LIGHTHOUSE
+    text: 100
+    clip: {fileID: 8300000, guid: 96f8726db894d91469bc4709892e95cb, type: 3}
+  - id: b110
+    speaker: LIGHTHOUSE
+    text: 110
+    clip: {fileID: 8300000, guid: 3991dc3957a48a846a7ba22898f7943e, type: 3}
+  - id: b120
+    speaker: LIGHTHOUSE
+    text: 120
+    clip: {fileID: 8300000, guid: 3da2df07289bd88458cd61ce6d15b103, type: 3}
+  - id: b130
+    speaker: LIGHTHOUSE
+    text: 130
+    clip: {fileID: 8300000, guid: 46225031bc08bc6448bd1e6c68145b0a, type: 3}
+  - id: b140
+    speaker: LIGHTHOUSE
+    text: 140
+    clip: {fileID: 8300000, guid: 82df8338a2e02404f853a759afcf12fc, type: 3}
+  - id: b150
+    speaker: LIGHTHOUSE
+    text: 150
+    clip: {fileID: 8300000, guid: ff5f7c779a5d1d248806656571bc425c, type: 3}
+  - id: b160
+    speaker: LIGHTHOUSE
+    text: 160
+    clip: {fileID: 8300000, guid: 4fb9e9c572e31ed43b599533da184290, type: 3}
+  - id: b170
+    speaker: LIGHTHOUSE
+    text: 170
+    clip: {fileID: 8300000, guid: 0075813ed43d5a9468fd192f158b24c1, type: 3}
+  - id: b180
+    speaker: LIGHTHOUSE
+    text: 180
+    clip: {fileID: 8300000, guid: 400707fc8f163314f8681e884d1f76fb, type: 3}
+  - id: b190
+    speaker: LIGHTHOUSE
+    text: 190
+    clip: {fileID: 8300000, guid: ead957462e377414780ffe79a5f536c9, type: 3}
+  - id: b200
+    speaker: LIGHTHOUSE
+    text: 200
+    clip: {fileID: 8300000, guid: 27d06d309a16c2d44b5edf7941987c0d, type: 3}
+  - id: b210
+    speaker: LIGHTHOUSE
+    text: 210
+    clip: {fileID: 8300000, guid: a95c1b7daaa9b3b459f55bbce37af73a, type: 3}
+  - id: b220
+    speaker: LIGHTHOUSE
+    text: 220
+    clip: {fileID: 8300000, guid: 737ce33762363984db5bb2f4d6861714, type: 3}
+  - id: b230
+    speaker: LIGHTHOUSE
+    text: 230
+    clip: {fileID: 8300000, guid: d3c5c90ffabe6b648a8d79707ed390d1, type: 3}
+  - id: b240
+    speaker: LIGHTHOUSE
+    text: 240
+    clip: {fileID: 8300000, guid: 3c0ab38f3f8de6a488067f8ea7943a84, type: 3}
+  - id: b250
+    speaker: LIGHTHOUSE
+    text: 250
+    clip: {fileID: 8300000, guid: 55a4ca2b1fad99a44ac3943e781be7d3, type: 3}
+  - id: b260
+    speaker: LIGHTHOUSE
+    text: 260
+    clip: {fileID: 8300000, guid: c1946a2315b7daa498182a0b7f94f888, type: 3}
+  - id: b270
+    speaker: LIGHTHOUSE
+    text: 270
+    clip: {fileID: 8300000, guid: 63f8e9c85b3f0d04588f4a25079ca044, type: 3}
+  - id: b280
+    speaker: LIGHTHOUSE
+    text: 280
+    clip: {fileID: 8300000, guid: 9be35814332d2904a8ae7e6a705f46ea, type: 3}
+  - id: b290
+    speaker: LIGHTHOUSE
+    text: 290
+    clip: {fileID: 8300000, guid: b549612ae98eb9843878b5c0137d5ef6, type: 3}
+  - id: b300
+    speaker: LIGHTHOUSE
+    text: 300
+    clip: {fileID: 8300000, guid: bd4aae19e5c63a446b79060ae02ac024, type: 3}
+  - id: b310
+    speaker: LIGHTHOUSE
+    text: 310
+    clip: {fileID: 8300000, guid: 806b196e04b7ee84f95e5437f0a1eb6b, type: 3}
+  - id: b320
+    speaker: LIGHTHOUSE
+    text: 320
+    clip: {fileID: 8300000, guid: 96ae48e74aac0d14bb5aac144c9ea671, type: 3}
+  - id: b330
+    speaker: LIGHTHOUSE
+    text: 330
+    clip: {fileID: 8300000, guid: f878d98bb7249fc498ff960e8892e8c4, type: 3}
+  - id: b340
+    speaker: LIGHTHOUSE
+    text: 340
+    clip: {fileID: 8300000, guid: 55893b4b03d3a244b87dc533549be125, type: 3}
+  - id: b350
+    speaker: LIGHTHOUSE
+    text: 350
+    clip: {fileID: 8300000, guid: 25812a774c905c544b475fa802e614ef, type: 3}
+  - id: b360
+    speaker: LIGHTHOUSE
+    text: 360
+    clip: {fileID: 8300000, guid: f10b63f160bc846408f84b4100af55fc, type: 3}
+  - id: r01
+    speaker: LIGHTHOUSE
+    text: 1 miles
+    clip: {fileID: 8300000, guid: d935313fd8cdfd7408f1dbaaec0cd4cd, type: 3}
+  - id: r02
+    speaker: LIGHTHOUSE
+    text: 2 miles
+    clip: {fileID: 8300000, guid: 56a49278fb06ffa4e845481adadc1e7c, type: 3}
+  - id: r03
+    speaker: LIGHTHOUSE
+    text: 3 miles
+    clip: {fileID: 8300000, guid: 7c9909d52ffa0f5429079e71db3fc507, type: 3}
+  - id: r04
+    speaker: LIGHTHOUSE
+    text: 4 miles
+    clip: {fileID: 8300000, guid: 4e533e99042e9524f92fe343fb9ffa04, type: 3}
+  - id: r05
+    speaker: LIGHTHOUSE
+    text: 5 miles
+    clip: {fileID: 8300000, guid: 4e7ac20811142ea4293765d4026b194e, type: 3}
+  - id: r06
+    speaker: LIGHTHOUSE
+    text: 6 miles
+    clip: {fileID: 8300000, guid: 4e8ab61b57ab7e94b84f673ad2d0802b, type: 3}
+  - id: r07
+    speaker: LIGHTHOUSE
+    text: 7 miles
+    clip: {fileID: 8300000, guid: 60df4a51c59ded9489371b528f4b3079, type: 3}
+  - id: r08
+    speaker: LIGHTHOUSE
+    text: 8 miles
+    clip: {fileID: 8300000, guid: 81b5712e88207024497c383a6a2c8ae9, type: 3}
+  - id: r09
+    speaker: LIGHTHOUSE
+    text: 9 miles
+    clip: {fileID: 8300000, guid: 611198e8fee9ebf4fae07f384edf72b4, type: 3}
+  - id: r10
+    speaker: LIGHTHOUSE
+    text: 10 miles
+    clip: {fileID: 8300000, guid: 627aa5eaa82eb754fa6c9ce8d9162b4c, type: 3}
+  - id: r11
+    speaker: LIGHTHOUSE
+    text: 11 miles
+    clip: {fileID: 8300000, guid: c1da27632399cb7439926c38d07a64d9, type: 3}
+  - id: r12
+    speaker: LIGHTHOUSE
+    text: 12 miles
+    clip: {fileID: 8300000, guid: 08b8d1a3aa21dd14796132a0341929fb, type: 3}
+  - id: r13
+    speaker: LIGHTHOUSE
+    text: 13 miles
+    clip: {fileID: 8300000, guid: d8a83836ae4b2d64aa845e84a6832f94, type: 3}
+  - id: r14
+    speaker: LIGHTHOUSE
+    text: 14 miles
+    clip: {fileID: 8300000, guid: 4b6486e6343dac64284a7a839ff7ab02, type: 3}
+  - id: r15
+    speaker: LIGHTHOUSE
+    text: 15 miles
+    clip: {fileID: 8300000, guid: 3a7e159f99aa71b4e8839f593bc32a5a, type: 3}
+  - id: r16
+    speaker: LIGHTHOUSE
+    text: 16 miles
+    clip: {fileID: 8300000, guid: b715239786191fa499473971aa15457f, type: 3}
+  - id: r17
+    speaker: LIGHTHOUSE
+    text: 17 miles
+    clip: {fileID: 8300000, guid: 2bd7e0a1fee3b9940b7322b5dc1f4f42, type: 3}
+  - id: r18
+    speaker: LIGHTHOUSE
+    text: 18 miles
+    clip: {fileID: 8300000, guid: 02618032c80e25d4d998fe69368f1152, type: 3}
+  - id: r19
+    speaker: LIGHTHOUSE
+    text: 19 miles
+    clip: {fileID: 8300000, guid: 305374434aa006449bae2315e72bb3bd, type: 3}
+  - id: r20
+    speaker: LIGHTHOUSE
+    text: 20 miles
+    clip: {fileID: 8300000, guid: 1cf1a5bf0ab929b45b57310902544278, type: 3}
+  - id: r25
+    speaker: LIGHTHOUSE
+    text: 25 miles
+    clip: {fileID: 8300000, guid: 6067e46b21fdc8f4098d5db42a03cf65, type: 3}
+  - id: r30
+    speaker: LIGHTHOUSE
+    text: 30 miles
+    clip: {fileID: 8300000, guid: 0b4f8703bf8744c419ce75f88de256f5, type: 3}
+  - id: r35
+    speaker: LIGHTHOUSE
+    text: 35 miles
+    clip: {fileID: 8300000, guid: dfd4ed968c185924480b10d0b7b391af, type: 3}
+  - id: r40
+    speaker: LIGHTHOUSE
+    text: 40 miles
+    clip: {fileID: 8300000, guid: 7a658bb17e1bb7d40867592e54dbf98f, type: 3}
+  - id: a01
+    speaker: LIGHTHOUSE
+    text: 1,000
+    clip: {fileID: 8300000, guid: f5349784b9dc99946b04081cdba9d2af, type: 3}
+  - id: a02
+    speaker: LIGHTHOUSE
+    text: 2,000
+    clip: {fileID: 8300000, guid: 9b4d70b255e33df4ea8e48210b99b35a, type: 3}
+  - id: a03
+    speaker: LIGHTHOUSE
+    text: 3,000
+    clip: {fileID: 8300000, guid: 2051bfbe1b900064493cfa9c61e466d1, type: 3}
+  - id: a04
+    speaker: LIGHTHOUSE
+    text: 4,000
+    clip: {fileID: 8300000, guid: ba488087bc0e26045b58ec1a0149b694, type: 3}
+  - id: a05
+    speaker: LIGHTHOUSE
+    text: 5,000
+    clip: {fileID: 8300000, guid: e1d20a54a45f8a246a4fe698c936641b, type: 3}
+  - id: a06
+    speaker: LIGHTHOUSE
+    text: 6,000
+    clip: {fileID: 8300000, guid: 1b5b7bfb95142da408ce7c923acbaa03, type: 3}
+  - id: a07
+    speaker: LIGHTHOUSE
+    text: 7,000
+    clip: {fileID: 8300000, guid: de1ad56478fa20a40a523d00d423549b, type: 3}
+  - id: a08
+    speaker: LIGHTHOUSE
+    text: 8,000
+    clip: {fileID: 8300000, guid: 7903a272290b13944af1b2a4e677a7e0, type: 3}
+  - id: a09
+    speaker: LIGHTHOUSE
+    text: 9,000
+    clip: {fileID: 8300000, guid: 12837f6e044671b4fb938a6cf328729b, type: 3}
+  - id: a10
+    speaker: LIGHTHOUSE
+    text: 10,000
+    clip: {fileID: 8300000, guid: 39d6c9746f912ec43b0f959ed844f1c8, type: 3}
+  - id: a11
+    speaker: LIGHTHOUSE
+    text: 11,000
+    clip: {fileID: 8300000, guid: cf03c27341e6d224ea44173cec1c3131, type: 3}
+  - id: a12
+    speaker: LIGHTHOUSE
+    text: 12,000
+    clip: {fileID: 8300000, guid: e939f99dfaca1b84281afdf9fbd41ba3, type: 3}
+  - id: a13
+    speaker: LIGHTHOUSE
+    text: 13,000
+    clip: {fileID: 8300000, guid: f37c72628c0c781429d2327b03b4ef7d, type: 3}
+  - id: a14
+    speaker: LIGHTHOUSE
+    text: 14,000
+    clip: {fileID: 8300000, guid: 4d017daa8128ef34fb48c2b13b48bf74, type: 3}
+  - id: a15
+    speaker: LIGHTHOUSE
+    text: 15,000
+    clip: {fileID: 8300000, guid: fefd29aed4e6fff42a353cd8dbf84d1c, type: 3}
+  - id: a16
+    speaker: LIGHTHOUSE
+    text: 16,000
+    clip: {fileID: 8300000, guid: 76f382f5c6a79d64b9c0d5bf3d36fa2b, type: 3}
+  - id: a17
+    speaker: LIGHTHOUSE
+    text: 17,000
+    clip: {fileID: 8300000, guid: e844dccff8253b14a96177265df435d4, type: 3}
+  - id: a18
+    speaker: LIGHTHOUSE
+    text: 18,000
+    clip: {fileID: 8300000, guid: 9492b2160edfb13429886669b6b4345c, type: 3}
+  - id: a19
+    speaker: LIGHTHOUSE
+    text: 19,000
+    clip: {fileID: 8300000, guid: 275d56f8096606c438ae878cc8806fe3, type: 3}
+  - id: a20
+    speaker: LIGHTHOUSE
+    text: 20,000
+    clip: {fileID: 8300000, guid: 2955ead2fe76a9b4a966fceda02ed47b, type: 3}
+  - id: a21
+    speaker: LIGHTHOUSE
+    text: 21,000
+    clip: {fileID: 8300000, guid: 1847ce8f849572249ae4b77cff9b6a70, type: 3}
+  - id: a22
+    speaker: LIGHTHOUSE
+    text: 22,000
+    clip: {fileID: 8300000, guid: e75a6b78d20580d469fd3a1c29595bd8, type: 3}
+  - id: a23
+    speaker: LIGHTHOUSE
+    text: 23,000
+    clip: {fileID: 8300000, guid: fd5536e3f98367d4c8f6628dd17158da, type: 3}
+  - id: a24
+    speaker: LIGHTHOUSE
+    text: 24,000
+    clip: {fileID: 8300000, guid: 467614370a7d2f14398b451966f032b8, type: 3}
+  - id: a25
+    speaker: LIGHTHOUSE
+    text: 25,000
+    clip: {fileID: 8300000, guid: 47c0cef8c9d7f404ab3065555a935ad6, type: 3}
+  - id: a26
+    speaker: LIGHTHOUSE
+    text: 26,000
+    clip: {fileID: 8300000, guid: ec38ef82e13254e499e43f140b1627e6, type: 3}
+  - id: a27
+    speaker: LIGHTHOUSE
+    text: 27,000
+    clip: {fileID: 8300000, guid: 8d0876c271f15854db4181bbea43bb9c, type: 3}
+  - id: a28
+    speaker: LIGHTHOUSE
+    text: 28,000
+    clip: {fileID: 8300000, guid: 53a3631a1efc8b242913cd91c716e769, type: 3}
+  - id: a29
+    speaker: LIGHTHOUSE
+    text: 29,000
+    clip: {fileID: 8300000, guid: 1d8a28e517882bc49ade8518cc097047, type: 3}
+  - id: a30
+    speaker: LIGHTHOUSE
+    text: 30,000
+    clip: {fileID: 8300000, guid: fd2050d07079c2b4d88f4ad356ac0368, type: 3}
+  - id: s_hot
+    speaker: LIGHTHOUSE
+    text: hot, hostile.
+    clip: {fileID: 8300000, guid: 5bccf14e561b6ff44b84bbd0eb278b21, type: 3}
+  - id: s_flanking
+    speaker: LIGHTHOUSE
+    text: flanking, hostile.
+    clip: {fileID: 8300000, guid: efd3ccbea7b53dd43a3737dc0f6770ca, type: 3}
+  - id: s_beaming
+    speaker: LIGHTHOUSE
+    text: beaming, hostile.
+    clip: {fileID: 8300000, guid: 15915a2b807e6b548b4b1360cfabd10e, type: 3}
+  - id: s_cold
+    speaker: LIGHTHOUSE
+    text: cold, hostile.
+    clip: {fileID: 8300000, guid: 33e49638c3caaab4489c1c51e49b88cf, type: 3}
+  - id: amb_1
+    speaker: TOWER
+    text: Cargo Four Seven, Tower. Continue approach, traffic is a fighter in the
+      pattern.
+    clip: {fileID: 8300000, guid: 8f9b5525399d7f64c980921bb252c3e2, type: 3}
+  - id: amb_2
+    speaker: FALCON 21
+    text: Ground, Falcon Two One, request taxi to the hangar.
+    clip: {fileID: 8300000, guid: b88053515f2696d44a5ae11e04ed86df, type: 3}
+  - id: amb_3
+    speaker: GROUND
+    text: Falcon Two One, Ground. Taxi to parking, give way to the fuel truck.
+    clip: {fileID: 8300000, guid: 5523add07036a3f40b97a9127518ca28, type: 3}
+  - id: amb_4
+    speaker: CARGO 47
+    text: Tower, Cargo Four Seven, one five miles south, inbound.
+    clip: {fileID: 8300000, guid: a57916c725feadc45a6ed24d51ed211f, type: 3}
+  - id: amb_5
+    speaker: GROUND
+    text: All stations, Ground. Altimeter two niner niner two.
+    clip: {fileID: 8300000, guid: 79059fb38ba70a44d9aaa3ba34210760, type: 3}
+  - id: amb_6
+    speaker: FALCON 21
+    text: Ground, Falcon Two One, parked, shutting down. Good day.
+    clip: {fileID: 8300000, guid: 93a8938d55f4d4c4da9636ac4d110b30, type: 3}
+  - id: amb_7
+    speaker: TOWER
+    text: Cargo Four Seven, Tower. Hold south of the field at three thousand.
+    clip: {fileID: 8300000, guid: 1c2947c6be0d0e042a6998c2f99512ea, type: 3}
+  - id: amb_8
+    speaker: CARGO 47
+    text: Cargo Four Seven, holding south, three thousand.
+    clip: {fileID: 8300000, guid: 109d6c95eaaa91b49a3a399c6a63df83, type: 3}
+  textMaterial: {fileID: 2100000, guid: 0c024ff453968244abab8966d9341ed4, type: 2}

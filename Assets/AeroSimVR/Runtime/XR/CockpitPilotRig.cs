@@ -45,6 +45,7 @@ namespace AeroSimVR.XR
             foreach (var b in new Behaviour[] { GetComponent<ControllerFlightInput>(), GetComponent<ContextControls>(), GetComponent<ControlHints>(), GetComponentInChildren<Avionics.HelmetDisplay>(true) })
                 if (b != null) b.enabled = seated;
             Audio.CabinAcoustics.External = !seated;
+            if (seated) Mission.FlightRadio.Attach(gameObject); else if (TryGetComponent(out Mission.FlightRadio radio)) radio.enabled = false;
         }
         void Start() => WearGloves();      // also for a rig the scene seated itself
 

@@ -113,6 +113,9 @@ Practice range (flights from the airport): about 10 km straight ahead of the run
 Loadout: second board, right of the briefing; for flights from the main menu the row *Weapons* on the selection screen. Both share one choice per jet, which is kept.
 To record on the headset (25 December, later): reach of the arm switch and keys, readability of the loadout board, frame time with four missiles in the air, a normal take-off without a burst tyre.
 
+Radio (every flight, needs BATT): Ground answers about 3 s after battery on; with both engines running you ask for taxi, on the runway you get take-off clearance, after take-off a hand-over to the range (airport) or to
+the controller (island), near the field landing clearance with a wheels-down reminder, after stopping a last call. Weapon, kill, fuel and emergency calls follow what happens. Other traffic talks now and then, quieter and without subtitle.
+
 Editor keys: Enter = fly, Escape held = menu, numpad 1 fire, 3 flares, * weapon, / target, - mode, + master arm.
 
 To record on the headset (new on 25 December): frame time on the main base, by day and night; visor boxes and look-to-choose; comfort of the outside

@@ -1,5 +1,6 @@
 using AeroSimVR.Combat;
 using AeroSimVR.Flight;
+using AeroSimVR.Mission;
 using AeroSimVR.World;
 using FlightSim.Core;
 using UnityEngine;
@@ -104,6 +105,7 @@ namespace FlightSim.Environments
             detailed = near.ToArray();
             Draw(true);
             CombatKit.Equip(transform);
+            FlightRadio.Home = new FlightRadio.Airfield { start = new Vector3(300f, 0f, 0f), heading = 0f, length = 3200f };      // AirportLayoutBuilder: RunwayX, RunwayStart, RunwayLength
             AirportHangars.Mark();
         }
 

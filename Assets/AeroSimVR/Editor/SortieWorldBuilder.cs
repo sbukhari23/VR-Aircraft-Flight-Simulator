@@ -319,7 +319,6 @@ namespace AeroSimVR.Editor
             var m = new Mesh { name = "Precipitation" }; m.SetVertices(v); m.SetUVs(0, u); m.SetTriangles(t, 0); m.bounds = new Bounds(Vector3.zero, Vector3.one * 100f); return GameContent.SaveMesh(m, "Precipitation_Mesh");
         }
 
-        [Serializable] sealed class RadioFile { public RadioChannel.Line[] lines; }
         static AudioClip Clip(string n) => AssetDatabase.LoadAssetAtPath<AudioClip>(ProjectSetup.Root + "/Audio/" + n + ".wav");
 
         [MenuItem("AeroSim VR/Setup/Build Sortie Scene")]
@@ -338,9 +337,7 @@ namespace AeroSimVR.Editor
             var weather = new GameObject("Weather").AddComponent<WeatherController>(); weather.sun = sun; weather.precipitationMesh = PrecipMesh(); weather.precipitationMaterial = GameContent.Mat("World_Precipitation", "AeroSim/Precipitation", null);
             weather.boltMaterial = GameContent.BoltMaterial(); weather.rainLoop = Clip("fx_rain_loop"); weather.windLoop = Clip("fx_wind_loop"); weather.thunder = new[] { Clip("fx_thunder1"), Clip("fx_thunder2") };
             var radio = new GameObject("Radio").AddComponent<RadioChannel>();
-            var raw = JsonUtility.FromJson<RadioFile>(File.ReadAllText(ProjectSetup.Root + "/Audio/Radio/radio_lines.json"));
-            radio.lines = raw.lines.Select(l => { l.clip = Clip("Radio/" + l.id); return l; }).ToArray();
-            radio.textMaterial = AssetDatabase.LoadAssetAtPath<Material>(FA18InspiredImport.HudTextMaterialPath);
+            radio.kit = RadioBuilder.Kit();
 
             var director = new GameObject("Mission").AddComponent<MissionDirector>(); director.radio = radio; director.terrain = w; director.strikeTargets = targets; director.samSites = sams; director.strikeRoot = site;
             var raptorPaint = AssetDatabase.LoadAssetAtPath<Material>(FA18InspiredImport.Raptor.MaterialDir + "/F22Inspired_Paint.mat");

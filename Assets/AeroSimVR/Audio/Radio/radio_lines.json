@@ -2,113 +2,868 @@
  "lines": [
   {
    "id": "tower_start",
-   "speaker": "TOWER",
-   "text": "Kestrel One, Northfield Tower. Start up when ready. Wind two one zero, six knots."
+   "speaker": "GROUND",
+   "text": "Kestrel One One, Ground. Start approved. Wind 340 at 6, altimeter 29.92. Call when ready to taxi."
+  },
+  {
+   "id": "lead_taxi",
+   "speaker": "KESTREL 1",
+   "text": "Ground, Kestrel One One, engines running, ready to taxi."
+  },
+  {
+   "id": "tower_taxi",
+   "speaker": "GROUND",
+   "text": "Kestrel One One, Ground. Taxi to runway 36, hold short. Contact Tower when ready."
+  },
+  {
+   "id": "lead_ready",
+   "speaker": "KESTREL 1",
+   "text": "Tower, Kestrel One One, holding short runway 36, ready for departure."
   },
   {
    "id": "tower_takeoff",
    "speaker": "TOWER",
-   "text": "Kestrel One, cleared for take-off. Good hunting."
+   "text": "Kestrel One One, Tower. Wind 340 at 6, runway 36, cleared for takeoff."
   },
   {
-   "id": "tower_free",
+   "id": "lead_takeoff",
+   "speaker": "KESTREL 1",
+   "text": "Cleared for takeoff, runway 36, Kestrel One One."
+  },
+  {
+   "id": "tower_departure",
    "speaker": "TOWER",
-   "text": "Kestrel One, cleared for take-off. The airspace is yours. Enjoy the flight."
+   "text": "Kestrel One One, contact Lighthouse. Good flight."
   },
   {
-   "id": "wing_airborne",
-   "speaker": "KESTREL 2",
-   "text": "Two is overhead, joining on your wing."
+   "id": "tower_departure_range",
+   "speaker": "TOWER",
+   "text": "Kestrel One One, contact Range Control. Good flight."
   },
   {
-   "id": "wing_inposition",
-   "speaker": "KESTREL 2",
-   "text": "Two is in position."
+   "id": "lead_inbound",
+   "speaker": "KESTREL 1",
+   "text": "Tower, Kestrel One One, inbound for landing, full stop."
   },
   {
-   "id": "lh_canyon",
-   "speaker": "LIGHTHOUSE",
-   "text": "Kestrel, Lighthouse. Enemy radar covers the mountains. Stay low in the canyon and they will not see you."
-  },
-  {
-   "id": "lh_canyon_in",
-   "speaker": "LIGHTHOUSE",
-   "text": "Follow the river north to the lake. Keep it low."
-  },
-  {
-   "id": "lh_detected",
-   "speaker": "LIGHTHOUSE",
-   "text": "Kestrel, their radar has you. Get lower."
-  },
-  {
-   "id": "wing_missile",
-   "speaker": "KESTREL 2",
-   "text": "Missile launch! Break! Flares, flares!"
-  },
-  {
-   "id": "lh_target",
-   "speaker": "LIGHTHOUSE",
-   "text": "The lake is just ahead. Weapons free. Destroy the radar and the launchers."
-  },
-  {
-   "id": "wing_hit_target",
-   "speaker": "KESTREL 2",
-   "text": "Good hit! Target destroyed."
-  },
-  {
-   "id": "lh_targets_done",
-   "speaker": "LIGHTHOUSE",
-   "text": "All targets destroyed. Outstanding work, Kestrel."
-  },
-  {
-   "id": "lh_bandits",
-   "speaker": "LIGHTHOUSE",
-   "text": "Kestrel, Lighthouse. Bandits inbound from the north, closing fast. Engage."
-  },
-  {
-   "id": "wing_engage",
-   "speaker": "KESTREL 2",
-   "text": "Two is engaging."
-  },
-  {
-   "id": "wing_splash",
-   "speaker": "KESTREL 2",
-   "text": "Splash one!"
-  },
-  {
-   "id": "lh_clear",
-   "speaker": "LIGHTHOUSE",
-   "text": "Picture is clear. Kestrel, return to base."
-  },
-  {
-   "id": "lh_cap",
-   "speaker": "LIGHTHOUSE",
-   "text": "Kestrel, Lighthouse. Hold over the island. Enemy fighters expected from the north."
-  },
-  {
-   "id": "lh_wave",
-   "speaker": "LIGHTHOUSE",
-   "text": "New group, north. Engage."
-  },
-  {
-   "id": "lh_storm",
-   "speaker": "LIGHTHOUSE",
-   "text": "Be advised, storm over the mountains. Expect turbulence and lightning."
-  },
-  {
-   "id": "wing_player_hit",
-   "speaker": "KESTREL 2",
-   "text": "Lead, you are hit! Check your jet."
+   "id": "tower_inbound",
+   "speaker": "TOWER",
+   "text": "Kestrel One One, Tower. Runway 36 in use, wind 340 at 6. Report final."
   },
   {
    "id": "tower_land",
    "speaker": "TOWER",
-   "text": "Kestrel One, welcome back. The runway is yours, cleared to land."
+   "text": "Kestrel One One, check wheels down. Wind 340 at 6, runway 36, cleared to land."
+  },
+  {
+   "id": "tower_land_18",
+   "speaker": "TOWER",
+   "text": "Kestrel One One, check wheels down. Wind 340 at 6, runway 18, cleared to land."
+  },
+  {
+   "id": "lead_land",
+   "speaker": "KESTREL 1",
+   "text": "Gear down and locked, cleared to land, Kestrel One One."
+  },
+  {
+   "id": "lead_land_nogear",
+   "speaker": "KESTREL 1",
+   "text": "Cleared to land, Kestrel One One."
+  },
+  {
+   "id": "tower_gear",
+   "speaker": "TOWER",
+   "text": "Kestrel One One, go around! Go around! Your gear is up!"
   },
   {
    "id": "tower_landed",
    "speaker": "TOWER",
-   "text": "Welcome home, Kestrel. That was a fine piece of flying."
+   "text": "Kestrel One One, exit when able, contact Ground. Welcome back."
+  },
+  {
+   "id": "lead_engine",
+   "speaker": "KESTREL 1",
+   "text": "Mayday, mayday, mayday. Kestrel One One, engine failure, returning to base."
+  },
+  {
+   "id": "lead_fire",
+   "speaker": "KESTREL 1",
+   "text": "Mayday, mayday, mayday. Kestrel One One, engine fire, returning to base."
+  },
+  {
+   "id": "lead_hyd",
+   "speaker": "KESTREL 1",
+   "text": "Kestrel One One, declaring an emergency. Hydraulic failure, returning to base."
+  },
+  {
+   "id": "lead_elec",
+   "speaker": "KESTREL 1",
+   "text": "Kestrel One One, declaring an emergency. Electrical failure, returning to base."
+  },
+  {
+   "id": "lead_jam",
+   "speaker": "KESTREL 1",
+   "text": "Kestrel One One, declaring an emergency. Flight control failure, returning to base."
+  },
+  {
+   "id": "tower_emergency",
+   "speaker": "TOWER",
+   "text": "Kestrel One One, Tower. Roger your emergency. Wind 340 at 6, any runway is yours. Crash crew is standing by."
+  },
+  {
+   "id": "lead_splash1",
+   "speaker": "KESTREL 1",
+   "text": "Splash one!"
+  },
+  {
+   "id": "lead_splash2",
+   "speaker": "KESTREL 1",
+   "text": "Splash two!"
+  },
+  {
+   "id": "lead_splash3",
+   "speaker": "KESTREL 1",
+   "text": "Splash three!"
+  },
+  {
+   "id": "lead_splash4",
+   "speaker": "KESTREL 1",
+   "text": "Splash four!"
+  },
+  {
+   "id": "lead_splash5",
+   "speaker": "KESTREL 1",
+   "text": "Splash five!"
+  },
+  {
+   "id": "lead_splash6",
+   "speaker": "KESTREL 1",
+   "text": "Splash six!"
+  },
+  {
+   "id": "lead_fox2",
+   "speaker": "KESTREL 1",
+   "text": "Fox two!"
+  },
+  {
+   "id": "lead_fox3",
+   "speaker": "KESTREL 1",
+   "text": "Fox three!"
+  },
+  {
+   "id": "lead_pitbull",
+   "speaker": "KESTREL 1",
+   "text": "Pitbull!"
+  },
+  {
+   "id": "lead_rifle",
+   "speaker": "KESTREL 1",
+   "text": "Rifle!"
+  },
+  {
+   "id": "lead_away",
+   "speaker": "KESTREL 1",
+   "text": "One away."
+  },
+  {
+   "id": "lead_guns",
+   "speaker": "KESTREL 1",
+   "text": "Guns, guns, guns!"
+  },
+  {
+   "id": "lead_hit",
+   "speaker": "KESTREL 1",
+   "text": "Good hit, target destroyed."
+  },
+  {
+   "id": "lead_defending",
+   "speaker": "KESTREL 1",
+   "text": "Kestrel One One, defending!"
+  },
+  {
+   "id": "lead_winchester",
+   "speaker": "KESTREL 1",
+   "text": "Kestrel One One, winchester."
+  },
+  {
+   "id": "lead_joker",
+   "speaker": "KESTREL 1",
+   "text": "Kestrel One One, joker."
+  },
+  {
+   "id": "lead_bingo",
+   "speaker": "KESTREL 1",
+   "text": "Kestrel One One, bingo fuel, returning to base."
+  },
+  {
+   "id": "lead_commit",
+   "speaker": "KESTREL 1",
+   "text": "Kestrel One One, commit."
+  },
+  {
+   "id": "lead_checkin",
+   "speaker": "KESTREL 1",
+   "text": "Lighthouse, Kestrel One One, checking in, two ships, request picture."
+  },
+  {
+   "id": "lead_range",
+   "speaker": "KESTREL 1",
+   "text": "Range Control, Kestrel One One, checking in, single ship, request range status."
+  },
+  {
+   "id": "wing_airborne",
+   "speaker": "KESTREL 2",
+   "text": "Two's airborne, visual, joining."
+  },
+  {
+   "id": "wing_inposition",
+   "speaker": "KESTREL 2",
+   "text": "Two's saddled."
+  },
+  {
+   "id": "wing_engage",
+   "speaker": "KESTREL 2",
+   "text": "Two's engaged!"
+  },
+  {
+   "id": "wing_splash",
+   "speaker": "KESTREL 2",
+   "text": "Two, splash one!"
+  },
+  {
+   "id": "wing_hit_target",
+   "speaker": "KESTREL 2",
+   "text": "Two, good hit, target destroyed."
+  },
+  {
+   "id": "wing_rifle",
+   "speaker": "KESTREL 2",
+   "text": "Two, rifle!"
+  },
+  {
+   "id": "wing_fox2",
+   "speaker": "KESTREL 2",
+   "text": "Two, fox two!"
+  },
+  {
+   "id": "wing_fox3",
+   "speaker": "KESTREL 2",
+   "text": "Two, fox three!"
+  },
+  {
+   "id": "wing_mud",
+   "speaker": "KESTREL 2",
+   "text": "Two, mud! They have us on radar. Get low!"
+  },
+  {
+   "id": "wing_player_hit",
+   "speaker": "KESTREL 2",
+   "text": "One, you're hit! Check your jet!"
+  },
+  {
+   "id": "wing_sam_l",
+   "speaker": "KESTREL 2",
+   "text": "SAM launch, left side! Break left! Chaff!"
+  },
+  {
+   "id": "wing_heat_l",
+   "speaker": "KESTREL 2",
+   "text": "One, break left! Flares, flares!"
+  },
+  {
+   "id": "wing_radar_l",
+   "speaker": "KESTREL 2",
+   "text": "Missile, left side! Notch left! Chaff!"
+  },
+  {
+   "id": "wing_sam_r",
+   "speaker": "KESTREL 2",
+   "text": "SAM launch, right side! Break right! Chaff!"
+  },
+  {
+   "id": "wing_heat_r",
+   "speaker": "KESTREL 2",
+   "text": "One, break right! Flares, flares!"
+  },
+  {
+   "id": "wing_radar_r",
+   "speaker": "KESTREL 2",
+   "text": "Missile, right side! Notch right! Chaff!"
+  },
+  {
+   "id": "lh_canyon",
+   "speaker": "LIGHTHOUSE",
+   "text": "Kestrel, Lighthouse. Hostile radar covers the mountains. Stay in the canyon, below the ridges."
+  },
+  {
+   "id": "lh_canyon_in",
+   "speaker": "LIGHTHOUSE",
+   "text": "Kestrel, follow the river north to the lake."
+  },
+  {
+   "id": "lh_detected",
+   "speaker": "LIGHTHOUSE",
+   "text": "Kestrel, hostile radar has you. Descend, descend."
+  },
+  {
+   "id": "lh_target",
+   "speaker": "LIGHTHOUSE",
+   "text": "Kestrel, Lighthouse. Target area on the nose, four miles. Radar and launchers are hostile. Weapons free."
+  },
+  {
+   "id": "lh_targets_done",
+   "speaker": "LIGHTHOUSE",
+   "text": "Kestrel, Lighthouse. All targets destroyed. Good work."
+  },
+  {
+   "id": "lh_cap",
+   "speaker": "LIGHTHOUSE",
+   "text": "Kestrel, Lighthouse, picture clean. Hold over the island. Expect hostile fighters from the north."
+  },
+  {
+   "id": "lh_clean",
+   "speaker": "LIGHTHOUSE",
+   "text": "Kestrel, Lighthouse, picture clean. Airspace is yours."
+  },
+  {
+   "id": "lh_clear",
+   "speaker": "LIGHTHOUSE",
+   "text": "Kestrel, Lighthouse. Hostile group vanished, picture clean. Return to base."
+  },
+  {
+   "id": "lh_vanished",
+   "speaker": "LIGHTHOUSE",
+   "text": "Kestrel, Lighthouse. Hostile group vanished. Stand by for picture."
+  },
+  {
+   "id": "lh_storm",
+   "speaker": "LIGHTHOUSE",
+   "text": "Kestrel, weather advisory. Thunderstorms over the mountains. Expect severe turbulence."
+  },
+  {
+   "id": "range_hot",
+   "speaker": "RANGE",
+   "text": "Kestrel One One, Range Control. Range is hot. Ground targets and three airborne targets, north of the field. Cleared to engage."
+  },
+  {
+   "id": "lh_group",
+   "speaker": "LIGHTHOUSE",
+   "text": "Kestrel, Lighthouse, group BRAA"
+  },
+  {
+   "id": "lh_new",
+   "speaker": "LIGHTHOUSE",
+   "text": "Kestrel, Lighthouse, pop-up group BRAA"
+  },
+  {
+   "id": "b010",
+   "speaker": "LIGHTHOUSE",
+   "text": "010"
+  },
+  {
+   "id": "b020",
+   "speaker": "LIGHTHOUSE",
+   "text": "020"
+  },
+  {
+   "id": "b030",
+   "speaker": "LIGHTHOUSE",
+   "text": "030"
+  },
+  {
+   "id": "b040",
+   "speaker": "LIGHTHOUSE",
+   "text": "040"
+  },
+  {
+   "id": "b050",
+   "speaker": "LIGHTHOUSE",
+   "text": "050"
+  },
+  {
+   "id": "b060",
+   "speaker": "LIGHTHOUSE",
+   "text": "060"
+  },
+  {
+   "id": "b070",
+   "speaker": "LIGHTHOUSE",
+   "text": "070"
+  },
+  {
+   "id": "b080",
+   "speaker": "LIGHTHOUSE",
+   "text": "080"
+  },
+  {
+   "id": "b090",
+   "speaker": "LIGHTHOUSE",
+   "text": "090"
+  },
+  {
+   "id": "b100",
+   "speaker": "LIGHTHOUSE",
+   "text": "100"
+  },
+  {
+   "id": "b110",
+   "speaker": "LIGHTHOUSE",
+   "text": "110"
+  },
+  {
+   "id": "b120",
+   "speaker": "LIGHTHOUSE",
+   "text": "120"
+  },
+  {
+   "id": "b130",
+   "speaker": "LIGHTHOUSE",
+   "text": "130"
+  },
+  {
+   "id": "b140",
+   "speaker": "LIGHTHOUSE",
+   "text": "140"
+  },
+  {
+   "id": "b150",
+   "speaker": "LIGHTHOUSE",
+   "text": "150"
+  },
+  {
+   "id": "b160",
+   "speaker": "LIGHTHOUSE",
+   "text": "160"
+  },
+  {
+   "id": "b170",
+   "speaker": "LIGHTHOUSE",
+   "text": "170"
+  },
+  {
+   "id": "b180",
+   "speaker": "LIGHTHOUSE",
+   "text": "180"
+  },
+  {
+   "id": "b190",
+   "speaker": "LIGHTHOUSE",
+   "text": "190"
+  },
+  {
+   "id": "b200",
+   "speaker": "LIGHTHOUSE",
+   "text": "200"
+  },
+  {
+   "id": "b210",
+   "speaker": "LIGHTHOUSE",
+   "text": "210"
+  },
+  {
+   "id": "b220",
+   "speaker": "LIGHTHOUSE",
+   "text": "220"
+  },
+  {
+   "id": "b230",
+   "speaker": "LIGHTHOUSE",
+   "text": "230"
+  },
+  {
+   "id": "b240",
+   "speaker": "LIGHTHOUSE",
+   "text": "240"
+  },
+  {
+   "id": "b250",
+   "speaker": "LIGHTHOUSE",
+   "text": "250"
+  },
+  {
+   "id": "b260",
+   "speaker": "LIGHTHOUSE",
+   "text": "260"
+  },
+  {
+   "id": "b270",
+   "speaker": "LIGHTHOUSE",
+   "text": "270"
+  },
+  {
+   "id": "b280",
+   "speaker": "LIGHTHOUSE",
+   "text": "280"
+  },
+  {
+   "id": "b290",
+   "speaker": "LIGHTHOUSE",
+   "text": "290"
+  },
+  {
+   "id": "b300",
+   "speaker": "LIGHTHOUSE",
+   "text": "300"
+  },
+  {
+   "id": "b310",
+   "speaker": "LIGHTHOUSE",
+   "text": "310"
+  },
+  {
+   "id": "b320",
+   "speaker": "LIGHTHOUSE",
+   "text": "320"
+  },
+  {
+   "id": "b330",
+   "speaker": "LIGHTHOUSE",
+   "text": "330"
+  },
+  {
+   "id": "b340",
+   "speaker": "LIGHTHOUSE",
+   "text": "340"
+  },
+  {
+   "id": "b350",
+   "speaker": "LIGHTHOUSE",
+   "text": "350"
+  },
+  {
+   "id": "b360",
+   "speaker": "LIGHTHOUSE",
+   "text": "360"
+  },
+  {
+   "id": "r01",
+   "speaker": "LIGHTHOUSE",
+   "text": "1 miles"
+  },
+  {
+   "id": "r02",
+   "speaker": "LIGHTHOUSE",
+   "text": "2 miles"
+  },
+  {
+   "id": "r03",
+   "speaker": "LIGHTHOUSE",
+   "text": "3 miles"
+  },
+  {
+   "id": "r04",
+   "speaker": "LIGHTHOUSE",
+   "text": "4 miles"
+  },
+  {
+   "id": "r05",
+   "speaker": "LIGHTHOUSE",
+   "text": "5 miles"
+  },
+  {
+   "id": "r06",
+   "speaker": "LIGHTHOUSE",
+   "text": "6 miles"
+  },
+  {
+   "id": "r07",
+   "speaker": "LIGHTHOUSE",
+   "text": "7 miles"
+  },
+  {
+   "id": "r08",
+   "speaker": "LIGHTHOUSE",
+   "text": "8 miles"
+  },
+  {
+   "id": "r09",
+   "speaker": "LIGHTHOUSE",
+   "text": "9 miles"
+  },
+  {
+   "id": "r10",
+   "speaker": "LIGHTHOUSE",
+   "text": "10 miles"
+  },
+  {
+   "id": "r11",
+   "speaker": "LIGHTHOUSE",
+   "text": "11 miles"
+  },
+  {
+   "id": "r12",
+   "speaker": "LIGHTHOUSE",
+   "text": "12 miles"
+  },
+  {
+   "id": "r13",
+   "speaker": "LIGHTHOUSE",
+   "text": "13 miles"
+  },
+  {
+   "id": "r14",
+   "speaker": "LIGHTHOUSE",
+   "text": "14 miles"
+  },
+  {
+   "id": "r15",
+   "speaker": "LIGHTHOUSE",
+   "text": "15 miles"
+  },
+  {
+   "id": "r16",
+   "speaker": "LIGHTHOUSE",
+   "text": "16 miles"
+  },
+  {
+   "id": "r17",
+   "speaker": "LIGHTHOUSE",
+   "text": "17 miles"
+  },
+  {
+   "id": "r18",
+   "speaker": "LIGHTHOUSE",
+   "text": "18 miles"
+  },
+  {
+   "id": "r19",
+   "speaker": "LIGHTHOUSE",
+   "text": "19 miles"
+  },
+  {
+   "id": "r20",
+   "speaker": "LIGHTHOUSE",
+   "text": "20 miles"
+  },
+  {
+   "id": "r25",
+   "speaker": "LIGHTHOUSE",
+   "text": "25 miles"
+  },
+  {
+   "id": "r30",
+   "speaker": "LIGHTHOUSE",
+   "text": "30 miles"
+  },
+  {
+   "id": "r35",
+   "speaker": "LIGHTHOUSE",
+   "text": "35 miles"
+  },
+  {
+   "id": "r40",
+   "speaker": "LIGHTHOUSE",
+   "text": "40 miles"
+  },
+  {
+   "id": "a01",
+   "speaker": "LIGHTHOUSE",
+   "text": "1,000"
+  },
+  {
+   "id": "a02",
+   "speaker": "LIGHTHOUSE",
+   "text": "2,000"
+  },
+  {
+   "id": "a03",
+   "speaker": "LIGHTHOUSE",
+   "text": "3,000"
+  },
+  {
+   "id": "a04",
+   "speaker": "LIGHTHOUSE",
+   "text": "4,000"
+  },
+  {
+   "id": "a05",
+   "speaker": "LIGHTHOUSE",
+   "text": "5,000"
+  },
+  {
+   "id": "a06",
+   "speaker": "LIGHTHOUSE",
+   "text": "6,000"
+  },
+  {
+   "id": "a07",
+   "speaker": "LIGHTHOUSE",
+   "text": "7,000"
+  },
+  {
+   "id": "a08",
+   "speaker": "LIGHTHOUSE",
+   "text": "8,000"
+  },
+  {
+   "id": "a09",
+   "speaker": "LIGHTHOUSE",
+   "text": "9,000"
+  },
+  {
+   "id": "a10",
+   "speaker": "LIGHTHOUSE",
+   "text": "10,000"
+  },
+  {
+   "id": "a11",
+   "speaker": "LIGHTHOUSE",
+   "text": "11,000"
+  },
+  {
+   "id": "a12",
+   "speaker": "LIGHTHOUSE",
+   "text": "12,000"
+  },
+  {
+   "id": "a13",
+   "speaker": "LIGHTHOUSE",
+   "text": "13,000"
+  },
+  {
+   "id": "a14",
+   "speaker": "LIGHTHOUSE",
+   "text": "14,000"
+  },
+  {
+   "id": "a15",
+   "speaker": "LIGHTHOUSE",
+   "text": "15,000"
+  },
+  {
+   "id": "a16",
+   "speaker": "LIGHTHOUSE",
+   "text": "16,000"
+  },
+  {
+   "id": "a17",
+   "speaker": "LIGHTHOUSE",
+   "text": "17,000"
+  },
+  {
+   "id": "a18",
+   "speaker": "LIGHTHOUSE",
+   "text": "18,000"
+  },
+  {
+   "id": "a19",
+   "speaker": "LIGHTHOUSE",
+   "text": "19,000"
+  },
+  {
+   "id": "a20",
+   "speaker": "LIGHTHOUSE",
+   "text": "20,000"
+  },
+  {
+   "id": "a21",
+   "speaker": "LIGHTHOUSE",
+   "text": "21,000"
+  },
+  {
+   "id": "a22",
+   "speaker": "LIGHTHOUSE",
+   "text": "22,000"
+  },
+  {
+   "id": "a23",
+   "speaker": "LIGHTHOUSE",
+   "text": "23,000"
+  },
+  {
+   "id": "a24",
+   "speaker": "LIGHTHOUSE",
+   "text": "24,000"
+  },
+  {
+   "id": "a25",
+   "speaker": "LIGHTHOUSE",
+   "text": "25,000"
+  },
+  {
+   "id": "a26",
+   "speaker": "LIGHTHOUSE",
+   "text": "26,000"
+  },
+  {
+   "id": "a27",
+   "speaker": "LIGHTHOUSE",
+   "text": "27,000"
+  },
+  {
+   "id": "a28",
+   "speaker": "LIGHTHOUSE",
+   "text": "28,000"
+  },
+  {
+   "id": "a29",
+   "speaker": "LIGHTHOUSE",
+   "text": "29,000"
+  },
+  {
+   "id": "a30",
+   "speaker": "LIGHTHOUSE",
+   "text": "30,000"
+  },
+  {
+   "id": "s_hot",
+   "speaker": "LIGHTHOUSE",
+   "text": "hot, hostile."
+  },
+  {
+   "id": "s_flanking",
+   "speaker": "LIGHTHOUSE",
+   "text": "flanking, hostile."
+  },
+  {
+   "id": "s_beaming",
+   "speaker": "LIGHTHOUSE",
+   "text": "beaming, hostile."
+  },
+  {
+   "id": "s_cold",
+   "speaker": "LIGHTHOUSE",
+   "text": "cold, hostile."
+  },
+  {
+   "id": "amb_1",
+   "speaker": "TOWER",
+   "text": "Cargo Four Seven, Tower. Continue approach, traffic is a fighter in the pattern."
+  },
+  {
+   "id": "amb_2",
+   "speaker": "FALCON 21",
+   "text": "Ground, Falcon Two One, request taxi to the hangar."
+  },
+  {
+   "id": "amb_3",
+   "speaker": "GROUND",
+   "text": "Falcon Two One, Ground. Taxi to parking, give way to the fuel truck."
+  },
+  {
+   "id": "amb_4",
+   "speaker": "CARGO 47",
+   "text": "Tower, Cargo Four Seven, one five miles south, inbound."
+  },
+  {
+   "id": "amb_5",
+   "speaker": "GROUND",
+   "text": "All stations, Ground. Altimeter two niner niner two."
+  },
+  {
+   "id": "amb_6",
+   "speaker": "FALCON 21",
+   "text": "Ground, Falcon Two One, parked, shutting down. Good day."
+  },
+  {
+   "id": "amb_7",
+   "speaker": "TOWER",
+   "text": "Cargo Four Seven, Tower. Hold south of the field at three thousand."
+  },
+  {
+   "id": "amb_8",
+   "speaker": "CARGO 47",
+   "text": "Cargo Four Seven, holding south, three thousand."
   }
  ]
 }

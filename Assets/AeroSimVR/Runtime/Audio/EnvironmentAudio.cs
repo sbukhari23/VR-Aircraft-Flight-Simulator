@@ -89,14 +89,15 @@ namespace AeroSimVR.Audio
             bool canopyOpen = systems != null && systems.CabinOpen;
             if (ambience.clip != null)
             {
-                ambience.volume = Mathf.Lerp(ambience.volume, near * ambienceVolume, k);
+                ambience.volume = Mathf.Lerp(ambience.volume, near * ambienceVolume * CabinAcoustics.Outside, k);
                 if (ambience.volume > 0.002f) { if (!ambience.isPlaying) ambience.Play(); }
                 else if (ambience.isPlaying && near <= 0f) ambience.Stop();
             }
             muffle.cutoffFrequency = Mathf.Lerp(muffle.cutoffFrequency, canopyOpen ? openCanopyCutoff : closedCanopyCutoff, k);
 
             // Tower radio: random calls while powered and near the airfield.
-            bool radioPowered = systems == null || systems.BatteryOn;
+            // Only where nothing better is on the air: FlightRadio brings real calls and other traffic.
+            bool radioPowered = (systems == null || systems.BatteryOn) && Mission.RadioChannel.Instance == null;
             if (Time.time >= nextRadio)
             {
                 if (radioPowered && heightAgl < radioMaxHeight && towerRadio.Length > 0 && !radio.isPlaying)

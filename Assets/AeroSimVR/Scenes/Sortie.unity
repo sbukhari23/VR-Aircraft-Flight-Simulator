@@ -4868,6 +4868,7 @@ MonoBehaviour:
   wingmanPrefab: {fileID: 8899888887595541391, guid: 5a829bb2d3bdd794381c9308bd642d71, type: 3}
   banditPrefab: {fileID: 8862567023261466850, guid: 64a0f9e3cbf5ea445b7789578b02308c, type: 3}
   runwayThreshold: {x: 0, y: 0, z: 0}
+  runwayLength: 2900
   strikeTargets:
   - {fileID: 334117443}
   - {fileID: 625800131}
@@ -6180,101 +6181,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 335a240d413a01246aca12ed744a6d29, type: 3}
   m_Name: 
   m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Mission.RadioChannel
-  lines:
-  - id: tower_start
-    speaker: TOWER
-    text: Kestrel One, Northfield Tower. Start up when ready. Wind two one zero,
-      six knots.
-    clip: {fileID: 8300000, guid: 21e17000253ec6b4ebbc05f5e9f7658b, type: 3}
-  - id: tower_takeoff
-    speaker: TOWER
-    text: Kestrel One, cleared for take-off. Good hunting.
-    clip: {fileID: 8300000, guid: 80f414900363c614d8f866f86d7450d2, type: 3}
-  - id: tower_free
-    speaker: TOWER
-    text: Kestrel One, cleared for take-off. The airspace is yours. Enjoy the flight.
-    clip: {fileID: 8300000, guid: 763c2e410eef6ac4c9d00817c6fe48a9, type: 3}
-  - id: wing_airborne
-    speaker: KESTREL 2
-    text: Two is overhead, joining on your wing.
-    clip: {fileID: 8300000, guid: 07b34dc867f60b94a982a4aa1bfc0f9c, type: 3}
-  - id: wing_inposition
-    speaker: KESTREL 2
-    text: Two is in position.
-    clip: {fileID: 8300000, guid: ae0b2edce19a4af4d83b5214d8c3e225, type: 3}
-  - id: lh_canyon
-    speaker: LIGHTHOUSE
-    text: Kestrel, Lighthouse. Enemy radar covers the mountains. Stay low in the
-      canyon and they will not see you.
-    clip: {fileID: 8300000, guid: 470a8d91e0fb7e34e8d5c919d0cd4384, type: 3}
-  - id: lh_canyon_in
-    speaker: LIGHTHOUSE
-    text: Follow the river north to the lake. Keep it low.
-    clip: {fileID: 8300000, guid: a9ae2a611c10c86478314f4997c98438, type: 3}
-  - id: lh_detected
-    speaker: LIGHTHOUSE
-    text: Kestrel, their radar has you. Get lower.
-    clip: {fileID: 8300000, guid: 1787f87d6cd0372479403facb04f9861, type: 3}
-  - id: wing_missile
-    speaker: KESTREL 2
-    text: Missile launch! Break! Flares, flares!
-    clip: {fileID: 8300000, guid: e9f3c877a11ae2f439494ef8cf2aec48, type: 3}
-  - id: lh_target
-    speaker: LIGHTHOUSE
-    text: The lake is just ahead. Weapons free. Destroy the radar and the launchers.
-    clip: {fileID: 8300000, guid: 4115126cf410be84a921af39a8531599, type: 3}
-  - id: wing_hit_target
-    speaker: KESTREL 2
-    text: Good hit! Target destroyed.
-    clip: {fileID: 8300000, guid: e629ad452fff9674abe13f6948f06dfb, type: 3}
-  - id: lh_targets_done
-    speaker: LIGHTHOUSE
-    text: All targets destroyed. Outstanding work, Kestrel.
-    clip: {fileID: 8300000, guid: 3185238f60c8b054f926d7d8a4229874, type: 3}
-  - id: lh_bandits
-    speaker: LIGHTHOUSE
-    text: Kestrel, Lighthouse. Bandits inbound from the north, closing fast. Engage.
-    clip: {fileID: 8300000, guid: f309f32f64a9f2548ae0ac94157ef5b2, type: 3}
-  - id: wing_engage
-    speaker: KESTREL 2
-    text: Two is engaging.
-    clip: {fileID: 8300000, guid: c55b56ef2bdf6fb4cbaf66929371e386, type: 3}
-  - id: wing_splash
-    speaker: KESTREL 2
-    text: Splash one!
-    clip: {fileID: 8300000, guid: 185054496835f87498d02ec5ea97d437, type: 3}
-  - id: lh_clear
-    speaker: LIGHTHOUSE
-    text: Picture is clear. Kestrel, return to base.
-    clip: {fileID: 8300000, guid: 0c2e09ab66fb8a742916cc6b499ad47b, type: 3}
-  - id: lh_cap
-    speaker: LIGHTHOUSE
-    text: Kestrel, Lighthouse. Hold over the island. Enemy fighters expected from
-      the north.
-    clip: {fileID: 8300000, guid: 019251e1cd777634cb8ce83b0861939d, type: 3}
-  - id: lh_wave
-    speaker: LIGHTHOUSE
-    text: New group, north. Engage.
-    clip: {fileID: 8300000, guid: 8051e293bd0151947963711e0c3e9593, type: 3}
-  - id: lh_storm
-    speaker: LIGHTHOUSE
-    text: Be advised, storm over the mountains. Expect turbulence and lightning.
-    clip: {fileID: 8300000, guid: f9803181d9e28f349a8a31740c085321, type: 3}
-  - id: wing_player_hit
-    speaker: KESTREL 2
-    text: Lead, you are hit! Check your jet.
-    clip: {fileID: 8300000, guid: 2e2d3bc060327f54699b68d0a3c49038, type: 3}
-  - id: tower_land
-    speaker: TOWER
-    text: Kestrel One, welcome back. The runway is yours, cleared to land.
-    clip: {fileID: 8300000, guid: a237af072ed3f164f92c5eaeb2414d06, type: 3}
-  - id: tower_landed
-    speaker: TOWER
-    text: Welcome home, Kestrel. That was a fine piece of flying.
-    clip: {fileID: 8300000, guid: 63cbfc19fa73d874e95ebe5647c6fbe6, type: 3}
+  kit: {fileID: 11400000, guid: c17a6bab46c24e249a461b6159a7f8ec, type: 2}
   volume: 0.85
   subtitles: 1
-  textMaterial: {fileID: 2100000, guid: 0c024ff453968244abab8966d9341ed4, type: 2}
 --- !u!4 &158453817
 Transform:
   m_ObjectHideFlags: 0

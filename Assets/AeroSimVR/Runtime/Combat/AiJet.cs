@@ -47,6 +47,8 @@ namespace AeroSimVR.Combat
         public Vector3 Velocity { get; private set; }
         public CombatTarget Self { get; private set; }
         public bool Evading { get; private set; }
+        /// <summary>It has launched a missile.</summary>
+        public event System.Action<MissileKind> Fired;
 
         float speed, pull, push, nextMissile, nextRadar = 3f, nextFlare, gunTimer, breakTimer, notchOff, react = -1f;
         int routeIndex;
@@ -135,12 +137,12 @@ namespace AeroSimVR.Combat
             if (missiles > 0 && nextMissile <= 0f && off < 22f && range > 700f && range < 5200f && World.WorldTerrain.LineOfSight(p, target.Position))
             {
                 nextMissile = missileInterval; missiles--;
-                Missile.Launch(MissileKind.HeatSeeker, p + transform.forward * 9f - transform.up * 2f, fwd, Velocity, Self, target, missileVisual, missileTrail);
+                Missile.Launch(MissileKind.HeatSeeker, p + transform.forward * 9f - transform.up * 2f, fwd, Velocity, Self, target, missileVisual, missileTrail); Fired?.Invoke(MissileKind.HeatSeeker);
             }
             if (radarMissiles > 0 && nextRadar <= 0f && off < 35f && range > 5500f && range < 15000f && World.WorldTerrain.LineOfSight(p, target.Position))
             {
                 nextRadar = missileInterval * 1.5f; nextMissile = Mathf.Max(nextMissile, 6f); radarMissiles--;
-                Missile.Launch(MissileKind.Radar, p + transform.forward * 9f - transform.up * 2f, fwd, Velocity, Self, target, radarVisual != null ? radarVisual : missileVisual, missileTrail);
+                Missile.Launch(MissileKind.Radar, p + transform.forward * 9f - transform.up * 2f, fwd, Velocity, Self, target, radarVisual != null ? radarVisual : missileVisual, missileTrail); Fired?.Invoke(MissileKind.Radar);
             }
             Vector3 lead = GunFire.LeadPoint(p, Velocity, target.Position, target.Velocity);
             if (range < 900f && Vector3.Angle(fwd, lead - p) < 4f)

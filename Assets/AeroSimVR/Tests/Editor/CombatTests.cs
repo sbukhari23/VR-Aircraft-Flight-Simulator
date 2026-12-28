@@ -149,7 +149,8 @@ namespace AeroSimVR.Tests
         {
             string code = System.IO.File.ReadAllText("Assets/AeroSimVR/Runtime/Mission/MissionDirector.cs"), json = System.IO.File.ReadAllText("Assets/AeroSimVR/Audio/Radio/radio_lines.json");
             var ids = System.Text.RegularExpressions.Regex.Matches(code, "\"((?:tower|wing|lh)_[a-z_]+)\"").Select(m => m.Groups[1].Value).Distinct().ToArray(); Assert.That(ids.Length, Is.GreaterThan(15));
-            foreach (var id in ids) { Assert.That(json, Does.Contain("\"" + id + "\"")); Assert.That(AssetDatabase.LoadAssetAtPath<AudioClip>($"Assets/AeroSimVR/Audio/Radio/{id}.wav"), Is.Not.Null, id); }
+            foreach (var id in ids.SelectMany(i => i is "wing_sam" or "wing_heat" or "wing_radar" ? new[] { i + "_l", i + "_r" } : new[] { i }))      // the code adds the side
+            { Assert.That(json, Does.Contain("\"" + id + "\"")); Assert.That(AssetDatabase.LoadAssetAtPath<AudioClip>($"Assets/AeroSimVR/Audio/Radio/{id}.wav"), Is.Not.Null, id); }
         }
 
         [Test] public void DistantExplosionsAreHeardLate() => Assert.That(CombatEffects.SoundDelay(3430f, 343f), Is.EqualTo(10f).Within(0.01f));

@@ -53,7 +53,7 @@ Run in order. **E** = verified in the Editor (27 Dec 2026), **Q** = must be chec
 | A5 | Stall, damage, crash | Horn / master caution / impact; crash silences others | ✅ E |
 | A6 | Ambience by height 2 / 300 / 800 m | 0.50 / 0.26 / about 0 | ✅ E |
 | A7 | Canopy closed vs open | Outside sound muffled (Mustafa's CabinAcoustics: level 0.36, 1.5 kHz) vs clear | ✅ E |
-| A8 | Tower radio | Plays every 15–40 s with BATT on below 1500 m | ✅ E |
+| A8 | Tower radio | Flights with `FlightRadio`: calls follow the flight (start, taxi, take-off, landing), other traffic when quiet. Scenes without it: every 15–40 s with BATT on below 1500 m | ✅ E |
 | A9 | Fly-by (FlightTest scene) | Pitch about ×1.78 approaching, ×0.70 receding | ✅ E |
 | A9b | Fly-by (Airport scene) | Passes the apron 169 m away at 60 m, clearly audible (about 0.24) | ✅ E |
 | A10 | Pressurization | Silent cold; quiet hiss with APU; louder in a climb; silent with canopy open | ✅ E |
