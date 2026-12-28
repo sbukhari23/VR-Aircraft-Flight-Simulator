@@ -31,17 +31,8 @@ namespace AeroSimVR.Avionics
         Color Own => hud != null ? hud.colour : new Color(0.35f, 1f, 0.45f, 1f);
         Color Faint { get { var c = Own; c.a = 0.45f; return c; } }
 
-        /// <summary>One mesh of lines. "sky" lies on true directions, "block" goes with the head.</summary>
-        sealed class Sheet
-        {
-            public readonly List<Vector3> verts = new(1024); public readonly List<Color> colours = new(1024); public readonly List<int> tris = new(1536);
-            public Mesh mesh; public Transform at;
-            public void Clear() { verts.Clear(); colours.Clear(); tris.Clear(); }
-            public void Upload(float size) { mesh.Clear(); mesh.SetVertices(verts); mesh.SetColors(colours); mesh.SetTriangles(tris, 0); mesh.bounds = new Bounds(Vector3.zero, Vector3.one * size); }
-        }
-        readonly Sheet sky = new(), block = new(); Sheet sheet;
-        Transform view; bool glassOn, blockShown; float freeSince = -1f;
-        readonly List<Transform> carried = new(); readonly List<Pose> carriedPose = new(); Quaternion drawnFor = Quaternion.identity;
+        Transform view; Mesh mesh; MeshRenderer lines;
+        readonly List<Vector3> verts = new(1024); readonly List<Color> colours = new(1024); readonly List<int> tris = new(1536);
         readonly List<TextMeshPro> pool = new(); int used; float nextText; bool freshText;
         Vector3 eye, right, up, forward;
         float width, degrees = 1f;          // of one metre on the glass, symbolScale included
@@ -56,19 +47,19 @@ namespace AeroSimVR.Avionics
         public bool Active { get; private set; }
         public int Boxes { get; private set; }
         public int LabelsUsed => used;
-        public int LineCount => (sky.tris.Count + block.tris.Count) / 6;
-        /// <summary>The numbers that go with the head are drawn.</summary>
-        public bool BlockShown => blockShown;
+        public int LineCount => tris.Count / 6;
 
         public Transform Head => hud != null && hud.eye != null ? hud.eye : Camera.main != null ? Camera.main.transform : null;
         public bool Ready => Shown && !OutsideView.Active && (systems == null || systems.BatteryOn) && Head != null;
 
-        void OnEnable() => UnityEngine.Rendering.RenderPipelineManager.beginContextRendering += Follow;
-        void OnDisable() { UnityEngine.Rendering.RenderPipelineManager.beginContextRendering -= Follow; if (hud != null) hud.VisorOn = false; if (weapons != null) weapons.sight = weapons.head = null; if (view != null) view.gameObject.SetActive(false); Active = false; }
-        void OnDestroy() { if (view != null) Dispose(view.gameObject); if (sky.mesh != null) Dispose(sky.mesh); if (block.mesh != null) Dispose(block.mesh); }
+        void OnDisable() { if (hud != null) hud.VisorOn = false; if (weapons != null) weapons.sight = weapons.head = null; if (view != null) view.gameObject.SetActive(false); Active = false; }
+        void OnDestroy() { if (view != null) Dispose(view.gameObject); if (mesh != null) Dispose(mesh); }
         static void Dispose(Object o) { if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }
 
         void LateUpdate() => Render();
+
+        // 2026-12-28: numbers locked to the last head pose, hidden earlier over the panel, shown again after a pause and names moved aside
+        // were tried for a day. The pilot found that they snap and vanish; this is the way it was before, on purpose.
 
         /// <summary>Builds the picture for the present head pose. Public for tests and captures.</summary>
         public void Render()
@@ -77,45 +68,24 @@ namespace AeroSimVR.Avionics
             if (weapons != null) { weapons.sight = Active ? Head : null; weapons.head = OutsideView.Active ? null : Head; }
             if (view == null) { if (!Active) return; Build(); }
             if (view.gameObject.activeSelf != Active) view.gameObject.SetActive(Active);
-            sky.Clear(); block.Clear(); sheet = sky; carried.Clear(); carriedPose.Clear(); used = 0; Boxes = 0;
+            verts.Clear(); colours.Clear(); tris.Clear(); used = 0; Boxes = 0;
             if (!Active) return;
             Transform head = Head; eye = head.position; right = head.right; up = head.up; forward = head.forward;
-            drawnFor = head.rotation; view.SetPositionAndRotation(eye, Quaternion.identity); block.at.SetPositionAndRotation(eye, Quaternion.identity);
+            view.SetPositionAndRotation(eye, Quaternion.identity);
             width = (hud != null ? hud.lineWidth : 0.0007f) / Glass * distance; degrees = Mathf.Rad2Deg / Glass * ScaleOf;
             if (combatHud != null) combatHud.Texts();
             freshText = !Application.isPlaying || Time.unscaledTime >= nextText; if (freshText) nextText = Time.unscaledTime + 0.1f;
 
             bool powered = hud != null && hud.Powered, throughHud = powered && hud.ThroughWindow(eye, eye + forward * distance);
-            glassOn = powered;
-            // the numbers of the visor would lie on those of the HUD as long as any of them is seen through its glass
-            foreach (var p in BlockEdge) throughHud |= powered && hud.ThroughWindow(eye, eye + Offset(forward, p.x, p.y));
-            bool free = !throughHud && !ReadingPanel(flight.transform.InverseTransformDirection(forward), blockShown);
-            if (!free) freeSince = -1f; else if (freeSince < 0f) freeSince = Time.unscaledTime;
-            blockShown = free && (blockShown || !Application.isPlaying || Time.unscaledTime - freeSince > 0.25f);     // no flicker at the edge of the glass
+            bool lookingDown = Vector3.Dot(forward, flight.transform.up) < -0.26f;      // about 15 degrees below the nose: reading the panel
             Targets(powered);
             World(powered);
-            if (blockShown) { sheet = block; HeadBlock(); sheet = sky; }
+            // the numbers of the visor would lie on those of the HUD as long as any of them is seen through its glass
+            foreach (var p in BlockEdge) throughHud |= powered && hud.ThroughWindow(eye, eye + Offset(forward, p.x, p.y));
+            if (!throughHud && !lookingDown) HeadBlock();
             for (int i = used; i < pool.Count; i++) if (pool[i].enabled) pool[i].enabled = false;
-            sky.Upload(distance * 2.2f); block.Upload(distance * 2.2f);
-        }
-
-        /// <summary>The pilot looks at the instruments: the numbers of the visor would lie on them (2026-12-28). In front that begins just
-        /// below the nose, to the sides, where the ground is, later. shown = they are on now, and stay a little longer.</summary>
-        public static bool ReadingPanel(Vector3 look, bool shown)
-        {
-            float down = -Mathf.Asin(Mathf.Clamp(look.normalized.y, -1f, 1f)) * Mathf.Rad2Deg, side = Mathf.Abs(Mathf.Atan2(look.x, look.z)) * Mathf.Rad2Deg;
-            return down > (side < 50f ? 5f : 15f) - (shown ? 0f : 2f);
-        }
-
-        /// <summary>The headset gives a newer head pose right before the picture is drawn. What goes with the head goes along, otherwise it
-        /// trails behind every turn of the head.</summary>
-        void Follow(UnityEngine.Rendering.ScriptableRenderContext _, List<Camera> cameras)
-        {
-            if (!Active || !Application.isPlaying || block.at == null) return;
-            Transform head = Head; if (head == null) return;
-            Quaternion turn = head.rotation * Quaternion.Inverse(drawnFor); Vector3 now = head.position;
-            block.at.SetPositionAndRotation(now, turn);
-            for (int i = 0; i < carried.Count; i++) carried[i].SetPositionAndRotation(now + turn * carriedPose[i].position, turn * carriedPose[i].rotation);
+            mesh.Clear(); mesh.SetVertices(verts); mesh.SetColors(colours); mesh.SetTriangles(tris, 0);
+            mesh.bounds = new Bounds(Vector3.zero, Vector3.one * distance * 2.2f);
         }
 
         static readonly Vector2[] BlockEdge = { new(-10.5f, 0f), new(-8f, 0f), new(-9.5f, -4f), new(8f, 0f), new(11f, 0f), new(0f, 6.6f), new(-4f, -6f), new(4f, -6f), new(0f, -3f), new(0f, 3f) };
@@ -123,13 +93,10 @@ namespace AeroSimVR.Avionics
         void Build()
         {
             view = new GameObject("Helmet Symbols").transform; view.SetParent(transform, false);
-            sky.at = view; block.at = new GameObject("Head Block").transform; block.at.SetParent(view, false);
-            foreach (var s in new[] { sky, block })
-            {
-                s.mesh = new Mesh { name = "Helmet Symbols" }; s.mesh.MarkDynamic(); s.at.gameObject.AddComponent<MeshFilter>().sharedMesh = s.mesh;
-                var lines = s.at.gameObject.AddComponent<MeshRenderer>(); lines.sharedMaterial = lineMaterial;
-                lines.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; lines.receiveShadows = false; lines.sortingOrder = 20;
-            }
+            mesh = new Mesh { name = "Helmet Symbols" }; mesh.MarkDynamic();
+            view.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+            lines = view.gameObject.AddComponent<MeshRenderer>(); lines.sharedMaterial = lineMaterial;
+            lines.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; lines.receiveShadows = false; lines.sortingOrder = 20;
         }
 
         // ------------------------------------------------------------------ what it shows
@@ -153,8 +120,8 @@ namespace AeroSimVR.Avionics
                     float b = Symbology.BoxFor(t, range, Glass, ScaleOf), h = b * degrees;
                     Symbology.Chosen(At(d, Own), b, w.Locked);
                     if (!Free(d)) continue;
-                    Write(BesideBlock(Offset(d, 0f, -h * (w.Locked ? 1.4f : 1f) - Small), false), Named(t, range), Own, Small);
-                    string call = w.ArmReminder ? "MASTER ARM" : w.Call; if (call.Length > 0) Write(BesideBlock(Offset(d, 0f, h * (w.Locked ? 1.4f : 1f) + Small), true), call, Own, Small);
+                    Write(Offset(d, 0f, -h * (w.Locked ? 1.4f : 1f) - Small), Named(t, range), Own, Small);
+                    string call = w.ArmReminder ? "MASTER ARM" : w.Call; if (call.Length > 0) Write(Offset(d, 0f, h * (w.Locked ? 1.4f : 1f) + Small), call, Own, Small);
                 }
                 else { Symbology.Contact(At(d, Own), t.airborne, t.team == Team.Friendly); if (t == looked && Free(d) && Vector3.Dot(d, chosen) < 0.9986f) Write(Offset(d, 0f, -0.0026f * degrees - Small), Named(t, range), Own, Small); }
             }
@@ -240,7 +207,6 @@ namespace AeroSimVR.Avionics
 
         void Line(Vector3 a, Vector3 b, Color c)
         {
-            var (verts, colours, tris) = (sheet.verts, sheet.colours, sheet.tris);
             Vector3 n = Vector3.Cross(b - a, a + b); if (n.sqrMagnitude < 1e-8f) return;
             n = n.normalized * (width * 0.5f); int i = verts.Count;
             verts.Add(a - n); verts.Add(a + n); verts.Add(b + n); verts.Add(b - n);
@@ -254,21 +220,8 @@ namespace AeroSimVR.Avionics
         void Pointer(Vector3 d, float radius, Color c, string text)
         {
             Vector2 p = new(Vector3.Dot(d, right), Vector3.Dot(d, up)); if (p.sqrMagnitude < 1e-6f) p = Vector2.right; p.Normalize();
-            sheet = block; Symbology.Arrow(At(forward, c), p, radius);
-            // on the glass the HUD's own line names the target; a missile is always named
-            if (text != null) { Vector2 q = p * (radius * degrees + 1.2f); Vector3 at = Offset(forward, q.x, q.y); if (c == Alarm || !(glassOn && hud.ThroughWindow(eye, eye + at))) Write(at, text, c, Small); }
-            sheet = sky;
-        }
-
-        /// <summary>Moves a target's text off the numbers of the head block: above them or below.</summary>
-        Vector3 BesideBlock(Vector3 at, bool above)
-        {
-            if (!blockShown) return at;
-            float z = Vector3.Dot(at, forward); if (z <= 0f) return at;
-            float x = Mathf.Atan2(Vector3.Dot(at, right), z) * Mathf.Rad2Deg, y = Mathf.Atan2(Vector3.Dot(at, up), z) * Mathf.Rad2Deg;
-            if (Mathf.Abs(x) < 5.5f || Mathf.Abs(x) > 14.5f) return at;
-            float low = x < 0f ? -4.4f : -1.5f, high = 1.5f;       // speed with three lines on the left, height on the right
-            return y <= low || y >= high ? at : Offset(forward, x, above ? high : low);
+            Symbology.Arrow(At(forward, c), p, radius);
+            if (text != null) { Vector2 q = p * (radius * degrees + 1.2f); Write(Offset(forward, q.x, q.y), text, c, Small); }
         }
 
         /// <summary>Text at a point of the symbol sphere; height in degrees. A null text keeps what the label shows.</summary>
@@ -289,7 +242,6 @@ namespace AeroSimVR.Avionics
             if (t.color != c) t.color = c;
             // size 10 is an em of one metre; capitals are 0.7 of it
             t.transform.SetPositionAndRotation(eye + at, Quaternion.LookRotation(at, up)); t.transform.localScale = Vector3.one * (Mathf.Tan(degrees * Mathf.Deg2Rad) * distance / 0.7f / Mathf.Max(0.01f, transform.lossyScale.x));
-            if (sheet == block) { carried.Add(t.transform); carriedPose.Add(new Pose(at, t.transform.rotation)); }
         }
     }
 }
