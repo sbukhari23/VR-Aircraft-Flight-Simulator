@@ -108,6 +108,7 @@ namespace FlightSim.EnvironmentTools
             for (int i = 0; i < triangles.Length; i++) if (triangles[i].Count > 0) slots.Add(i);
             mesh.subMeshCount = slots.Count;
             for (int i = 0; i < slots.Count; i++) mesh.SetTriangles(triangles[slots[i]], i);
+            if (triangles[SlotMetres].Count > 0) mesh.RecalculateTangents();   // for normal maps
             mesh.RecalculateBounds();
             if (isNew) AssetDatabase.CreateAsset(mesh, path);
             else EditorUtility.SetDirty(mesh);

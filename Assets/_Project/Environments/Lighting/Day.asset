@@ -21,6 +21,6 @@ MonoBehaviour:
   ambientGround: {r: 0.2, g: 0.21, b: 0.19, a: 1}
   reflection: {fileID: 8900000, guid: e0d95f8dc7fa4ef45a5cdbb858d5df30, type: 3}
   fogColor: {r: 0.72, g: 0.82, b: 0.89, a: 1}
-  fogStart: 15000
-  fogEnd: 40000
+  fogStart: 20000
+  fogEnd: 100000
   litWindows: 0

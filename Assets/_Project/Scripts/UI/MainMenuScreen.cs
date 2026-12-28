@@ -19,8 +19,13 @@ namespace FlightSim.UI
         static SessionData D => SessionState.Instance != null ? SessionState.Instance.Data : null;
         static void Save() { if (SessionState.Instance != null) SessionState.Instance.Save("settings"); }
 
+        /// <summary>The briefing for combat sorties, when this build has it.</summary>
+        const string Missions = "Sortie";
+        bool missions;
+
         void Start()
         {
+            missions = Application.CanStreamedLevelBeLoaded(Missions);
             canvas = MenuKit.CreateCanvas("MainMenuCanvas", transform, new Vector2(1100, 920));
             click = canvas.gameObject.AddComponent<AudioSource>();
             click.playOnAwake = false; click.spatialBlend = 0.5f;
@@ -30,6 +35,7 @@ namespace FlightSim.UI
                 "Walk around the jet, climb in, start the engines and fly.");
             menu.Space(30);
             menu.Button("Start flight", () => SceneFlow.Instance.GoTo(SceneFlow.SelectionMenu), primary: true);
+            if (missions) menu.Button("Missions", () => SceneFlow.Instance.GoTo(Missions));
             menu.Button("Settings", () => ShowSettings(true));
             menu.Button("Quit", Quit);
             menu.Space(40);
@@ -64,7 +70,7 @@ namespace FlightSim.UI
         void ShowSettings(bool on)
         {
             settings.Show(on); menu.Show(!on);
-            ((RectTransform)canvas.transform).sizeDelta = new Vector2(1100, on ? 1130 : 640);   // panel fits its page
+            ((RectTransform)canvas.transform).sizeDelta = new Vector2(1100, on ? 1130 : missions ? 775 : 640);   // panel fits its page
         }
 
         void Place() => MenuKit.PlaceInFront(canvas.transform, 2f, 0.1f);

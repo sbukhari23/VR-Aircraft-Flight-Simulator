@@ -1,0 +1,5 @@
+<linker>
+  <!-- Our own code is small: keep all of it, whatever the stripping level removes from the packages. -->
+  <assembly fullname="AeroSimVR.Runtime" preserve="all"/>
+  <assembly fullname="Assembly-CSharp" preserve="all"/>
+</linker>

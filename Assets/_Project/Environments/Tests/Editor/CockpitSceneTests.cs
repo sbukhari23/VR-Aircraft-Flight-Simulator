@@ -48,8 +48,8 @@ namespace FlightSim.EnvironmentTests
         public void PlayerSeesAsFarAsTheFog()
         {
             Open("Cockpit");
-            Assert.That(All<Camera>().Single(c => c.CompareTag("MainCamera")).farClipPlane, Is.GreaterThanOrEqualTo(40000f));
-            Assert.That(All<CockpitPilotRig>().Single().farClip, Is.GreaterThanOrEqualTo(40000f));
+            Assert.That(All<Camera>().Single(c => c.CompareTag("MainCamera")).farClipPlane, Is.GreaterThanOrEqualTo(100000f));
+            Assert.That(All<CockpitPilotRig>().Single().farClip, Is.GreaterThanOrEqualTo(100000f));
         }
 
         [Test]
@@ -60,7 +60,7 @@ namespace FlightSim.EnvironmentTests
             object Get(string field) => change.GetType().GetField(field).GetValue(change);
             Assert.That(Get("flight"), Is.SameAs(All<FlightModel>().Single()));
             Assert.That(Get("damage"), Is.SameAs(All<AircraftDamage>().Single()));
-            Assert.That((float)Get("switchAltitude"), Is.InRange(300f, 1000f));
+            Assert.That((float)Get("detailDistance"), Is.InRange(2000f, 5000f), "the world can be shifted again before positions get coarse");
         }
     }
 }

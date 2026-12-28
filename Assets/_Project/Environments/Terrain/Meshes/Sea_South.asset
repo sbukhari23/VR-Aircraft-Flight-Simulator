@@ -32,10 +32,10 @@ Mesh:
     m_Data: 
   m_MeshCompression: 0
   m_IsReadable: 1
-  m_KeepVertices: 0
-  m_KeepIndices: 0
+  m_KeepVertices: 1
+  m_KeepIndices: 1
   m_IndexFormat: 0
-  m_IndexBuffer: 000001000200000002000300y
+  m_IndexBuffer: 000001000200000002000300
   m_VertexData:
     serializedVersion: 3
     m_VertexCount: 4
@@ -49,15 +49,15 @@ Mesh:
       format: 0
       dimension: 3
     - stream: 0
-      offset: 0
-      format: 0
-      dimension: 0
-    - stream: 0
-      offset: 0
-      format: 0
-      dimension: 0
-    - stream: 0
       offset: 24
+      format: 0
+      dimension: 4
+    - stream: 0
+      offset: 0
+      format: 0
+      dimension: 0
+    - stream: 0
+      offset: 40
       format: 0
       dimension: 2
     - stream: 0
@@ -96,8 +96,8 @@ Mesh:
       offset: 0
       format: 0
       dimension: 0
-    m_DataSize: 128
-    _typelessdata: 004083c5000000000060eac7000000000000803f00000000004083c50060eac7004083c50000000000007ac5000000000000803f00000000004083c500007ac500c08f450000000000007ac5000000000000803f0000000000c08f4500007ac500c08f45000000000060eac7000000000000803f0000000000c08f450060eac7
+    m_DataSize: 192
+    _typelessdata: 004083c5000000000060eac7000000000000803f000000000000803f0000000000000000000080bf004083c50060eac7004083c50000000000007ac5000000000000803f000000000000803f0000000000000000000080bf004083c500007ac500c08f450000000000007ac5000000000000803f000000000000803f0000000000000000000080bf00c08f4500007ac500c08f45000000000060eac7000000000000803f000000000000803f0000000000000000000080bf00c08f450060eac7
   m_CompressedMesh:
     m_Vertices:
       m_NumItems: 0
@@ -153,9 +153,8 @@ Mesh:
   m_LocalAABB:
     m_Center: {x: 200, y: 0, z: -62000}
     m_Extent: {x: 4400, y: 0, z: 58000}
+  m_MeshUsageFlags: 0
   m_CookingOptions: 30
-  m_PreBakeConvexCollisionMesh: 0
-  m_PreBakeTriangleCollisionMesh: 0
   m_BakedConvexCollisionMesh: 
   m_BakedTriangleCollisionMesh: 
   'm_MeshMetrics[0]': 1

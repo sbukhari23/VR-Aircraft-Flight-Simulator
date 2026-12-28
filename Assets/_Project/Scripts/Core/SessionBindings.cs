@@ -1,4 +1,5 @@
 using AeroSimVR.Flight;
+using AeroSimVR.Mission;
 using AeroSimVR.XR;
 using FlightSim.Walkthrough;
 using UnityEngine;
@@ -104,7 +105,7 @@ namespace FlightSim.Core
             volume = d.masterVolume;
         }
 
-        static FailureKind KindOf(FailureType f) => f switch
+        public static FailureKind KindOf(FailureType f) => f switch
         {
             FailureType.EngineFailure => FailureKind.Engine,
             FailureType.HydraulicFailure => FailureKind.Hydraulics,
@@ -130,7 +131,7 @@ namespace FlightSim.Core
         {
             if (systems == null) { systems = FindFirstObjectByType<AircraftSystems>(); if (systems != null) flight = systems.GetComponent<FlightModel>(); }
             if (systems == null) return;
-            FailureScenario.Arm(flight, KindOf(d.failure));      // strikes once, some time after take-off
+            FailureScenario.Arm(flight, KindOf(d.failure), d.failureSeverity);      // strikes once, some time after take-off
             if (SessionControls.Exit == null && !SceneFlow.Busy && systems.gameObject.scene.name == SceneFlow.Cockpit)
                 SessionControls.Exit = () => StartCoroutine(Leave());      // button on the pause board
             d.enginesRunning = systems.EngineStateOf(0) == EngineState.Running || systems.EngineStateOf(1) == EngineState.Running;

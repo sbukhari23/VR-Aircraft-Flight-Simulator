@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AeroSimVR.Editor;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -58,6 +59,7 @@ namespace FlightSim.EnvironmentTools
             Material asphalt = Lit("Airport_Asphalt", new Color(0.13f, 0.13f, 0.14f), 0.1f);
             Material white = Lit("Airport_PaintWhite", new Color(0.88f, 0.88f, 0.86f), 0.1f);
             Material yellow = Lit("Airport_PaintYellow", new Color(0.9f, 0.68f, 0.08f), 0.1f);
+            PaintMaterial("Airport_PaintWhite"); PaintMaterial("Airport_PaintYellow");
 
             AirportTextures.Assign(grass, "Ground_Grass", 40f);
             AirportTextures.Assign(concrete, "Ground_Concrete", 10f);
@@ -94,61 +96,91 @@ namespace FlightSim.EnvironmentTools
 
         // ---------- Markings ----------
 
-        static List<Rect> RunwayPaint()
+        /// <summary>The runway as the shared standard sees it (<see cref="AirfieldStandard"/>): exits with their holding positions.</summary>
+        internal static AirfieldStandard.Runway Standard() => new AirfieldStandard.Runway
         {
-            var r = new List<Rect>();
-            float edge = RunwayWidth * 0.5f - 1.2f;
-            r.Add(Centred(RunwayX - edge, RunwayStart + RunwayLength * 0.5f, 0.9f, RunwayLength));
-            r.Add(Centred(RunwayX + edge, RunwayStart + RunwayLength * 0.5f, 0.9f, RunwayLength));
-            for (float z = RunwayStart + 75f; z <= RunwayEnd - 75f; z += 50f)
-                r.Add(Centred(RunwayX, z, 0.9f, 30f));
-            foreach (int end in new[] { 0, 1 })
+            x = RunwayX, z0 = RunwayStart, z1 = RunwayEnd, exits = new[] { (TaxiAZ, HoldX), (TaxiBZ, HoldX), (TaxiCZ, HoldX) },
+            paved = (x, z) => x < RunwayX && (Mathf.Abs(z - TaxiAZ) < TaxiHalf + 1f || Mathf.Abs(z - TaxiBZ) < TaxiHalf + 1f || Mathf.Abs(z - TaxiCZ) < TaxiHalf + 1f)
+        };
+        internal const float HoldX = RunwayWest - 40f;
+
+        static List<Vector2[]> RunwayPaint()
+        {
+            var r = new List<Vector2[]>();
+            AirfieldStandard.Paint(Standard(), "36", "18", (a, b, c, d) => r.Add(new[] { a, b, c, d }));
+            return r;
+        }
+
+        static List<Vector2[]> TaxiPaint()
+        {
+            const float line = 0.3f, half = line * 0.5f;
+            var r = new List<Vector2[]>();
+            void Rect(float x0, float z0, float x1, float z1) => r.Add(new[] { new Vector2(x0, z0), new Vector2(x0, z1), new Vector2(x1, z1), new Vector2(x1, z0) });
+            // Lead-out from the parked jet's nose, then east along taxiway A to the runway edge.
+            Rect(-half, 12f, half, TaxiAZ - half);
+            Rect(-half, TaxiAZ - half, HoldX, TaxiAZ + half);
+            Rect(ParallelX - half, TaxiAZ + half, ParallelX + half, TaxiCZ - half);
+            Rect(ParallelX + half, TaxiBZ - half, HoldX, TaxiBZ + half);
+            Rect(ParallelX - half, TaxiCZ - half, HoldX, TaxiCZ + half);
+            AirfieldStandard.Runway runway = Standard();
+            foreach (float z in new[] { TaxiAZ, TaxiBZ, TaxiCZ })
             {
-                float sign = end == 0 ? 1f : -1f, threshold = end == 0 ? RunwayStart : RunwayEnd;
-                foreach (float side in new[] { -1f, 1f })
+                AirfieldStandard.Holding(HoldX, z, TaxiWidth - 1f, 1f, (a, b, c, d) => r.Add(new[] { a, b, c, d }));
+                foreach (float from in new[] { -1f, 1f })       // curves onto the centre line of the runway
                 {
-                    for (int i = 0; i < 6; i++)   // threshold "piano keys"
-                        r.Add(Centred(RunwayX + side * (2.7f + i * 3.3f), threshold + sign * 21f, 1.8f, 30f));
-                    r.Add(Centred(RunwayX + side * 9f, threshold + sign * 325f, 6f, 45f));   // aiming point
+                    if (from < 0f ? z - RunwayStart < 40f : RunwayEnd - z < 40f) continue;
+                    List<Vector2> p = AirfieldStandard.Exit(runway, z, HoldX, from);
+                    for (int i = 0; i + 1 < p.Count; i++)
+                    {
+                        Vector2 d = (p[i + 1] - p[i]).normalized, o = new Vector2(d.y, -d.x) * half;
+                        r.Add(new[] { p[i] - o, p[i + 1] - o, p[i + 1] + o, p[i] + o });
+                    }
                 }
             }
             return r;
         }
 
-        static List<Rect> TaxiPaint()
+        /// <summary>All pieces (four corners x/z, clockwise from above) of one colour become a single mesh asset, so each colour is one draw call.</summary>
+        static void Paint(Transform parent, string name, List<Vector2[]> pieces, Material material, int layer)
         {
-            const float line = 0.3f, half = line * 0.5f;
-            var r = new List<Rect>();
-            // Lead-out from the parked jet's nose, then east along taxiway A to the runway edge.
-            r.Add(Rect.MinMaxRect(-half, 12f, half, TaxiAZ - half));
-            r.Add(Rect.MinMaxRect(-half, TaxiAZ - half, RunwayWest, TaxiAZ + half));
-            r.Add(Rect.MinMaxRect(ParallelX - half, TaxiAZ + half, ParallelX + half, TaxiCZ - half));
-            r.Add(Rect.MinMaxRect(ParallelX + half, TaxiBZ - half, RunwayWest, TaxiBZ + half));
-            r.Add(Rect.MinMaxRect(ParallelX - half, TaxiCZ - half, RunwayWest, TaxiCZ + half));
-            // Hold-short bars, 40 m from the runway edge, split around the centreline.
-            foreach (float z in new[] { TaxiAZ, TaxiBZ, TaxiCZ })
-                foreach (float side in new[] { -1f, 1f })
-                    for (int bar = 0; bar < 2; bar++)
-                        r.Add(Centred(RunwayWest - 40f + bar * 0.9f, z + side * (half + 5.5f), 0.45f, 10.6f));
-            return r;
+            Mesh mesh = PaintMesh(name, pieces);
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer)) { layer = layer };
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(0f, PaintHeight, 0f);
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = go.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
         }
 
-        static Rect Centred(float x, float z, float width, float length) =>
-            new Rect(x - width * 0.5f, z - length * 0.5f, width, length);
+        /// <summary>Paints runway and taxiways anew in the meshes that both scenes show, without touching the (light-baked) scene.</summary>
+        internal static void Repaint()
+        {
+            PaintMaterial("Airport_PaintWhite"); PaintMaterial("Airport_PaintYellow");
+            PaintMesh("Markings_White", RunwayPaint());
+            PaintMesh("Markings_Yellow", TaxiPaint());
+        }
 
-        /// <summary>All rectangles (x/z) of one colour become a single mesh asset, so each colour is one draw call.</summary>
-        static void Paint(Transform parent, string name, List<Rect> rects, Material material, int layer)
+        /// <summary>Paint lies a centimetre above the asphalt, far too little for the depth buffer from a few hundred metres on, so it is
+        /// drawn with a depth offset.</summary>
+        static Material PaintMaterial(string name)
+        {
+            Material m = Lit(name, Color.white, 0.1f);
+            m.shader = Shader.Find("Flight Sim/Far Lit");
+            m.SetFloat("_Layer", -40f);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        static Mesh PaintMesh(string name, List<Vector2[]> pieces)
         {
             var v = new List<Vector3>();
             var n = new List<Vector3>();
             var t = new List<int>();
-            foreach (Rect q in rects)
+            foreach (Vector2[] q in pieces)
             {
                 int b = v.Count;
-                v.Add(new Vector3(q.xMin, 0f, q.yMin));
-                v.Add(new Vector3(q.xMin, 0f, q.yMax));
-                v.Add(new Vector3(q.xMax, 0f, q.yMax));
-                v.Add(new Vector3(q.xMax, 0f, q.yMin));
+                foreach (Vector2 c in q) v.Add(new Vector3(c.x, 0f, c.y));
                 for (int i = 0; i < 4; i++) n.Add(Vector3.up);
                 t.AddRange(new[] { b, b + 1, b + 2, b, b + 2, b + 3 });
             }
@@ -164,14 +196,7 @@ namespace FlightSim.EnvironmentTools
             mesh.RecalculateBounds();
             if (isNew) AssetDatabase.CreateAsset(mesh, path);
             else EditorUtility.SetDirty(mesh);
-
-            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer)) { layer = layer };
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = new Vector3(0f, PaintHeight, 0f);
-            go.GetComponent<MeshFilter>().sharedMesh = mesh;
-            var renderer = go.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            return mesh;
         }
 
         // ---------- Helpers ----------

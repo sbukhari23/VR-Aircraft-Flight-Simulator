@@ -21,6 +21,7 @@ namespace FlightSim.Walkthrough
         AircraftSystems systems;
         SeatCalibration calibration;
         int recenterAtStart = -1;
+        bool centred;
         float seatedTime;
 
         const string PressHint = "Point at it and pull the TRIGGER.";
@@ -35,7 +36,7 @@ namespace FlightSim.Walkthrough
                     title = "Centre your view",
                     body = "Sit back comfortably, as if in a real seat. Then press B on the RIGHT controller to line your view up with the pilot's eyes.",
                     hint = "B works at any time. To get out again: left MENU button, then CLIMB OUT.",
-                    isDone = Recentered,
+                    isDone = Recentered, settled = () => { recenterAtStart = -1; return centred; }, onDone = () => centred = true,
                 },
                 new WalkthroughGuide.Step
                 {
@@ -55,6 +56,7 @@ namespace FlightSim.Walkthrough
                         : null,
                     target = () => Control("SW_APU"), beaconHeight = 0.12f, beaconSize = 0.07f,
                     isDone = () => Sys != null && Sys.ApuRunning,
+                    settled = () => Sys != null && (Sys.ApuRunning || Sys.EngineStateOf(0) == EngineState.Running || Sys.EngineStateOf(1) == EngineState.Running),
                 },
                 EngineStep(0, "ENG 1", "GRD_Eng1", "SW_Eng1", "Start engine 1"),
                 EngineStep(1, "ENG 2", "GRD_Eng2", "SW_Eng2", "Start engine 2"),

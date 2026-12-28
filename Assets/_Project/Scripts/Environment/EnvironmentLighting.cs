@@ -33,7 +33,9 @@ namespace FlightSim.Environments
         {
             SceneManager.activeSceneChanged -= OnActiveSceneChanged;
             SessionState.Loaded -= OnSessionLoaded;
+            Shader.SetGlobalFloat(Dusk, 0f);
         }
+        static readonly int Dusk = Shader.PropertyToID("_AeroDusk");
 
         /// <summary>Unity keeps swapped lightmaps in memory after the scene is gone, so take ours out of the list.</summary>
         void OnDestroy()
@@ -79,6 +81,7 @@ namespace FlightSim.Environments
             SwapBaked(look == dusk ? duskBaked : dayBaked, look == dusk ? dayBaked : duskBaked);
 
             if (SceneManager.GetActiveScene() != gameObject.scene) return;
+            Shader.SetGlobalFloat(Dusk, look == dusk ? 1f : 0f);      // runway lamps at full strength
             RenderSettings.sun = sun;
             RenderSettings.skybox = look.sky;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;

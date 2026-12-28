@@ -23,6 +23,7 @@ namespace FlightSim.Walkthrough
             public Func<Transform> target;             // what the beacon points at (null = nothing)
             public float beaconHeight = 1.6f, beaconSize = 1.4f;
             public Func<bool> isDone;                  // completion rule
+            public Func<bool> settled;                 // no longer needed when the pilot boards (null = isDone)
             public float dwellSeconds;                 // must stay done this long (time to look around)
             public Func<string> liveHint;              // optional status line (e.g. "APU 64%"); null result = normal hint
             public Action onDone;
@@ -43,7 +44,7 @@ namespace FlightSim.Walkthrough
         public float hapticSeconds = 0.08f;
 
         [Header("Skip")]
-        [Tooltip("Hold the RIGHT thumbstick click this long to skip the walkthrough (a hold avoids accidental skips).")]
+        [Tooltip("Hold the RIGHT thumbstick click this long to skip (a hold avoids accidental skips). On foot it skips the walk-around, in the cockpit the rest of the guide.")]
         public float skipHoldSeconds = 2f;
 
         public static WalkthroughGuide Instance { get; private set; }
@@ -61,9 +62,12 @@ namespace FlightSim.Walkthrough
         float dwell, nextHint, skipHeld;
         AudioSource chime;
 
+        bool guided, dismissed, placeWhenShown;
+
         void Awake()
         {
             Instance = this;
+            BoardingPad.Boarded += OnBoarded;
             panel = WalkthroughPanel.Create(transform);
             panel.Hide();
             beacon = WalkthroughBeacon.Create(transform, beaconMaterial);
@@ -73,6 +77,7 @@ namespace FlightSim.Walkthrough
 
         void OnDestroy()
         {
+            BoardingPad.Boarded -= OnBoarded;
             if (Instance == this) Instance = null;
             if (panel != null) Destroy(panel.gameObject);   // it may have been re-parented to the jet
             if (beacon != null) Destroy(beacon.gameObject);
@@ -85,7 +90,8 @@ namespace FlightSim.Walkthrough
             // Free flight (chosen in the Selection Menu) skips the guide; anything else, including old saves, is guided.
             var session = SessionState.Instance;
             bool freeFlight = session != null && session.Data.scenarioId == "free";
-            if (startOnLoad && !freeFlight) Begin();
+            guided = startOnLoad && !freeFlight;
+            if (guided) Begin();
         }
 
         // ---------------- Steps ----------------
@@ -153,11 +159,11 @@ namespace FlightSim.Walkthrough
             steps.Add(new Step
             {
                 title = "Board the jet",
-                body = "The walk-around is done. Go to the AMBER pad at the foot of the ladder to climb into the cockpit.",
+                body = "Go to the AMBER pad at the foot of the ladder to climb into the cockpit.",
                 hint = "The screen will fade for a moment while you take your seat.",
                 target = () => Find("Board_Stand"),
                 beaconHeight = 3.5f, // above the jet's spine, so it is visible from the far side too
-                isDone = () => BoardingPad.IsSeated,
+                // done when the pilot sits (OnBoarded)
             });
         }
 
@@ -170,21 +176,45 @@ namespace FlightSim.Walkthrough
         {
             origin = FindFirstObjectByType<XROrigin>();
             startPosition = OriginPosition;
+            placeWhenShown = true;
             Go(0);
         }
 
-        int boardStep = -1, resumeStep;
+        int boardStep = -1;
 
-        /// <summary>The pilot climbed out again: asks to board, and goes on afterwards where the cockpit part stopped.</summary>
-        public void BackToBoarding()
+        /// <summary>The pilot sits in a jet, however far the walk-around was: shows the first cockpit step this jet still needs.</summary>
+        void OnBoarded()
         {
-            if (!Running || boardStep < 0 || CurrentIndex <= boardStep) return;
-            resumeStep = CurrentIndex;
-            panel.transform.SetParent(transform, true);
-            Go(boardStep);
+            if (!guided || dismissed || boardStep < 0) return;
+            bool walked = CurrentIndex == boardStep;
+            for (int i = boardStep + 1; i < steps.Count; i++)
+            {
+                var ready = steps[i].settled ?? steps[i].isDone;
+                if (ready != null && ready()) continue;
+                if (walked) Celebrate(false);
+                Go(i);
+                return;
+            }
+            Stop();
         }
 
-        /// <summary>Ends the walkthrough now (Skip).</summary>
+        /// <summary>The pilot climbed out again: asks to board. The panel leaves the jet, which may be exchanged for another.</summary>
+        public void BackToBoarding()
+        {
+            panel.transform.SetParent(transform, true);
+            if (Running && boardStep >= 0 && CurrentIndex > boardStep) Go(boardStep);
+        }
+
+        /// <summary>On foot: straight to boarding, then no panel until the pilot sits. In the cockpit: ends the guide for this flight.</summary>
+        public void Skip()
+        {
+            if (!Running) return;
+            if (CurrentIndex < boardStep) { Go(boardStep); return; }
+            if (CurrentIndex > boardStep) dismissed = true;
+            Stop();
+        }
+
+        /// <summary>Takes the panel away. Boarding a jet that still has to be started brings it back.</summary>
         public void Stop()
         {
             CurrentIndex = steps.Count;
@@ -210,7 +240,8 @@ namespace FlightSim.Walkthrough
         {
             if (!Running) return;
             if (origin == null) origin = FindFirstObjectByType<XROrigin>();
-            if (SkipHeld()) { Stop(); return; }
+            if (SkipHeld()) { Skip(); return; }
+            if (placeWhenShown && !SceneFlow.Busy) { placeWhenShown = false; PlacePanel(); }      // while loading, the head may not be tracked yet
 
             // Re-place the panel after a teleport (big jump), never while the head merely moves.
             if (Flat(OriginPosition - lastPlacedFrom) > 0.5f && !BoardingPad.IsSeated) PlacePanel();
@@ -226,7 +257,7 @@ namespace FlightSim.Walkthrough
             if (s.isDone != null && s.isDone())
             {
                 dwell += Time.deltaTime;
-                if (dwell >= s.dwellSeconds) { s.onDone?.Invoke(); Celebrate(CurrentIndex + 1 >= steps.Count); Go(Mathf.Max(CurrentIndex + 1, CurrentIndex == boardStep ? resumeStep : 0)); }
+                if (dwell >= s.dwellSeconds) { s.onDone?.Invoke(); Celebrate(CurrentIndex + 1 >= steps.Count); Go(CurrentIndex + 1); }
             }
             else dwell = 0f;
         }
@@ -248,7 +279,9 @@ namespace FlightSim.Walkthrough
             var d = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(UnityEngine.XR.XRNode.RightHand);
             bool down = d.isValid && d.TryGetFeatureValue(UnityEngine.XR.CommonUsages.primary2DAxisClick, out bool pressed) && pressed;
             skipHeld = down ? skipHeld + Time.unscaledDeltaTime : 0f;
-            return skipHeld >= skipHoldSeconds;
+            if (skipHeld < skipHoldSeconds) return false;
+            skipHeld = float.NegativeInfinity;          // once per hold
+            return true;
         }
 
         public Func<Transform, bool> CustomPlacement;   // lets the cockpit part place the panel itself

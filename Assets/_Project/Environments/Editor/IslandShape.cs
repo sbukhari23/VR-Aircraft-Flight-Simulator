@@ -4,7 +4,7 @@ namespace FlightSim.EnvironmentTools
 {
     /// <summary>
     /// Height of the cruise world in metres above sea level at any world x/z: an island about 80 km across with
-    /// farmland around the airport, two mountain ranges and sea all round. Pure maths, safe to call from many threads.
+    /// farmland around the airport, mountain ranges on both sides of the valley it lies in, a fjord, lakes and sea all round. Pure maths, safe to call from many threads.
     /// </summary>
     static class IslandShape
     {
@@ -12,6 +12,18 @@ namespace FlightSim.EnvironmentTools
         public const float PlainHeight = -0.2f;
         static readonly Rect Plain = Rect.MinMaxRect(-1800f, -1600f, 2200f, 4800f);
         const float PlainBlend = 5000f;
+        /// <summary>The ground under the airfield itself lies deeper, so that it never shows through the pavement and the lawn.</summary>
+        static readonly Rect Airfield = Rect.MinMaxRect(-460f, -560f, 660f, 3760f);
+        const float UnderAirfield = -4f;
+        /// <summary>Level ground for the practice targets (CombatKitBuilder.Centre).</summary>
+        public static readonly Vector2 PracticeRange = new Vector2(-3200f, 10500f);
+        /// <summary>Middle of the water, from the inner end at the airport valley to the open sea in the west.</summary>
+        public static readonly Vector2[] Fjord =
+        {
+            new Vector2(-6800f, 5200f), new Vector2(-8600f, 6600f), new Vector2(-10400f, 6200f), new Vector2(-12300f, 4200f), new Vector2(-14600f, 3600f), new Vector2(-16800f, 5200f),
+            new Vector2(-18600f, 7900f), new Vector2(-21000f, 8800f), new Vector2(-23800f, 7600f), new Vector2(-26500f, 4800f), new Vector2(-30000f, 3400f), new Vector2(-34500f, 2400f), new Vector2(-41000f, 1500f), new Vector2(-48000f, 1000f)
+        };
+        static readonly Vector3[] Lakes = { new Vector3(9200f, 7200f, 1100f), new Vector3(7600f, -10500f, 1300f), new Vector3(-7200f, -9800f, 900f), new Vector3(5200f, 21500f, 1200f) };   // x, z, radius
 
         public static float Height(float x, float z)
         {
@@ -32,9 +44,34 @@ namespace FlightSim.EnvironmentTools
                 h += land * range * (180f + 2500f * Mathf.Pow(ridge, 1.6f));
             }
 
+            // The valley of the airport (2026-12-27): steep ranges close by on both sides, a massif across its north end, and single
+            // peaks in the lowland. All of it leaves the straight line of the runway free.
+            float valley = Mathf.Max(Range(wx * 0.4f + x * 0.6f, wz * 0.4f + z * 0.6f, -13200f, -15000f, -12000f, 17000f, 5600f), Range(wx * 0.4f + x * 0.6f, wz * 0.4f + z * 0.6f, 14600f, -11000f, 13200f, 19000f, 5900f));
+            valley = Mathf.Max(valley, 0.9f * Range(x, z, -9500f, 30500f, 11500f, 31500f, 5600f));
+            if (valley > 0f) h += land * valley * (140f + 2150f * Mathf.Pow(Ridged(x, z, 5200f, 6), 1.35f));
+            float lone = Smooth(0.60f, 0.78f, Fbm(x, z, 5200f, 2, 211f)) * Smooth(1500f, 3500f, Mathf.Abs(x - 300f));
+            if (lone > 0f) h += land * lone * (60f + 620f * Ridged(x, z, 2600f, 5));
+
+            // Water: a fjord through the western ranges, and lakes. The sea is drawn at height 0, so digging below it is enough.
+            float shore = 480f + 420f * Fbm(x, z, 1900f, 2, 307f), river = float.MaxValue;
+            for (int i = 0; i + 1 < Fjord.Length; i++) river = Mathf.Min(river, Along(x, z, Fjord[i], Fjord[i + 1]));
+            float dug = 1f - Smooth(shore, shore + 1500f, river);
+            if (dug > 0f) h = Mathf.Lerp(h, Mathf.Min(h, -30f + 60f * Smooth(shore * 0.7f, shore * 1.25f, river)), dug);
+            foreach (Vector3 lake in Lakes)
+            {
+                float d = Mathf.Sqrt((x - lake.x) * (x - lake.x) + (z - lake.y) * (z - lake.y)) + (Fbm(x, z, 1500f, 3, 331f) - 0.5f) * 1100f;
+                dug = 1f - Smooth(lake.z, lake.z + 1900f, d);
+                if (dug > 0f) h = Mathf.Lerp(h, Mathf.Min(h, -18f + 34f * Smooth(lake.z * 0.75f, lake.z * 1.2f, d)), dug);
+            }
+            float level = 1f - Smooth(900f, 2300f, Mathf.Sqrt((x - PracticeRange.x) * (x - PracticeRange.x) + (z - PracticeRange.y) * (z - PracticeRange.y)));
+            if (level > 0f) h = Mathf.Lerp(h, 34f, level);
+
             float dx = Mathf.Max(Plain.xMin - x, x - Plain.xMax, 0f), dz = Mathf.Max(Plain.yMin - z, z - Plain.yMax, 0f);
             float away = Mathf.Sqrt(dx * dx + dz * dz);
-            return away >= PlainBlend ? h : Mathf.Lerp(PlainHeight, h, Smooth(0f, PlainBlend, away));
+            if (away >= PlainBlend) return h;
+            float inside = Mathf.Min(x - Airfield.xMin, Airfield.xMax - x, Mathf.Min(z - Airfield.yMin, Airfield.yMax - z));
+            float plain = inside > 0f ? Mathf.Lerp(PlainHeight, UnderAirfield, Smooth(0f, 60f, inside)) : PlainHeight;
+            return Mathf.Lerp(plain, h, Smooth(0f, PlainBlend, away));
         }
 
         /// <summary>0..1: how wooded a place is, before height and slope are considered.</summary>
@@ -42,16 +79,23 @@ namespace FlightSim.EnvironmentTools
         {
             float dx = Mathf.Max(Plain.xMin - x, x - Plain.xMax, 0f), dz = Mathf.Max(Plain.yMin - z, z - Plain.yMax, 0f);
             float clear = Smooth(200f, 1500f, Mathf.Sqrt(dx * dx + dz * dz));
+            clear *= Smooth(700f, 1300f, Vector2.Distance(new Vector2(x, z), PracticeRange));
             return clear * Smooth(0.5f, 0.57f, Fbm(x, z, 4200f, 5, 61f));
         }
 
         /// <summary>Strength of a mountain range drawn as a line from a to b, 1 on the line and 0 beyond "width".</summary>
         static float Range(float x, float z, float ax, float az, float bx, float bz, float width)
         {
-            float vx = bx - ax, vz = bz - az;
-            float t = Mathf.Clamp01(((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz));
-            float dx = x - ax - vx * t, dz = z - az - vz * t;
-            return 1f - Smooth(width * 0.15f, width, Mathf.Sqrt(dx * dx + dz * dz));
+            return 1f - Smooth(width * 0.15f, width, Along(x, z, new Vector2(ax, az), new Vector2(bx, bz)));
+        }
+
+        /// <summary>Distance from the line between a and b.</summary>
+        static float Along(float x, float z, Vector2 a, Vector2 b)
+        {
+            float vx = b.x - a.x, vz = b.y - a.y;
+            float t = Mathf.Clamp01(((x - a.x) * vx + (z - a.y) * vz) / (vx * vx + vz * vz));
+            float dx = x - a.x - vx * t, dz = z - a.y - vz * t;
+            return Mathf.Sqrt(dx * dx + dz * dz);
         }
 
         static float Ridged(float x, float z, float size, int octaves)

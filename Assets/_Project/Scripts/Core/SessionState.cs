@@ -33,6 +33,7 @@ namespace FlightSim.Core
         public string scenarioId = "guided";   // "guided" (walkthrough) or "free" (no guide), set in the Selection Menu
         public string weather = "clear";
         public FailureType failure = FailureType.None;   // happens in the air (AeroSimVR FailureScenario), set in the Selection Menu
+        public AeroSimVR.Flight.FailureSeverity failureSeverity = AeroSimVR.Flight.FailureSeverity.Medium;
         public TimeOfDay timeOfDay = TimeOfDay.Day;
 
         [Header("View")]

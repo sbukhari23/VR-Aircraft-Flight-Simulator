@@ -141,6 +141,27 @@ namespace FlightSim.EnvironmentTests
             foreach (var pad in tour) Assert.That(Mathf.Abs(pad.position.x) > 8f || Mathf.Abs(pad.position.z) > 12f || pad == tour[4], Is.True, pad.name + " is clear of the jet");
         }
 
+        /// <summary>Green for whoever lands, red for whoever reaches the end, amber edge lights before it; from either side.</summary>
+        [Test]
+        public void RunwayLampsShowTheRightColourToEachSide()
+        {
+            var lamps = Find("Environment_Airport/Dressing/Lights/Light Points");
+            Assert.That(lamps, Is.Not.Null, "lamps");
+            Mesh m = lamps.GetComponent<MeshFilter>().sharedMesh;
+            Vector3[] at = m.vertices, facing = m.normals; Color[] colour = m.colors;
+            bool Is_(Color c, float r, float g, float b) => Mathf.Abs(c.r - r) + Mathf.Abs(c.g - g) + Mathf.Abs(c.b - b) < 0.1f;
+            int green = 0, red = 0, amber = 0;
+            for (int i = 0; i < at.Length; i += 4)
+            {
+                float z = at[i].z, side = Mathf.Abs(at[i].x - RunwayX); bool south = z < RunwayLength / 2f; Vector3 outward = south ? Vector3.back : Vector3.forward;
+                if (z < -3f || z > RunwayLength + 3f || side > 24.1f || Mathf.Abs(Mathf.Abs(z - RunwayLength / 2f) - RunwayLength / 2f) > 3f && side < 23f) continue;      // ends and edges only
+                if (Is_(colour[i], 0.05f, 1f, 0.32f)) { green++; Assert.That(Vector3.Dot(facing[i], outward), Is.GreaterThan(0.9f), "green faces the approach"); }
+                else if (Is_(colour[i], 1f, 0.1f, 0.06f)) { red++; Assert.That(Vector3.Dot(facing[i], outward), Is.LessThan(-0.9f), "red faces the runway"); }
+                else if (Is_(colour[i], 1f, 0.68f, 0.12f) && side > 23f) { amber++; Assert.That(Vector3.Dot(facing[i], outward), Is.LessThan(-0.9f), "amber warns whoever runs toward this end"); Assert.That(south ? z : RunwayLength - z, Is.LessThan(610f)); }
+            }
+            Assert.That(new[] { green, red }, Is.EqualTo(new[] { 62, 32 })); Assert.That(amber, Is.GreaterThan(30));
+        }
+
         [Test]
         public void JetSettlesTaxisAndTakesOff()
         {

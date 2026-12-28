@@ -44,8 +44,9 @@ namespace FlightSim.EnvironmentTests
                 var look = (ScriptableObject)Get(Lighting(), name);
                 Assert.That(look, Is.Not.Null, name);
                 Assert.That((Object)Get(look, "sky"), Is.Not.Null, name + " sky");
+                Assert.That(((Material)Get(look, "sky")).shader.name, Is.EqualTo("Flight Sim/Gradient Sky"), "Unity's own sky covers land beyond 13 km");
                 Assert.That((Object)Get(look, "reflection"), Is.InstanceOf<Cubemap>(), name + " reflection");
-                Assert.That((float)Get(look, "fogEnd"), Is.EqualTo(40000f), name + " haze hides the edge of the world");
+                Assert.That((float)Get(look, "fogEnd"), Is.EqualTo(100000f), name + " haze hides the edge of the world");
             }
         }
 

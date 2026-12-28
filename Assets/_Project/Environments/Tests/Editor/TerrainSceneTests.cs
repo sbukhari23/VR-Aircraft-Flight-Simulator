@@ -73,6 +73,23 @@ namespace FlightSim.EnvironmentTests
             Assert.That(highest, Is.InRange(1000f, 3000f), "mountains suit a jet that cruises at a few km");
         }
 
+        /// <summary>Water under dry land shines through it far away on the headset (24-bit depth).</summary>
+        [Test]
+        public void WaterIsDrawnOnlyWhereItCanBeSeen()
+        {
+            var mesh = All<MeshFilter>().Single(f => f.name == "SeaSurface").sharedMesh;
+            var v = mesh.vertices; var t = mesh.triangles; var sheets = new System.Collections.Generic.List<Bounds>();
+            for (int i = 0; i < t.Length; i += 3) { var b = new Bounds(v[t[i]], Vector3.zero); b.Encapsulate(v[t[i + 1]]); b.Encapsulate(v[t[i + 2]]); sheets.Add(b); }
+            bool Water(float x, float z) => sheets.Any(b => x >= b.min.x && x <= b.max.x && z >= b.min.z && z <= b.max.z);
+            foreach (var p in new[] { new Vector2(300f, 1600f), new Vector2(0f, 8000f), new Vector2(-3200f, 10500f), new Vector2(2000f, 14000f) }) Assert.That(Water(p.x, p.y), Is.False, $"dry land at {p}");
+            int wet = 0;
+            for (float x = -90000f; x <= 90000f; x += 1700f)
+                for (float z = -90000f; z <= 90000f; z += 1700f)
+                    if (Surface(x, z, out RaycastHit hit) && hit.collider.name.StartsWith("Sea_")) { wet++; Assert.That(Water(x, z), $"water is drawn at ({x}, {z})"); }
+            Assert.That(wet, Is.GreaterThan(500));
+            Assert.That(t.Length / 3, Is.LessThan(4000), "cheap enough for the headset");
+        }
+
         [Test]
         public void MatchesAirportSceneAroundRunway()
         {
@@ -106,8 +123,8 @@ namespace FlightSim.EnvironmentTests
             // Scene settings can only be read from the file while another scene is active.
             string file = System.IO.File.ReadAllText(ScenePath);
             StringAssert.Contains("m_Fog: 1", file);
-            StringAssert.Contains("m_LinearFogStart: 15000", file);
-            StringAssert.Contains("m_LinearFogEnd: 40000", file);
+            StringAssert.Contains("m_LinearFogStart: 20000", file);
+            StringAssert.Contains("m_LinearFogEnd: 100000", file);
         }
 
         /// <summary>The jet touches down on the terrain scene's own runway copy and stays on it.</summary>

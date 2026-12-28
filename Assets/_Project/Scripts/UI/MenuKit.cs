@@ -137,6 +137,13 @@ namespace FlightSim.UI
                 if (help != null) Help(help);
             }
 
+            /// <summary>A line of text that follows the choices.</summary>
+            public void Info(Func<string> text, float height = 30, float size = 24)
+            {
+                var t = NewText(column, "", size, MutedText, FontStyles.Normal, TextAlignmentOptions.Left);
+                Height(t.gameObject, height); refreshers.Add(() => t.text = text());
+            }
+
             void Help(string text)
             {
                 var t = NewText(column, text, 24, MutedText, FontStyles.Italic, TextAlignmentOptions.Left);

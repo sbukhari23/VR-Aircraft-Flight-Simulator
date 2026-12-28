@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AeroSimVR.World;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -19,22 +20,41 @@ namespace FlightSim.Environments
         [Tooltip("Needs GPU instancing enabled.")]
         public Material material;
         [Tooltip("Woods are drawn out to this distance; beyond it the ground texture alone shows the forest.")]
-        [Min(500f)] public float distance = 5000f;
-        [Min(500f)] public float cellSize = 2000f;
+        [Min(500f)] public float distance = 14000f;
+        [Min(500f)] public float cellSize = 2500f;
 
         struct Batch { public Matrix4x4[] matrices; public Bounds bounds; }
         readonly List<Batch> batches = new List<Batch>();
 
-        public int BatchCount => batches.Count;
 
         void OnEnable()
         {
             GetComponent<Terrain>().drawTreesAndFoliage = false;
             Rebuild();
             RenderPipelineManager.beginCameraRendering += Draw;
+            WorldOrigin.Shifted += OnShift;
         }
 
-        void OnDisable() => RenderPipelineManager.beginCameraRendering -= Draw;
+        void OnDisable()
+        {
+            RenderPipelineManager.beginCameraRendering -= Draw;
+            WorldOrigin.Shifted -= OnShift;
+        }
+
+        // The world has been moved back towards zero: the trees go with it.
+        void OnShift(Vector3 by)
+        {
+            for (int b = 0; b < batches.Count; b++)
+            {
+                Batch batch = batches[b];
+                for (int i = 0; i < batch.matrices.Length; i++)
+                {
+                    batch.matrices[i].m03 += by.x; batch.matrices[i].m13 += by.y; batch.matrices[i].m23 += by.z;
+                }
+                batch.bounds.center += by;
+                batches[b] = batch;
+            }
+        }
 
         /// <summary>Groups the terrain's tree instances into cells. Call after changing the trees.</summary>
         public void Rebuild()

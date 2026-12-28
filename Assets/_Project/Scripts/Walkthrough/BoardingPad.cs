@@ -1,5 +1,5 @@
 using System.Collections;
-using AeroSimVR.XR;
+using AeroSimVR.Mission;
 using AeroSimVR.XR;
 using FlightSim.Core;
 using UnityEngine;
@@ -80,14 +80,14 @@ namespace FlightSim.Walkthrough
             beam.raycastTriggerInteraction = QueryTriggerInteraction.Collide;
         }
 
-        void OnEnable() { anchor.teleporting.AddListener(OnTeleporting); SceneManager.activeSceneChanged += OnWorldChanged; }
-        void OnDisable() { anchor.teleporting.RemoveListener(OnTeleporting); SceneManager.activeSceneChanged -= OnWorldChanged; }
-        void OnDestroy() { SessionControls.ClimbOut = null; if (stairs != null) Destroy(stairs.gameObject); }
+        void OnEnable() { anchor.teleporting.AddListener(OnTeleporting); FlightSim.Environments.EnvironmentSwitch.AirportLeft += OnAirportLeft; }
+        void OnDisable() { anchor.teleporting.RemoveListener(OnTeleporting); FlightSim.Environments.EnvironmentSwitch.AirportLeft -= OnAirportLeft; }
+        void OnDestroy() { CloseService(); SessionControls.ClimbOut = null; if (stairs != null) Destroy(stairs.gameObject); }
 
-        /// <summary>In the air over the terrain the tour is over.</summary>
-        void OnWorldChanged(Scene from, Scene to)
+        /// <summary>Once the jet has flown away the tour is over.</summary>
+        static void OnAirportLeft()
         {
-            if (to.name == SceneFlow.Terrain && WalkthroughGuide.Instance != null && WalkthroughGuide.Instance.Running) WalkthroughGuide.Instance.Stop();
+            if (WalkthroughGuide.Instance != null && WalkthroughGuide.Instance.Running) WalkthroughGuide.Instance.Stop();
         }
 
         void OnTeleporting(TeleportingEventArgs args) => Board();
@@ -121,14 +121,14 @@ namespace FlightSim.Walkthrough
             {
                 IsSeated = true;
                 KeepWith(rig.gameObject.scene);
-                ShowGround(false);
+                ShowGround(false); CloseService();
                 SessionControls.ClimbOut = GetOut;
                 var session = SessionState.Instance;
                 if (session != null) session.Data.view = ViewPoint.Cockpit;
-                Boarded?.Invoke();
                 yield return null; yield return null;           // the head pose arrives first
                 var seat = FindFirstObjectByType<SeatCalibration>();
                 if (seat != null) seat.Recenter();
+                Boarded?.Invoke();
             }
 
             yield return null;
@@ -155,8 +155,35 @@ namespace FlightSim.Walkthrough
                 var session = SessionState.Instance;
                 if (session != null) session.Data.view = ViewPoint.AirportLeft;
                 if (WalkthroughGuide.Instance != null) WalkthroughGuide.Instance.BackToBoarding();
+                OpenService(rig.gameObject, player);
             }
             yield return null;
+            if (fader != null) yield return fader.Fade(0f, fadeSeconds);
+            boarding = false;
+        }
+
+        ServiceBoard service;
+        void OpenService(GameObject jet, Unity.XR.CoreUtils.XROrigin player) =>
+            service = ServiceBoard.Open(jet, FlightSim.Environments.AirportHangars.Fleet(), AeroSimVR.Combat.LoadoutPreset.Mixed, player, p => { if (!boarding && !IsSeated && !SceneFlow.Busy) StartCoroutine(Serve(jet, p, player)); });
+        void CloseService() { if (service != null) Destroy(service.gameObject); service = null; }
+
+        /// <summary>A fresh jet where the old one stood; the player stays on foot next to it.</summary>
+        IEnumerator Serve(GameObject old, GameObject chosen, Unity.XR.CoreUtils.XROrigin player)
+        {
+            var catalog = AircraftCatalog.Load(); var entry = catalog != null ? System.Array.Find(catalog.aircraft, a => a != null && a.prefab == chosen) : null;
+            if (entry == null) yield break;
+            boarding = true;
+            var fader = Fader;
+            if (fader != null) yield return fader.Fade(1f, fadeSeconds);
+            CloseService();
+            HangarWalk.AtLadder(old, 0f, out Vector3 floor, out Quaternion facing);
+            Vector3 at = old.transform.position; at.y = floor.y + SortieManager.StandHeight(chosen);
+            GameObject jet = AircraftSelector.Replace(old, entry, at, facing * Quaternion.Euler(0f, -90f, 0f), false);
+            var session = SessionState.Instance;
+            if (session != null) session.Data.aircraftId = entry.id;
+            yield return null;
+            GatherAround(jet.transform);
+            OpenService(jet, player);
             if (fader != null) yield return fader.Fade(0f, fadeSeconds);
             boarding = false;
         }

@@ -87,10 +87,10 @@ namespace FlightSim.Environments
             Fly(new Vector3(RunwayX, 60f, 600f), 0f);
             yield return Sample("Airport: low over the runway");
             Fly(new Vector3(RunwayX, 420f, 2500f), 12f);
-            yield return Swap("Airport to Terrain, in flight", null, SceneFlow.Terrain);
+            yield return new WaitForSecondsRealtime(8f);
             Fly(jet.transform.position, 0f);
             yield return Sample("Terrain: 500 m");
-            Fly(new Vector3(RunwayX, 3000f, 3000f), 0f);
+            Fly(jet.transform.position + Vector3.up * 2500f, 0f);
             yield return Sample("Terrain: 3000 m");
             hold = Vector3.zero;
 

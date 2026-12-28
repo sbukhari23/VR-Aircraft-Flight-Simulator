@@ -6,7 +6,7 @@ namespace FlightSim.Core
 {
     /// <summary>
     /// Scene transitions (report §2.3). Menus load as single scenes. The simulation keeps the Cockpit scene loaded
-    /// additively while Airport or Terrain loads asynchronously behind a fade. If a scene cannot load, the last
+    /// additively while Airport and Terrain, together one world (EnvironmentSwitch), load asynchronously behind a fade. If a scene cannot load, the last
     /// good SessionState is restored and the flow returns to the last scene that worked (or the Main Menu).
     /// SessionState saves itself on every active-scene change.
     /// </summary>
@@ -27,7 +27,7 @@ namespace FlightSim.Core
         public float fadeSeconds = 0.4f;
 
         bool busy;
-        string currentEnvironment;   // Airport or Terrain while in the simulation
+        string currentEnvironment;   // Airport (or Terrain, if asked for by name) while in the simulation
         ScreenFader fader;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -99,25 +99,16 @@ namespace FlightSim.Core
                 currentEnvironment = null;
             }
 
-            // Unload the previous environment (keep the Cockpit).
-            if (!string.IsNullOrEmpty(currentEnvironment) && currentEnvironment != environment
-                && SceneManager.GetSceneByName(currentEnvironment).isLoaded)
+            // The landscape and the airport are one world: both stay loaded, so there is no change of level in flight.
+            // The airport becomes the active scene (light and sky come from it).
+            foreach (string part in new[] { Terrain, Airport })
             {
-                SceneManager.SetActiveScene(SceneManager.GetSceneByName(Cockpit));
-                var u = SceneManager.UnloadSceneAsync(currentEnvironment);
-                while (u != null && !u.isDone) yield return null;
-            }
-
-            // Load the new environment additively and make it active (lighting/sky come from it).
-            var env = SceneManager.GetSceneByName(environment);
-            if (!env.isLoaded)
-            {
-                var op = SceneManager.LoadSceneAsync(environment, LoadSceneMode.Additive);
+                if (SceneManager.GetSceneByName(part).isLoaded) continue;
+                var op = CanLoad(part) ? SceneManager.LoadSceneAsync(part, LoadSceneMode.Additive) : null;
                 if (op == null) { yield return Recover(environment); yield break; }
                 while (!op.isDone) yield return null;
-                env = SceneManager.GetSceneByName(environment);
             }
-            SceneManager.SetActiveScene(env);
+            SceneManager.SetActiveScene(SceneManager.GetSceneByName(Airport));
             currentEnvironment = environment;
 
             // The first frames of a new world are slow (terrain, lighting). Stay black until they are over.

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using AeroSimVR.Editor;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -17,7 +18,7 @@ namespace FlightSim.EnvironmentTools
     ///
     /// Placement rules: nothing but the boarding stand within 30 m of the parked jet (teleport area), nothing solid
     /// near the taxi route or runway, and nothing over 30 m tall near the fly-by path.
-    /// All lamps are emissive only: the scene keeps a single real-time light.
+    /// All lamps are emissive or glow points only: the scene keeps a single real-time light.
     /// </summary>
     public static class AirportDressingBuilder
     {
@@ -383,25 +384,80 @@ namespace FlightSim.EnvironmentTools
             for (int i = 0; i < masts.Length; i++)   // each faces the middle of the apron
                 Place(group, mast, "FloodlightMast_" + (i + 1), masts[i], Mathf.Atan2(-masts[i].x, -masts[i].z) * Mathf.Rad2Deg);
 
-            var runway = new MeshKit();
-            float side = RunwayWidth * 0.5f + 1.5f;
-            for (float z = RunwayStart + 30f; z < RunwayEnd; z += 60f)
-                foreach (float s in new[] { -1f, 1f }) Lamp(runway, RunwayX + s * side, z, LampWhite);
-            foreach (int end in new[] { -1, 1 })
-            {
-                float edge = end < 0 ? RunwayStart : RunwayEnd;
-                for (float x = -21f; x <= 21f; x += 3f)
-                {
-                    Lamp(runway, RunwayX + x, edge + end * 1.5f, LampGreen);   // threshold, seen on approach
-                    Lamp(runway, RunwayX + x, edge + end * 2.2f, LampRed);
-                }
-                for (int i = 1; i <= 14; i++)                                   // approach lights
-                    for (int j = -2; j <= 2; j++) Lamp(runway, RunwayX + j * (i == 10 ? 5f : 1.2f), edge + end * i * 30f, LampWhite);
-                for (int i = 0; i < 4; i++)                                     // glide-path (PAPI) units, left of the landing direction
-                    runway.Box(P(RunwayX + end * (RunwayWidth * 0.5f + 15f + i * 9f), 0.45f, edge - end * 300f), P(1.4f, 0.5f, 1f), i < 2 ? LampRed : LampWhite);
-            }
-            Scatter(group, "RunwayLights", runway);
+            Scatter(group, "RunwayLights", RunwayHousings());
+            Scatter(group, "TaxiwayLights", TaxiwayLamps());
+            LightPoints(group);
+        }
 
+        const string LightPointsName = "Light Points";
+        static readonly List<Vector3> blues = new List<Vector3>();
+
+        /// <summary>
+        /// New runway paint and lights in the finished airport: keeps every other object, so the baked lighting stays valid.
+        /// The lamps shine as glow points that know their direction (AeroSim/LightPoints), the boxes only carry them.
+        /// </summary>
+        [MenuItem("Flight Sim/Environment/Rebuild Runway Lights and Paint")]
+        static void RebuildRunway()
+        {
+            Scene scene = SceneManager.GetActiveScene();
+            Transform old = scene.path == ScenePath ? GameObject.Find(RootName + "/" + DressingName)?.transform : null;
+            if (old == null) { Debug.LogError("[Airport] Open " + ScenePath + " first."); return; }
+            dressing = old; slots = Materials();
+            Repaint();
+            Transform group = dressing.Find("Lights");
+            foreach ((string name, MeshKit kit) in new[] { ("RunwayLights", RunwayHousings()), ("TaxiwayLights", TaxiwayLamps()) })
+            {
+                Mesh mesh = kit.Save(Folder + "/Meshes/" + name + ".asset", out List<int> used);
+                group.Find(name).GetComponent<MeshFilter>().sharedMesh = mesh;
+                group.Find(name).GetComponent<MeshRenderer>().sharedMaterials = used.ConvertAll(i => slots[i]).ToArray();
+            }
+            LightPoints(group);
+            foreach (string number in new[] { "RunwayNumber_36", "RunwayNumber_18" })      // painted with the other marks now
+            {
+                Transform label = dressing.Find("Signs/" + number);
+                if (label != null) UnityEngine.Object.DestroyImmediate(label.gameObject);
+            }
+            RenderingOptimiser.CombineAirport();
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(scene);
+            Debug.Log("[Airport] Runway lights and paint rebuilt.");
+        }
+
+        static MeshKit RunwayHousings()
+        {
+            var k = new MeshKit();
+            AirfieldStandard.Lights(Standard(), new List<GameContent.Lamp>(), (at, size) => k.Box(at + Vector3.up * size.y * 0.5f, size, DarkGrey));
+            return k;
+        }
+
+        /// <summary>One mesh for every lamp of the field. The Terrain scene shows the same one from afar (TerrainWorldBuilder).</summary>
+        static void LightPoints(Transform group)
+        {
+            Transform old = group.Find(LightPointsName);
+            if (old != null) UnityEngine.Object.DestroyImmediate(old.gameObject);
+            var lamps = new List<GameContent.Lamp>();
+            AirfieldStandard.Lights(Standard(), lamps, (at, size) => { });
+            foreach (Vector3 p in blues) lamps.Add(new GameContent.Lamp { at = p, colour = AirfieldStandard.Blue, size = 0.35f, flashes = 1 });
+            // Control tower: red lamp on the mast, beacon of a military field (two white flashes, one green).
+            Vector3 tower = new Vector3(-150f, 0f, 55f);
+            lamps.Add(new GameContent.Lamp { at = tower + P(0f, 34.3f, -1.5f), colour = AirfieldStandard.Red, size = 0.9f, flashes = 1 });
+            lamps.Add(new GameContent.Lamp { at = tower + P(0f, 32.6f, 1.5f), colour = AirfieldStandard.White, size = 4f, period = 5f, lit = 0.14f, flashes = 2 });
+            lamps.Add(new GameContent.Lamp { at = tower + P(0f, 32.6f, 1.5f), colour = AirfieldStandard.Green, size = 4f, period = 5f, lit = 0.06f, phase = 0.5f, flashes = 1 });
+            var go = new GameObject(LightPointsName, typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(group, false);
+            go.GetComponent<MeshFilter>().sharedMesh = GameContent.LightMesh(LightMesh, lamps.ToArray());
+            var renderer = go.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = GameContent.LightMaterial();
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            Debug.Log($"[Airport] {lamps.Count} lamps.");
+        }
+        internal const string LightMesh = "Airport_Light_Points";
+
+        static MeshKit TaxiwayLamps()
+        {
+            blues.Clear();
             var taxi = new MeshKit();
             foreach (Rect r in TaxiRects())
             {
@@ -421,7 +477,7 @@ namespace FlightSim.EnvironmentTools
             for (float z = -ApronHalfDepth; z <= ApronHalfDepth; z += 20f)
                 foreach (float x in new[] { -ApronHalfWidth - 1f, ApronHalfWidth + 1f })
                     if (x < 0f || Mathf.Abs(z + 20f) > 24f) Blue2(taxi, x, z);
-            Scatter(group, "TaxiwayLights", taxi);
+            return taxi;
         }
 
         static Rect[] TaxiRects()
@@ -454,6 +510,7 @@ namespace FlightSim.EnvironmentTools
             if (OnTaxiway(x, z)) return;
             k.Box(P(x, 0.1f, z), P(0.12f, 0.3f, 0.12f), DarkGrey);
             k.Box(P(x, 0.33f, z), P(0.22f, 0.18f, 0.22f), colour);
+            if (colour == LampBlue) blues.Add(P(x, 0.4f, z));
         }
 
         // ---------- Signs ----------
@@ -477,10 +534,6 @@ namespace FlightSim.EnvironmentTools
                 Place(group, board, "Distance_" + n, at, 180f);
                 Label(group, "DistanceText_" + n, n.ToString(), at + P(0, 0.95f, -0.12f), Vector3.back, 1.1f, Color.white);
             }
-
-            // Runway numbers painted on the ground, read by a pilot landing on that end.
-            Label(group, "RunwayNumber_36", "36", P(RunwayX, 0.02f, RunwayStart + 48f), Vector3.up, 14f, new Color(0.88f, 0.88f, 0.86f), 0f);
-            Label(group, "RunwayNumber_18", "18", P(RunwayX, 0.02f, RunwayEnd - 48f), Vector3.up, 14f, new Color(0.88f, 0.88f, 0.86f), 180f);
 
             GameObject sock = Prefab("Windsock", k =>
             {

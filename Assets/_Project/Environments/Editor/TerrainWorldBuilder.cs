@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AeroSimVR.Editor;
 using System.Threading.Tasks;
 using FlightSim.Environments;
 using UnityEditor;
@@ -24,7 +25,7 @@ namespace FlightSim.EnvironmentTools
 
         const float Size = 100000f, Bottom = -200f, Range = 3200f;
         const int HeightRes = 2049, SplatRes = 1024;
-        const float SeaSize = 240000f;
+        const float SeaSize = 400000f;
         /// <summary>The sea has a hole here (all dry land), because the airport plain is a few centimetres below y = 0.</summary>
         static readonly Rect SeaHole = Rect.MinMaxRect(-4200f, -4000f, 4600f, 7200f);
 
@@ -58,7 +59,7 @@ namespace FlightSim.EnvironmentTools
             Sea(world);
             Airport(world, ground);
             Towns(world, data);
-            LightingBuilder.SetUp();   // sun, sky and the fog that hides the 40 km edge
+            LightingBuilder.SetUp();   // sun, sky and the fog that hides the edge of the world
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(scene);
@@ -111,8 +112,8 @@ namespace FlightSim.EnvironmentTools
             var terrain = go.GetComponent<Terrain>();
             terrain.materialTemplate = TerrainMaterial();
             terrain.drawInstanced = true;
-            terrain.heightmapPixelError = 14f;          // LOD: higher is coarser and faster
-            terrain.basemapDistance = 12000f;          // beyond this a single low-resolution texture is used
+            terrain.heightmapPixelError = 8f;           // LOD: higher is coarser and faster
+            terrain.basemapDistance = 20000f;          // beyond this a single low-resolution texture is used
             terrain.drawTreesAndFoliage = false;       // WoodlandRenderer draws them, instanced
             terrain.shadowCastingMode = ShadowCastingMode.Off;
             terrain.reflectionProbeUsage = ReflectionProbeUsage.Off;
@@ -123,6 +124,11 @@ namespace FlightSim.EnvironmentTools
             woods.clump = clump.GetComponent<MeshFilter>().sharedMesh;
             woods.material = clump.GetComponent<MeshRenderer>().sharedMaterial;
             woods.Rebuild();
+
+            // Height of the ground for weapons, computer-flown jets and the map displays.
+            var world = go.AddComponent<AeroSimVR.World.WorldTerrain>();
+            world.heights = data; world.origin = go.transform.position; world.lowest = 0f; world.dry = SeaHole;
+            world.canyonRoute = System.Array.ConvertAll(IslandShape.Fjord, p => new Vector3(p.x, 0f, p.y)); world.lakeCentre = world.canyonRoute[0];
             return data;
         }
 
@@ -187,6 +193,7 @@ namespace FlightSim.EnvironmentTools
             layer.tileSize = new Vector2(tile, tile);
             layer.metallic = 0f;
             layer.smoothness = 0f;
+            layer.smoothnessSource = TerrainLayerSmoothnessSource.Constant;   // else the picture's alpha (1) makes the land a mirror
             EditorUtility.SetDirty(layer);
             return layer;
         }
@@ -196,7 +203,7 @@ namespace FlightSim.EnvironmentTools
             string path = Folder + "/Materials/Terrain_Land.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m != null) return m;
-            m = new Material(Shader.Find("Universal Render Pipeline/Terrain/Lit")) { enableInstancing = true };
+            m = new Material(Shader.Find("Flight Sim/Far Land")) { enableInstancing = true };
             AssetDatabase.CreateAsset(m, path);
             return m;
         }
@@ -257,35 +264,67 @@ namespace FlightSim.EnvironmentTools
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
             {
-                material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                material = new Material(Shader.Find("Flight Sim/Far Lit"));
                 material.SetColor("_BaseColor", new Color(0.05f, 0.17f, 0.26f));
                 material.SetFloat("_Smoothness", 0.75f);
                 AssetDatabase.CreateAsset(material, path);
             }
             Transform sea = Child(parent, "Sea");
             const float e = SeaSize * 0.5f;
-            Water(sea, "Sea_West", -e, SeaHole.xMin, -e, e, material);
-            Water(sea, "Sea_East", SeaHole.xMax, e, -e, e, material);
-            Water(sea, "Sea_South", SeaHole.xMin, SeaHole.xMax, -e, SeaHole.yMin, material);
-            Water(sea, "Sea_North", SeaHole.xMin, SeaHole.xMax, SeaHole.yMax, e, material);
+            Water(sea, "Sea_West", -e, SeaHole.xMin, -e, e);
+            Water(sea, "Sea_East", SeaHole.xMax, e, -e, e);
+            Water(sea, "Sea_South", SeaHole.xMin, SeaHole.xMax, -e, SeaHole.yMin);
+            Water(sea, "Sea_North", SeaHole.xMin, SeaHole.xMax, SeaHole.yMax, e);
+            var go = MeshObject("SeaSurface", Visible(e), material);
+            go.layer = LayerMask.NameToLayer("Water"); go.transform.SetParent(sea, false);
+            go.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         }
 
-        static void Water(Transform parent, string name, float x0, float x1, float z0, float z1, Material material)
+        /// <summary>
+        /// The water that can be seen: only cells with ground near or below sea level, and their neighbours. Water under dry
+        /// land would shine through it far away, where a 24-bit depth buffer cannot tell the two apart.
+        /// </summary>
+        static MeshKit Visible(float e)
         {
-            var kit = new MeshKit();
-            kit.Quad(new Vector3(x0, 0, z0), new Vector3(x0, 0, z1), new Vector3(x1, 0, z1), new Vector3(x1, 0, z0), Vector3.up, MeshKit.Metres);
-            GameObject go = MeshObject(name, kit, material);
-            go.layer = LayerMask.NameToLayer("Water");
+            const float cell = 500f, half = Size * 0.5f; const int n = (int)(Size / cell);
+            var wet = new bool[n, n];
+            Parallel.For(0, n, j =>
+            {
+                for (int i = 0; i < n; i++)
+                    for (int k = 0; k < 81 && !wet[i, j]; k++)
+                        wet[i, j] = IslandShape.Height((i - 0.25f + k % 9 * 0.1875f) * cell - half, (j - 0.25f + k / 9 * 0.1875f) * cell - half) < 1f;
+            });
+            var plain = Rect.MinMaxRect(SeaHole.xMin - cell, SeaHole.yMin - cell, SeaHole.xMax, SeaHole.yMax);
+            var kit = new MeshKit(); var used = new bool[n, n];
+            bool Free(int i, int j) => wet[i, j] && !used[i, j] && !plain.Contains(new Vector2(i * cell - half, j * cell - half));
+            void Sheet(float x0, float x1, float z0, float z1) =>
+                kit.Quad(new Vector3(x0, 0, z0), new Vector3(x0, 0, z1), new Vector3(x1, 0, z1), new Vector3(x1, 0, z0), Vector3.up, MeshKit.Metres);
+            for (int j = 0; j < n; j++)
+                for (int i = 0; i < n; i++)
+                {
+                    if (!Free(i, j)) continue;
+                    int w = 1, d = 1; while (i + w < n && Free(i + w, j)) w++;
+                    for (bool more = true; more && j + d < n;) { for (int k = 0; k < w && more; k++) more = Free(i + k, j + d); if (more) d++; }
+                    for (int a = 0; a < w; a++) for (int b = 0; b < d; b++) used[i + a, j + b] = true;
+                    Sheet(i * cell - half, (i + w) * cell - half, j * cell - half, (j + d) * cell - half);
+                }
+            Sheet(-e, -half, -e, e); Sheet(half, e, -e, e); Sheet(-half, half, -e, -half); Sheet(-half, half, half, e);
+            return kit;
+        }
+
+        /// <summary>Only the collider, so a crash into the sea registers.</summary>
+        static void Water(Transform parent, string name, float x0, float x1, float z0, float z1)
+        {
+            var go = new GameObject(name) { layer = LayerMask.NameToLayer("Water") };
             go.transform.SetParent(parent, false);
-            go.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-            var box = go.AddComponent<BoxCollider>();   // so a crash into the sea registers
+            var box = go.AddComponent<BoxCollider>();
             box.center = new Vector3((x0 + x1) * 0.5f, -5f, (z0 + z1) * 0.5f);
             box.size = new Vector3(x1 - x0, 10f, z1 - z0);
         }
 
         // ---------- Airport, seen from the air ----------
 
-        /// <summary>Reuses the Airport scene's pavement and main buildings at the same coordinates (no signs, lights or vehicles).</summary>
+        /// <summary>Reuses the Airport scene's pavement, lamps and main buildings at the same coordinates (no signs or vehicles).</summary>
         static void Airport(Transform parent, int layer)
         {
             Transform airport = Child(parent, "Airport_Distant");
@@ -294,7 +333,8 @@ namespace FlightSim.EnvironmentTools
             {
                 ("Ground_Apron", "Airport_Concrete"), ("Ground_Runway", "Airport_Asphalt"), ("Ground_Taxiway_A", "Airport_Asphalt"),
                 ("Ground_Taxiway_Parallel", "Airport_Asphalt"), ("Ground_Taxiway_B", "Airport_Asphalt"), ("Ground_Taxiway_C", "Airport_Asphalt"),
-                ("Markings_White", "Airport_PaintWhite"), ("Markings_Yellow", "Airport_PaintYellow")
+                ("Markings_White", "Airport_PaintWhite"), ("Markings_Yellow", "Airport_PaintYellow"),
+                ("Trees_East", "Airport_Props"), ("Trees_EastFar", "Airport_Props"), ("Trees_South", "Airport_Props"), ("Trees_West", "Airport_Props"), ("Trees_NorthWest", "Airport_Props")
             };
             foreach (var part in parts)
             {
@@ -308,7 +348,7 @@ namespace FlightSim.EnvironmentTools
                 renderer.sharedMaterial = material;
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
                 if (part.mesh.StartsWith("Markings")) go.transform.localPosition = new Vector3(0f, 0.03f, 0f);
-                else
+                else if (part.mesh.StartsWith("Ground"))
                 {
                     var box = go.AddComponent<BoxCollider>();
                     box.center = mesh.bounds.center;
@@ -317,7 +357,13 @@ namespace FlightSim.EnvironmentTools
             }
             // Mown grass around the airport, at the same height as in the Airport scene, instead of crop fields.
             var field = new MeshKit();
-            field.Box(new Vector3(100f, -0.55f, 1600f), new Vector3(1400f, 1f, 4600f), MeshKit.Metres);
+            // Only where there is no pavement: a few centimetres of difference in height flicker when seen from far away.
+            Lawn(field, Rect.MinMaxRect(-600f, -700f, 800f, 3900f), -0.05f, new[]
+            {
+                Rect.MinMaxRect(-ApronHalfWidth, -ApronHalfDepth, ApronHalfWidth, ApronHalfDepth), Rect.MinMaxRect(RunwayWest, RunwayStart, RunwayX + RunwayWidth * 0.5f, RunwayEnd),
+                Rect.MinMaxRect(ApronHalfWidth, TaxiAZ - TaxiHalf, RunwayWest, TaxiAZ + TaxiHalf), Rect.MinMaxRect(ParallelX - TaxiHalf, TaxiAZ + TaxiHalf, ParallelX + TaxiHalf, TaxiCZ - TaxiHalf),
+                Rect.MinMaxRect(ParallelX + TaxiHalf, TaxiBZ - TaxiHalf, RunwayWest, TaxiBZ + TaxiHalf), Rect.MinMaxRect(ParallelX - TaxiHalf, TaxiCZ - TaxiHalf, RunwayWest, TaxiCZ + TaxiHalf)
+            });
             GameObject grass = MeshObject("Airfield_Grass", field, AssetDatabase.LoadAssetAtPath<Material>(source + "/Materials/Airport_Grass.mat"));
             grass.layer = layer;
             grass.transform.SetParent(airport, false);
@@ -340,6 +386,31 @@ namespace FlightSim.EnvironmentTools
                 go.transform.localRotation = Quaternion.Euler(0f, b.yaw, 0f);
             }
             FadeOut(airport.gameObject, 0.012f);
+
+            // The lamps are seen from much farther than the buildings: added after the distance limit.
+            var lights = AssetDatabase.LoadAssetAtPath<Mesh>(GameContent.LightMeshPath(AirportDressingBuilder.LightMesh));
+            if (lights == null) { Debug.LogError("[Terrain] Run Rebuild Runway Lights and Paint in the Airport scene first."); return; }
+            var points = new GameObject("Light Points", typeof(MeshFilter), typeof(MeshRenderer)) { layer = layer };
+            points.transform.SetParent(airport, false);
+            points.GetComponent<MeshFilter>().sharedMesh = lights;
+            var glow = points.GetComponent<MeshRenderer>();
+            glow.sharedMaterial = GameContent.LightMaterial();
+            glow.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        /// <summary>Grass on a rectangle except on the paved areas: cut along all their edges, which gives a few dozen pieces.</summary>
+        static void Lawn(MeshKit kit, Rect all, float y, Rect[] paved)
+        {
+            var xs = new SortedSet<float> { all.xMin, all.xMax }; var zs = new SortedSet<float> { all.yMin, all.yMax };
+            foreach (Rect p in paved) { xs.Add(p.xMin); xs.Add(p.xMax); zs.Add(p.yMin); zs.Add(p.yMax); }
+            var x = new List<float>(xs); var z = new List<float>(zs);
+            for (int i = 0; i + 1 < x.Count; i++)
+                for (int j = 0; j + 1 < z.Count; j++)
+                {
+                    var middle = new Vector2((x[i] + x[i + 1]) * 0.5f, (z[j] + z[j + 1]) * 0.5f);
+                    if (System.Array.Exists(paved, p => p.Contains(middle))) continue;
+                    kit.Quad(new Vector3(x[i], y, z[j]), new Vector3(x[i], y, z[j + 1]), new Vector3(x[i + 1], y, z[j + 1]), new Vector3(x[i + 1], y, z[j]), Vector3.up, MeshKit.Metres);
+                }
         }
 
         // ---------- Towns (landmarks for navigation) ----------

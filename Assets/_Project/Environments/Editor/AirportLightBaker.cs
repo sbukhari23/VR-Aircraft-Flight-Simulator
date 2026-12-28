@@ -131,7 +131,7 @@ namespace FlightSim.EnvironmentTools
             return AssetDatabase.LoadAssetAtPath<Texture2D>(to);
         }
 
-        static string Layout() => string.Join("|", Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude)
+        static string Layout() => string.Join("|", Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
             .Where(r => r.lightmapIndex >= 0 && r.lightmapIndex < 0xFFFE)
             .Select(r => r.name + r.transform.position + r.lightmapIndex + r.lightmapScaleOffset.ToString("F4")).OrderBy(x => x));
 

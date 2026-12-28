@@ -1,4 +1,4 @@
-// Dusk sky: a vertical gradient with a warm glow around the sun. Below the horizon it is exactly the haze colour, so the
+// Day and dusk sky: a vertical gradient with a warm glow around the sun. Below the horizon it is exactly the haze colour, so the
 // fogged edge of the world blends in. Much cheaper than a scattering sky, and supports single-pass stereo.
 Shader "Flight Sim/Gradient Sky"
 {
@@ -34,6 +34,13 @@ Shader "Flight Sim/Gradient Sky"
                 UNITY_SETUP_INSTANCE_ID(v);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 o.pos = UnityObjectToClipPos(v.vertex);
+                // Exactly at the back. Unity puts a sky slightly in front of it, and with a near plane of 10 cm that was nearer than
+                // all land beyond 13 km: the land vanished in the middle of the view and came back near its edge.
+                #if defined(UNITY_REVERSED_Z)
+                    o.pos.z = 0;
+                #else
+                    o.pos.z = o.pos.w;
+                #endif
                 o.dir = v.vertex.xyz;
                 return o;
             }

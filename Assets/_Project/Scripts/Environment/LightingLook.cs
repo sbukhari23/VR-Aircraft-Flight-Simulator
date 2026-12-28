@@ -19,8 +19,8 @@ namespace FlightSim.Environments
 
         [Header("Haze")]
         public Color fogColor = Color.grey;
-        public float fogStart = 15000f;
-        public float fogEnd = 40000f;
+        public float fogStart = 20000f;
+        public float fogEnd = 100000f;
 
         [Header("Buildings")]
         public bool litWindows;

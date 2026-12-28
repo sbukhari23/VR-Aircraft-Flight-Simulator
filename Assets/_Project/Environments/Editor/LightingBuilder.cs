@@ -104,7 +104,12 @@ namespace FlightSim.EnvironmentTools
             l.ambientEquator = new Color(0.42f, 0.46f, 0.50f);
             l.ambientGround = new Color(0.20f, 0.21f, 0.19f);
             l.fogColor = new Color(0.72f, 0.82f, 0.89f);
-            l.sky = Sky("Sky_Day", "Skybox/Procedural", l.fogColor);
+            l.sky = Sky("Sky_Day", "Flight Sim/Gradient Sky", l.fogColor);      // not Unity's own: it covers far land (see the shader)
+            l.sky.SetColor("_Zenith", new Color(0.20f, 0.36f, 0.62f));
+            l.sky.SetColor("_Middle", new Color(0.46f, 0.64f, 0.86f));
+            l.sky.SetColor("_Glow", new Color(0.86f, 0.92f, 0.96f));
+            l.sky.SetColor("_SunColor", new Color(1f, 0.98f, 0.92f));
+            l.sky.SetFloat("_SunSize", 0.9f);
             l.litWindows = false;
             return l;
         }
