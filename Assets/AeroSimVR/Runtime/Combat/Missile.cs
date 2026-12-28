@@ -43,10 +43,10 @@ namespace AeroSimVR.Combat
         {
             MissileKind.HeatSeeker => new Spec { boostAccel = 160f, boostSeconds = 5f, maxSpeed = 860f, lifeSeconds = 24f, maxG = 50f, seekerDegrees = 90f, fuseRadius = 9f, damage = 105f, flareChance = 0.20f, drag = 0.00016f, turnDrag = 420f, minRange = 450f, splash = 14f, fullSpeed = 380f },
             MissileKind.Radar => new Spec { boostAccel = 140f, boostSeconds = 7.5f, maxSpeed = 1360f, lifeSeconds = 85f, maxG = 35f, seekerDegrees = 65f, fuseRadius = 12f, damage = 130f, drag = 0.000075f, turnDrag = 420f, chaffChance = 0.34f, notchSeconds = 1.7f, activeRange = 8000f, minRange = 1200f, splash = 18f, fullSpeed = 420f },
-            MissileKind.Strike => new Spec { boostAccel = 62f, boostSeconds = 4f, maxSpeed = 420f, lifeSeconds = 70f, maxG = 16f, seekerDegrees = 80f, fuseRadius = 9f, damage = 240f, drag = 0.00005f, turnDrag = 300f, minRange = 900f, splash = 22f, fullSpeed = 260f },
-            MissileKind.GuidedBomb => new Spec { maxSpeed = 420f, lifeSeconds = 120f, maxG = 5f, fuseRadius = 5f, damage = 320f, drag = 0.00004f, turnDrag = 700f, minRange = 500f, splash = 45f, fullSpeed = 230f },
-            MissileKind.SmallBomb => new Spec { maxSpeed = 380f, lifeSeconds = 180f, maxG = 4f, fuseRadius = 4f, damage = 170f, drag = 0.00002f, turnDrag = 170f, minRange = 500f, splash = 24f, fullSpeed = 210f },
-            MissileKind.Bomb => new Spec { maxSpeed = 420f, lifeSeconds = 90f, fuseRadius = 5f, damage = 320f, drag = 0.00003f, minRange = 300f, splash = 45f, fullSpeed = 230f },
+            MissileKind.Strike => new Spec { boostAccel = 62f, boostSeconds = 4f, maxSpeed = 420f, lifeSeconds = 70f, maxG = 16f, seekerDegrees = 80f, fuseRadius = 2f, damage = 240f, drag = 0.00005f, turnDrag = 300f, minRange = 900f, splash = 22f, fullSpeed = 260f },
+            MissileKind.GuidedBomb => new Spec { maxSpeed = 420f, lifeSeconds = 120f, maxG = 6f, fuseRadius = 2f, damage = 320f, drag = 0.00002f, turnDrag = 260f, minRange = 500f, splash = 45f, fullSpeed = 230f },
+            MissileKind.SmallBomb => new Spec { maxSpeed = 380f, lifeSeconds = 180f, maxG = 5f, fuseRadius = 2f, damage = 170f, drag = 0.000012f, turnDrag = 100f, minRange = 500f, splash = 24f, fullSpeed = 210f },
+            MissileKind.Bomb => new Spec { maxSpeed = 420f, lifeSeconds = 90f, fuseRadius = 2f, damage = 320f, drag = 0.00003f, minRange = 300f, splash = 45f, fullSpeed = 230f },
             _ => new Spec { boostAccel = 210f, boostSeconds = 4f, maxSpeed = 820f, lifeSeconds = 22f, maxG = 22f, seekerDegrees = 70f, fuseRadius = 13f, damage = 85f, drag = 0.0001f, turnDrag = 420f, chaffChance = 0.38f, notchSeconds = 2.6f, activeRange = 99999f, minRange = 300f, splash = 18f, fullSpeed = 400f },
         };
 
@@ -79,7 +79,7 @@ namespace AeroSimVR.Combat
         TrailRenderer trail;
 
         /// <summary>Creates and launches a missile or bomb. visual may be null (tests); trailMaterial is optional. A satellite
-        /// guided bomb flies to where the target is now, or to aimPoint.</summary>
+        /// guided bomb flies to where the target is now, or to aimPoint; an AGM-65 without a target to the spot its picture is locked on.</summary>
         public static Missile Launch(MissileKind kind, Vector3 position, Vector3 direction, Vector3 platformVelocity,
                                      CombatTarget owner, CombatTarget target, GameObject visual, Material trailMaterial, Vector3? aimPoint = null)
         {
@@ -87,7 +87,7 @@ namespace AeroSimVR.Combat
             go.transform.SetPositionAndRotation(position, Quaternion.LookRotation(direction));
             var m = go.AddComponent<Missile>();
             m.Kind = kind; m.spec = SpecOf(kind); m.Owner = owner; m.Velocity = platformVelocity; m.Live = true;
-            if (kind is MissileKind.GuidedBomb or MissileKind.SmallBomb) { m.toPoint = true; m.point = aimPoint ?? (target != null ? target.Position : position + platformVelocity * 10f); }
+            if (kind is MissileKind.GuidedBomb or MissileKind.SmallBomb || kind == MissileKind.Strike && target == null && aimPoint.HasValue) { m.toPoint = true; m.point = aimPoint ?? (target != null ? target.Position : position + platformVelocity * 10f); }
             else if (kind != MissileKind.Bomb) m.Target = target;
             if (target != null) { m.ghost = target.Position; m.ghostVelocity = target.Velocity; }
             if (visual != null)

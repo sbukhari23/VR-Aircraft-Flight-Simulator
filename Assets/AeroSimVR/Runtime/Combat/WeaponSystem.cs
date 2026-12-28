@@ -49,7 +49,14 @@ namespace AeroSimVR.Combat
         public float TargetRange { get; private set; } = float.MaxValue;
         public CombatTarget Target { get; private set; }
         public float LockProgress { get; private set; }
-        public bool Locked => LockProgress >= 1f && Target != null;
+        public bool Locked => LockProgress >= 1f && HasAim;
+        /// <summary>A place on the ground chosen by looking at it, for weapons that need no contact: the AGM-65 locks its picture on whatever
+        /// it sees there, satellite guided bombs take the coordinates.</summary>
+        public Vector3? Spot { get; private set; }
+        public bool HasAim => Target != null || Spot.HasValue;
+        /// <summary>What the weapon would fly to.</summary>
+        public Vector3 AimPoint => Target != null ? Target.Position : Spot ?? transform.position + transform.forward * 1000f;
+        public static bool TakesSpots(Weapon w) => w is Weapon.Strike or Weapon.GuidedBomb or Weapon.SmallBomb;
         public bool InRange { get; private set; }
         public bool Firing { get; private set; }
         /// <summary>0 closed … 1 open; the bay animator follows it.</summary>
@@ -139,7 +146,7 @@ namespace AeroSimVR.Combat
         {
             get
             {
-                if (Target == null) return "";
+                if (!HasAim) return "";
                 switch (Selected)
                 {
                     case Weapon.Gun: return Locked && InRange ? "GUNS" : "";
@@ -167,8 +174,8 @@ namespace AeroSimVR.Combat
             Weapon.Gun => (1500f, 25f, 0f),
             Weapon.HeatSeeker => (11000f, 28f, 0.9f),
             Weapon.Radar => (45000f, 45f, 1.6f),
-            Weapon.Strike => (13000f, 35f, 1.4f),
-            Weapon.GuidedBomb or Weapon.SmallBomb => (40000f, 60f, 0.4f),
+            Weapon.Strike => (13000f, 35f, 0.35f),
+            Weapon.GuidedBomb or Weapon.SmallBomb => (40000f, 60f, 0.1f),
             _ => (20000f, 60f, 0f),
         };
 
@@ -186,7 +193,7 @@ namespace AeroSimVR.Combat
         public void SetMode(MasterMode m)
         {
             if (m == Mode) return;
-            Mode = m; Target = null; LockProgress = 0f; Selected = last[(int)m];
+            Mode = m; Target = null; Spot = null; LockProgress = 0f; Selected = last[(int)m];
             if (Rounds(Selected) <= 0) CycleWeapon();
         }
         public void ToggleMode() => SetMode(Mode == MasterMode.Air ? MasterMode.Ground : MasterMode.Air);
@@ -233,18 +240,25 @@ namespace AeroSimVR.Combat
             {
                 bool again = Time.time - lastPress < 4f && Vector3.Angle(lastLook, eye.forward) < 4f; lastPress = Time.time; lastLook = eye.forward;
                 if (!again) taken.Clear();
+                if (Mode == MasterMode.Ground && TakesSpots(Selected) && !Near(eye) && World.WorldTerrain.Ray(eye.position, eye.forward, SpotReach, out var place) && OffNose(place) < Cone(Selected)) { SetSpot(place); return; }
                 if (Target != null && !taken.Contains(Target)) taken.Add(Target);
                 var next = LookedAt(taken);
                 if (next == null && again) { taken.Clear(); taken.Add(Target); next = LookedAt(taken); }      // all of them had their turn
                 if (next == null && Target != null && LookedAt() == Target) return;                           // the only one there
                 if (next != null)
                 {
-                    taken.Add(next); SetMode(next.airborne ? MasterMode.Air : MasterMode.Ground);
+                    taken.Add(next); Spot = null; SetMode(next.airborne ? MasterMode.Air : MasterMode.Ground);
                     Target = next; LockProgress = 0f; return;
                 }
             }
             StepTarget();
         }
+
+        const float SpotReach = 15000f;
+        /// <summary>A contact stands close to the middle of the view: the pilot means it, not the ground next to it.</summary>
+        bool Near(Transform eye) { var t = LookedAt(); return t != null && Vector3.Angle(eye.forward, t.Position - eye.position) < 4f; }
+        /// <summary>Aims at a place on the ground instead of a contact.</summary>
+        public void SetSpot(Vector3 place) { Target = null; Spot = place; LockProgress = 0f; zoneTimer = 0f; }
 
         /// <summary>Next contact of this mode outward from the direction of view or the nose.</summary>
         void StepTarget()
@@ -258,7 +272,7 @@ namespace AeroSimVR.Combat
                 if (a < bestFirst) { bestFirst = a; first = t; }
             }
             if (next == null) next = first;
-            if (next != null) { Target = next; LockProgress = 0f; }
+            if (next != null) { Target = next; Spot = null; LockProgress = 0f; }
         }
 
         /// <summary>A friendly missile is already on its way to this target.</summary>
@@ -280,7 +294,8 @@ namespace AeroSimVR.Combat
 
         /// <summary>Angle from where the pilot looks (helmet sight) or from the nose.</summary>
         float Angle(CombatTarget t) => sight != null ? Vector3.Angle(sight.forward, t.Position - sight.position) : OffNose(t);
-        float OffNose(CombatTarget t) => Vector3.Angle(transform.forward, t.Position - transform.position);
+        float OffNose(CombatTarget t) => OffNose(t.Position);
+        float OffNose(Vector3 at) => Vector3.Angle(transform.forward, at - transform.position);
 
         bool Valid(CombatTarget t) => Hostile(t) && t.airborne == (Mode == MasterMode.Air);
 
@@ -306,29 +321,31 @@ namespace AeroSimVR.Combat
             Tracked = false;
             foreach (var s in sams) if (s != null && s.Tracking > 0.15f) Tracked = true;
 
-            if (!Valid(Target)) { Target = null; LockProgress = 0f; }
-            if (Target == null && !SelectFree()) StepTarget();
+            if (Spot.HasValue && !TakesSpots(Selected)) { Spot = null; LockProgress = 0f; }
+            if (!Valid(Target)) { Target = null; if (!Spot.HasValue) LockProgress = 0f; }
+            if (!HasAim && !SelectFree()) StepTarget();
             var env = Envelope(Selected);
             InRange = false; TargetRange = float.MaxValue;
             Vector3 v = flight != null && flight.Body != null ? flight.Body.linearVelocity : transform.forward * 200f;
-            if (Target != null)
+            if (HasAim)
             {
-                float range = TargetRange = Vector3.Distance(Target.Position, transform.position);
-                bool cone = OffNose(Target) < Cone(Selected);
+                Vector3 at = AimPoint, moving = Target != null ? Target.Velocity : Vector3.zero;
+                float range = TargetRange = Vector3.Distance(at, transform.position);
+                bool cone = OffNose(at) < Cone(Selected);
                 if (Selected == Weapon.Gun) InRange = range < env.range;
                 else if (Selected != Weapon.Bomb)
                 {
                     // the bomb falls behind the line of sight: its reach is measured over the ground
-                    if (Selected is Weapon.GuidedBomb or Weapon.SmallBomb) range = Vector3.ProjectOnPlane(Target.Position - transform.position, Vector3.up).magnitude;
+                    if (Selected is Weapon.GuidedBomb or Weapon.SmallBomb) range = Vector3.ProjectOnPlane(at - transform.position, Vector3.up).magnitude;
                     if ((zoneTimer -= dt) <= 0f)
                     {
                         // 24 trial flights at once for the first answer, then one at a time; out of reach is looked at again twice a second
-                        if (Zone.Max <= 0f) { Zone.Solve(KindOf(Selected), transform.position, v, Target.Position, Target.Velocity); zoneTimer = Zone.Max <= 0f ? 0.5f : 0.04f; }
-                        else { Zone.Step(KindOf(Selected), transform.position, v, Target.Position, Target.Velocity); zoneTimer = Zone.Max <= 0f ? 0f : 0.04f; }
+                        if (Zone.Max <= 0f) { Zone.Solve(KindOf(Selected), transform.position, v, at, moving); zoneTimer = Zone.Max <= 0f ? 0.5f : 0.04f; }
+                        else { Zone.Step(KindOf(Selected), transform.position, v, at, moving); zoneTimer = Zone.Max <= 0f ? 0f : 0.04f; }
                     }
                     InRange = range > Zone.Min && range < Zone.Max;
                 }
-                bool seen = cone && TargetRange < env.range && Ready && (Selected is Weapon.GuidedBomb or Weapon.SmallBomb or Weapon.Bomb || World.WorldTerrain.LineOfSight(transform.position, Target.Position + Vector3.up * 4f));
+                bool seen = cone && TargetRange < env.range && Ready && (Selected is Weapon.GuidedBomb or Weapon.SmallBomb or Weapon.Bomb || World.WorldTerrain.LineOfSight(transform.position, at + Vector3.up * 4f));
                 LockProgress = env.lockSeconds <= 0f ? (seen ? 1f : 0f) : Mathf.Clamp01(LockProgress + (seen ? dt / env.lockSeconds : -dt * 1.5f));
             }
             Impact(dt, v);
@@ -369,13 +386,16 @@ namespace AeroSimVR.Combat
         void Impact(float dt, Vector3 v)
         {
             if (Selected != Weapon.Bomb || !Ready) { ImpactPoint = null; return; }
-            impactTimer -= dt; if (impactTimer <= 0f || !ImpactPoint.HasValue) { impactTimer = 0.07f; ImpactPoint = LaunchZone.Fall(transform.position, v - transform.up * 3f, out var at, out _) ? at : null; }
+            impactTimer -= dt; if (impactTimer <= 0f || !ImpactPoint.HasValue) { impactTimer = 0.03f; ImpactPoint = LaunchZone.Fall(transform.position + v * ReleaseDelay, v - transform.up * 3f, out var at, out _) ? at : null; }
             if (ImpactPoint.HasValue && Target != null) InRange = Vector3.Distance(ImpactPoint.Value, Target.Position) < Target.hitRadius + 22f;
         }
 
         void OnEnable() => World.WorldOrigin.Shifted += OnShift;
         void OnDisable() => World.WorldOrigin.Shifted -= OnShift;
-        void OnShift(Vector3 by) { if (ImpactPoint.HasValue) ImpactPoint += by; }
+        void OnShift(Vector3 by) { if (ImpactPoint.HasValue) ImpactPoint += by; if (Spot.HasValue) Spot += by; }
+
+        /// <summary>Seconds from the trigger until the weapon leaves: the doors of a bay have to open first. The bomb sight counts them in.</summary>
+        public float ReleaseDelay => internalBay && BayDemand < 1f ? 0.16f : 0.02f;
 
         /// <summary>Trigger state. Missiles leave on the press edge, the gun fires while held.</summary>
         public bool Trigger(bool pressed)
@@ -388,17 +408,22 @@ namespace AeroSimVR.Combat
 
         public bool FireMissile()
         {
+            // no contact and no spot: the AGM-65 takes what lies under the pilot's (or the nose's) cross
+            if (Armed && Selected == Weapon.Strike && !HasAim && pendingLaunch < 0f)
+            {
+                Transform eye = sight != null ? sight : transform;
+                if (World.WorldTerrain.Ray(eye.position, eye.forward, SpotReach, out var place) && OffNose(place) < Cone(Selected)) { SetSpot(place); LockProgress = 1f; }
+            }
             if (!Armed || (Selected != Weapon.Bomb && !Locked) || Selected == Weapon.Gun || Rounds(Selected) <= 0 || pendingLaunch >= 0f) return false;
             fired = Selected;
-            bayTimer = 2.2f;
-            pendingLaunch = internalBay && (systems == null || systems.Get(SwitchFunction.WeaponBay) == 0) ? 0.45f : 0.05f;
+            pendingLaunch = ReleaseDelay; bayTimer = 2.2f;
             return true;
         }
 
         void Release()
         {
             pendingLaunch = -1f; var w = fired;
-            if ((w != Weapon.Bomb && Target == null) || w != Selected || Rounds(w) <= 0) return;
+            if ((w != Weapon.Bomb && !HasAim) || w != Selected || Rounds(w) <= 0) return;
             switch (w) { case Weapon.HeatSeeker: heatSeekers--; break; case Weapon.Radar: radarMissiles--; break; case Weapon.Strike: strikeMissiles--; break; case Weapon.GuidedBomb: guidedBombs--; break; case Weapon.SmallBomb: smallBombs--; break; case Weapon.Bomb: bombs--; break; default: return; }
             var kind = KindOf(w);
             Vector3 from = transform.TransformPoint(missileMounts[mount++ % missileMounts.Length]);
@@ -411,10 +436,10 @@ namespace AeroSimVR.Combat
             if (flight.Body != null) flight.Body.mass = Mathf.Max(1000f, flight.Body.mass - Stores.Mass(w, guidedBombName));
             if (!internalBay) extraDrag -= Stores.Drag(w);
             // rail launch for the AIM-9X, all others are pushed off downwards
-            var m = Missile.Launch(kind, from, transform.forward, v - transform.up * (w == Weapon.HeatSeeker ? 1f : w == Weapon.Bomb ? 3f : 7f), Self, Target, Visual(w), missileTrail);
+            var m = Missile.Launch(kind, from, transform.forward, v - transform.up * (w == Weapon.HeatSeeker ? 1f : w == Weapon.Bomb ? 3f : 7f), Self, Target, Visual(w), missileTrail, Target == null ? Spot : null);
             if (w != Weapon.Bomb) LastShot = m;
             Fired?.Invoke(w);
-            if (w is Weapon.Strike or Weapon.GuidedBomb or Weapon.SmallBomb or Weapon.Radar) SelectFree();      // move on to a target without a missile on it
+            if (!Spot.HasValue && w is Weapon.Strike or Weapon.GuidedBomb or Weapon.SmallBomb or Weapon.Radar) SelectFree();      // move on to a target without a missile on it
             if (Rounds(w) <= 0) CycleWeapon();
         }
         Weapon fired;

@@ -28,6 +28,8 @@ namespace AeroSimVR.Editor
             /// <summary>All-display cockpit: no gauges, no flap lever, GlassDisplay screens.</summary>
             public bool glassCockpit, mainsFoldOutboard, brakesWithSurfaces;
             public bool leaningHud;   // combiner leans back and has a shaped outline (F-22A)
+            /// <summary>HUD layout in degrees from the nose: row of the boxes, their distance to each side, line of the heading scale, middle of the seeker circle.</summary>
+            public (float boxes, float side, float heading, float seeker) hud = (0.3f, 6.3f, 5.6f, 0f);
             public float flapDegrees = 45f;
             /// <summary>Nose axle (Blender y, z) and left main axle (Blender x, y, z).</summary>
             public Vector2 noseAxle = new(-6.026f, -1.447f);
@@ -72,8 +74,8 @@ namespace AeroSimVR.Editor
         {
             name = "F22Inspired", displayName = "F-22A Raptor", glass = new Color(0.16f, 0.11f, 0.03f, 0.34f),
             centreOfMass = new Vector3(0f, -0.06f, -2.81f), enginePoint = new Vector3(0.715f, 8.27f, -0.11f),
-            capsuleRadius = 0.80f, capsuleLength = 16.5f, capsuleCentreZ = 0.10f, radarY = -7.45f, partMassScale = 1.25f, partStrengthScale = 1.17f,
-            cockpitFbx = ProjectSetup.Root + "/Art/Aircraft/F22Inspired/Cockpit/F22_Cockpit.fbx", glassCockpit = true, leaningHud = true, mainsFoldOutboard = true, brakesWithSurfaces = true, flapDegrees = 35f,
+            capsuleRadius = 0.80f, capsuleLength = 16.5f, capsuleCentreZ = 0.10f, radarY = -7.45f, partMassScale = 1.25f, partStrengthScale = 1.40f,
+            cockpitFbx = ProjectSetup.Root + "/Art/Aircraft/F22Inspired/Cockpit/F22_Cockpit.fbx", glassCockpit = true, leaningHud = true, hud = (-3.0f, 4.6f, 2.3f, -1.5f), mainsFoldOutboard = true, brakesWithSurfaces = true, flapDegrees = 35f,
             noseAxle = new Vector2(-2.45f, -1.868f), mainAxle = new Vector3(1.615f, 3.57f, -1.760f),
             weaponBay = true, aero = RaptorAero, tuning = RaptorTuning,
             notes = "F-22A Raptor: 18.92 m long, 13.56 m span, 5.08 m high. Pitch thrust vectoring (±20°) and controlled post-stall flight to 60° AoA. " +
@@ -177,7 +179,7 @@ namespace AeroSimVR.Editor
             c.spoolUpSeconds = 1.0f;
             c.maxPitchRateDegPerSec = 45f; c.maxRollRateDegPerSec = 200f; c.pitchRateKp = 0.07f;
             c.aoaLimitDegrees = 33f; c.aoaFadeDegrees = 4f; c.negativeAoaLimitDegrees = 12f;
-            c.fcsGLimit = 9f; c.positiveGLimit = 10.5f;
+            c.fcsGLimit = 9f; c.positiveGLimit = 12f; c.negativeGLimit = 6.5f; c.gLimiterGain = 0.30f;      // 2026-12-28: a hard pull with pedal reached 12.9 g and wore it out
             c.transonicDragAreaM2 = 1.3f; c.speedBrakeDragAreaM2 = 2.6f;
             c.thrustVectorDegrees = 20f; c.thrustVectorRate = 100f; c.sideslipFeedback = 0.07f; c.yawDamping = 0.05f; c.designConfirmed = true;
             c.maxBrakeTorqueNm = 16500f;

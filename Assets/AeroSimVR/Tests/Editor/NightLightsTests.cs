@@ -47,6 +47,15 @@ namespace AeroSimVR.Tests
         }
 
         [Test]
+        public void LampsAreSeenByDayAndLightTheAirport()
+        {
+            // 2026-12-28: they worked, but nobody could see it by day, and the airport's ground ignored the landing light
+            foreach (var r in lights.exterior.Where(r => r.name.Contains("Nav") || r.name.Contains("Beacon")).Append(lights.landingGlare)) Assert.That(r.sharedMaterial.GetFloat("_DayLevel"), Is.GreaterThan(0.7f), r.name);
+            foreach (var m in new[] { "Asphalt", "Concrete", "Grass", "PaintWhite", "PaintYellow" })
+                Assert.That(AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Environments/Airport/Materials/Airport_" + m + ".mat").shader.name, Is.EqualTo("Flight Sim/Far Lit"), m + " must show the landing light");
+        }
+
+        [Test]
         public void LandingLightOnlyShinesWithTheGearDown()
         {
             sys.SetSwitch(SwitchFunction.Battery, 1); sys.SetSwitch(SwitchFunction.LandingLight, 1); lights.Apply();

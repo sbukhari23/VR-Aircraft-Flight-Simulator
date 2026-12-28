@@ -128,6 +128,8 @@ namespace AeroSimVR.Editor
         public static Material VisorMaterial() => Mat("UI_Visor", "AeroSim/Visor", null);
         public static Material DisplayMaterial() => Mat("MFD_Tactical", "AeroSim/FX", m => { Blend(m, BlendMode.One, BlendMode.Zero, 0f, 1f, null); m.SetFloat("_ZW", 0f); m.SetFloat("_Bias", -2f); m.renderQueue = 2450; /* no depth writes: shapes layer in drawing order */ });
         public static Material LightMaterial() => Mat("FX_LightPoints", "AeroSim/LightPoints", null);
+        /// <summary>Lamps on the jets: seen close up and by day too, unlike the hundreds beside a runway.</summary>
+        public static Material JetLightMaterial() => Mat("FX_JetLights", "AeroSim/LightPoints", m => { m.SetFloat("_DayLevel", 0.8f); m.SetFloat("_MinAngle", 0.0030f); });
         public static Material FormationMaterial() => Mat("FX_Formation", "AeroSim/FX", m => { Blend(m, BlendMode.One, BlendMode.Zero, 0f, 0f, null); m.SetColor("_Tint", new Color(0.42f, 0.95f, 0.55f, 1f)); m.renderQueue = 2460; });
 static Material Paved(string name, Color c, float layer) => Mat(name, "AeroSim/Runway", m => { m.SetColor("_BaseColor", c); m.SetTexture("_Noise", Tex("FX_CloudNoise", true, false)); m.SetFloat("_Layer", layer); m.SetFloat("_Joint", layer == -16f ? 0.30f : 0.10f); });
         /// <summary>Asphalt of runway and taxiways (the blue-grey of the first island field), concrete of the aprons, worn asphalt of shoulders and roads.</summary>

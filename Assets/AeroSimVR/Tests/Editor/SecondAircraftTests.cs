@@ -55,6 +55,14 @@ namespace AeroSimVR.Tests
             Assert.That(g, Is.InRange(7f, 10.4f)); Assert.That(dmg.AnyDamage, Is.False, "a full pull must not damage the jet");
         }
 
+        [TestCase(220f, 1f, 1f), TestCase(300f, 1f, 1f), TestCase(350f, 1f, 1f), TestCase(400f, 1f, 1f), TestCase(350f, 0f, -1f)]
+        public void NoPullTheStickAllowsBreaksTheJet(float speed, float pedal, float after)
+        {
+            Spawn(2500, speed); cmd.Throttle = 1f; Run(0.5f); cmd.pitch = 1f; cmd.yaw = pedal; float most = 0f, least = 0f; void See() { most = Mathf.Max(most, f.State.loadFactor); least = Mathf.Min(least, f.State.loadFactor); }
+            Run(3f, See); cmd.pitch = after; Run(3f, See); TestContext.WriteLine($"{speed} m/s: {least:0.0} to {most:0.0} g, weakest part {dmg.WeakestAttachedHealth():0.00}");
+            Assert.That(most, Is.LessThan(11f)); Assert.That(least, Is.GreaterThan(-5f)); Assert.That(dmg.AnyDamage, Is.False);
+        }
+
         [Test]
         public void PostStallPullHoldsAboutSixtyDegreesAndRecovers()
         {

@@ -100,7 +100,7 @@ namespace AeroSimVR.XR
                 SwitchFunction.NoseWheelSteering => "NOSE-WHEEL STEERING  " + onOff, SwitchFunction.HudPower => "HUD  " + onOff, SwitchFunction.MfdPower => "DISPLAYS  " + onOff,
                 SwitchFunction.WingFold => "WING FOLD  " + (at == 0 ? "SPREAD" : "FOLDED"), SwitchFunction.SpeedBrake => "SPEED BRAKE  " + (at == 0 ? "IN" : "OUT"),
                 SwitchFunction.WeaponBay => "WEAPON BAY  " + (at == 0 ? "SHUT" : "OPEN"), SwitchFunction.ExteriorLights => "OUTSIDE LIGHTS  " + onOff,
-                SwitchFunction.LandingLight => "LANDING LIGHT  " + onOff, SwitchFunction.CockpitLights => "COCKPIT LIGHTS  " + onOff, SwitchFunction.MasterArm => "MASTER ARM  " + (at == 0 ? "SAFE" : "ARMED"), _ => f.ToString().ToUpperInvariant(),
+                SwitchFunction.LandingLight => "LANDING LIGHT  " + onOff + (at == 1 && !systems.WheelsLoaded ? "  (NEEDS GEAR DOWN)" : ""), SwitchFunction.CockpitLights => "COCKPIT LIGHTS  " + onOff, SwitchFunction.MasterArm => "MASTER ARM  " + (at == 0 ? "SAFE" : "ARMED"), _ => f.ToString().ToUpperInvariant(),
             };
         }
 

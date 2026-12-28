@@ -241,7 +241,7 @@ namespace AeroSimVR.Tests
             Assert.That(mf.vertexCount, Is.GreaterThan(0));
             var eye = hud.eyeFallback.position;
             float d = Vector3.Distance(hud.transform.TransformPoint(mf.vertices[0]), eye);
-            Assert.That(d, Is.EqualTo(hud.collimationDistance).Within(0.5f), "every vertex sits on its sight line at the collimation distance");
+            Assert.That(d, Is.EqualTo(hud.collimationDistance).Within(hud.collimationDistance * 0.02f), "the picture hangs at the collimation distance");
         }
 
         [Test]
@@ -355,30 +355,23 @@ namespace AeroSimVR.Tests
         [Test]
         public void HudTextStaysFixedAtInfinityWhenTheHeadMoves()
         {
-            // 2026-12-28 (user): "it needs to be in the horizon", and aligned for both eyes: everything floats at a distance, laid out from
-            // the middle between the eyes without delay.
+            // 2026-12-28 (user): "its just moving all over with my head. the horizon lines are fine". The numbers were laid out from the live head
+            // and swung 4 degrees over the horizon for 5 cm. As in a real HUD every symbol now keeps its direction in the axes of the jet.
             var sys = aircraft.GetComponent<AircraftSystems>();
             sys.SetSwitch(SwitchFunction.Battery, 1); sys.SetSwitch(SwitchFunction.HudPower, 1);
             var hud = aircraft.GetComponentInChildren<HudRenderer>();
             var head = new GameObject("TestHead").transform;
             try
             {
-                hud.eye = head;
-                head.position = hud.eyeFallback.position;
-                hud.Render();
-                var gun = aircraft.transform.forward;
-                foreach (var move in new[] { Vector3.zero, new Vector3(0.06f, 0.04f, 0f), new Vector3(0f, 0f, 0.08f), new Vector3(-0.05f, 0f, -0.05f) })
+                hud.eye = head; var texts = new TMPro.TMP_Text[] { hud.speedText, hud.altitudeText, hud.headingText, hud.infoText, hud.configText, hud.warningText, hud.cueText, hud.weaponText };
+                Vector3[] Aims() => texts.Select(t => t.transform.position).Concat(hud.GetComponent<MeshFilter>().sharedMesh.vertices.Select(hud.transform.TransformPoint)).Select(p => p - head.position).ToArray();
+                head.position = hud.eyeFallback.position; hud.Render(); hud.Render(); var still = Aims();
+                foreach (var move in new[] { new Vector3(0.06f, 0.04f, 0f), new Vector3(0f, 0f, 0.08f), new Vector3(-0.05f, 0f, -0.05f), new Vector3(0f, -0.06f, 0f) })
                 {
-                    head.position = hud.eyeFallback.position + aircraft.transform.TransformVector(move); hud.Render();
-                    // things outside keep their direction ...
-                    var mesh = hud.GetComponent<MeshFilter>().sharedMesh; var far = mesh.vertices.Select(v => hud.transform.TransformPoint(v) - head.position).Where(d => d.magnitude > 20f).ToArray();
-                    Assert.That(far.Count(d => Vector3.Angle(d, gun) < 0.8f), Is.GreaterThanOrEqualTo(12), "the gun cross lies on the nose from everywhere " + move);
-                    // ... and the numbers float as far away, at the same place of the glass seen from the middle between the eyes.
-                    foreach (var t in new TMPro.TMP_Text[] { hud.speedText, hud.altitudeText, hud.headingText, hud.infoText, hud.weaponText })
-                        Assert.That(Vector3.Distance(t.transform.position, head.position), Is.EqualTo(hud.collimationDistance).Within(0.1f), t.name + " out over the horizon");
-                    Vector2 OnGlass(Component c) { Assert.That(hud.Project(head.position, c.transform.position - head.position, out var p), Is.True); return p; }
-                    Vector2 left = OnGlass(hud.speedText), right = OnGlass(hud.altitudeText);
-                    Assert.That(left.x + right.x, Is.EqualTo(0f).Within(0.0005f), "centred, head moved " + move); Assert.That(right.y, Is.EqualTo(0f).Within(0.0005f));
+                    head.position = hud.eyeFallback.position + aircraft.transform.TransformVector(move); hud.Render(); var now = Aims();
+                    Assert.That(now.Length, Is.EqualTo(still.Length), "the same picture, head moved " + move);
+                    for (int i = 0; i < now.Length; i++) Assert.That(Vector3.Angle(now[i], still[i]), Is.LessThan(0.03f), $"symbol {i} keeps its direction, head moved {move}");
+                    Assert.That(now.Min(d => d.magnitude), Is.GreaterThan(500f), "far out over the horizon");
                 }
             }
             finally { hud.eye = null; Object.DestroyImmediate(head.gameObject); }
@@ -393,8 +386,8 @@ namespace AeroSimVR.Tests
             {
                 jet.GetComponent<FlightModel>().Initialise(); var sys = jet.GetComponent<AircraftSystems>(); sys.SetSwitch(SwitchFunction.Battery, 1); sys.SetSwitch(SwitchFunction.HudPower, 1);
                 var hud = jet.GetComponentInChildren<HudRenderer>(); hud.Render();
-                Assert.That(hud.headingLabels.Count(l => l.enabled), Is.GreaterThanOrEqualTo(3), "heading numbers under the top of the glass");
-                var texts = new (TMPro.TMP_Text text, string longest)[] { (hud.speedText, "1240"), (hud.altitudeText, "43210"), (hud.headingText, "047"), (hud.infoText, "G -3.0\nM 1.62\nα -12"),
+                Assert.That(hud.headingLabels.Count(l => l.enabled), Is.GreaterThanOrEqualTo(2), "heading numbers beside the exact heading");
+                var texts = new (TMPro.TMP_Text text, string longest)[] { (hud.speedText, "1240"), (hud.altitudeText, HudRenderer.Feet(43210)), (hud.headingText, "047"), (hud.infoText, "G -3.0\nM 1.62\nα -12"),
                     (hud.configText, "GEAR TRANS\nFLAP FULL\nSB TRANS"), (hud.warningText, "ENGINE"), (hud.cueText, "MIG-29 12.3  SHOOT"), (hud.weaponText, "AIM-120D 6   FLR 60") };
                 var areas = new System.Collections.Generic.List<(string name, Rect area)>();
                 foreach (var (t, longest) in texts)
@@ -402,7 +395,7 @@ namespace AeroSimVR.Tests
                     t.text = longest; t.enabled = true; t.ForceMeshUpdate();
                     Assert.That(hud.InsideWindow(t), Is.True, t.name + " fits the glass");
                     if (t == hud.speedText || t == hud.altitudeText || t == hud.headingText || t == hud.infoText)
-                        foreach (float eye in new[] { -0.032f, 0.032f }) Assert.That(hud.InsideWindow(t, hud.LayoutEye + jet.transform.right * eye), Is.True, t.name + $" whole for the eye at {eye}");
+                        foreach (float eye in new[] { -0.052f, -0.012f, 0.012f, 0.052f }) Assert.That(hud.InsideWindow(t, hud.LayoutEye + jet.transform.right * eye), Is.True, t.name + $" whole for the eye at {eye} (head up to 2 cm aside)");
                     float letter = t.fontSize * 0.1f * 0.69f * t.transform.localScale.y, degrees = Mathf.Atan2(letter, hud.collimationDistance) * Mathf.Rad2Deg;
                     Assert.That(degrees, Is.GreaterThan(0.5f), t.name + " letter height");
                     Bounds b = t.textBounds; Vector3 k = t.transform.localScale, at = t.transform.localPosition;
@@ -443,11 +436,11 @@ namespace AeroSimVR.Tests
                             "a sight line through the glass centre");
                 Assert.That(hud.ThroughWindow(head.position, head.position + (hud.transform.position + hud.transform.up * 0.15f - head.position) * 60f), Is.False,
                             "a sight line above the glass misses the window");
-                // Leaning aside: the numbers stay in the middle of the glass and whole (they used to slide behind the frame).
-                head.position += hud.transform.right * 0.06f;
+                // Leaning far aside: the picture stays where it is and the edge of the glass cuts it, as on a real HUD.
+                head.position += hud.transform.right * 0.12f;
                 hud.Render();
-                Assert.That(hud.InsideWindow(hud.altitudeText) && hud.InsideWindow(hud.speedText), Is.True, "numbers whole when leaning right");
-                Assert.That(hud.altitudeText.enabled && hud.speedText.enabled, Is.True);
+                Assert.That(hud.InsideWindow(hud.speedText), Is.True, "speed still behind the glass"); Assert.That(hud.InsideWindow(hud.altitudeText), Is.False, "height cut at the right edge");
+                Assert.That(hud.altitudeText.enabled && hud.speedText.enabled, Is.True, "cut by the shader, not switched off");
             }
             finally { hud.eye = null; Object.DestroyImmediate(head.gameObject); }
         }
@@ -552,9 +545,8 @@ namespace AeroSimVR.Tests
             Assert.That(Mathf.Abs(hud.LastBoresight.x), Is.LessThan(0.005f), "boresight centred laterally");
             Assert.That(Mathf.Abs(hud.LastBoresight.y), Is.LessThan(hud.halfExtents.y), "boresight on the glass");
             // A direction 5° above the boresight must project higher on the glass.
-            Vector3 e = hud.eyeFallback.position;
-            Assert.That(hud.Project(e, aircraft.transform.forward, out var p0), Is.True);
-            Assert.That(hud.Project(e, Quaternion.AngleAxis(-5f, aircraft.transform.right) * aircraft.transform.forward, out var p1), Is.True);
+            Assert.That(hud.Project(aircraft.transform.forward, out var p0), Is.True);
+            Assert.That(hud.Project(Quaternion.AngleAxis(-5f, aircraft.transform.right) * aircraft.transform.forward, out var p1), Is.True);
             Assert.That(p1.y - p0.y, Is.InRange(0.04f, 0.08f), "≈0.7 m eye distance × tan 5° ≈ 6 cm");
         }
     }

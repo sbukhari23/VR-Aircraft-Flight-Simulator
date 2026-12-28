@@ -9,7 +9,7 @@ namespace AeroSimVR.Combat
         public sealed class Door { public Transform door; public Vector3 localAxis = Vector3.right; public float openDegrees = 95f; [System.NonSerialized] public Quaternion rest; [System.NonSerialized] public bool hasRest; }
         public WeaponSystem weapons;
         public Door[] doors = System.Array.Empty<Door>();
-        [Min(0.05f)] public float travelSeconds = 0.4f;
+        [Min(0.05f)] public float travelSeconds = 0.15f;
         public float Position { get; private set; }
 
         void Update() => Step(Time.deltaTime);

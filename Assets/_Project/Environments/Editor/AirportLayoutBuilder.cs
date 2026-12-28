@@ -240,7 +240,7 @@ namespace FlightSim.EnvironmentTools
             string path = Folder + "/Materials/" + name + ".mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m != null) return m;   // keep any later hand edits
-            m = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = name };
+            m = new Material(Shader.Find("Flight Sim/Far Lit")) { name = name };      // shows the landing light of the jets
             m.SetColor("_BaseColor", color);
             m.SetFloat("_Smoothness", smoothness);
             AssetDatabase.CreateAsset(m, path);

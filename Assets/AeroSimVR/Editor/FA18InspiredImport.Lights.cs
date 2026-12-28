@@ -16,8 +16,10 @@ namespace AeroSimVR.Editor
         static Renderer Glow(Transform root, Transform part, string name, Vector3 at, GameContent.Lamp lamp)
         {
             var g = new GameObject(AircraftLights.LampPrefix + name); g.transform.SetPositionAndRotation(root.TransformPoint(at), root.rotation);
-            g.AddComponent<MeshFilter>().sharedMesh = GameContent.LightMesh("Lamp_" + name.TrimEnd('L', 'R', '_'), lamp);
-            var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = GameContent.LightMaterial(); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.enabled = false;
+            // a wide faint glow all round: the pilot sees that the light is on although the lamp itself faces away from the cockpit
+            var halo = lamp; halo.facing = Vector3.zero; halo.size = lamp.size * 2.6f; halo.colour = lamp.colour * 0.42f;
+            g.AddComponent<MeshFilter>().sharedMesh = GameContent.LightMesh("Lamp_" + name.TrimEnd('L', 'R', '_'), lamp, halo);
+            var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = GameContent.JetLightMaterial(); r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.enabled = false;
             g.transform.SetParent(part != null ? part : root, true);
             return r;
         }
@@ -56,21 +58,21 @@ namespace AeroSimVR.Editor
             {
                 Transform outer = Find(rt, "WingTip_" + tag), fin = Find(rt, "Jet_Fin_" + tag);
                 Vector3 tip = spec.navTip, tail = spec.tailLight; tip.x *= s; tail.x *= s;
-                list.Add(Glow(rt, outer, "Nav" + (s < 0 ? "Red" : "Green") + "_" + tag, tip, new GameContent.Lamp { colour = s < 0 ? NavRed : NavGreen, size = 0.16f, facing = new Vector3(s, 0f, 0.55f).normalized }));
-                list.Add(Glow(rt, fin, "TailWhite_" + tag, tail, new GameContent.Lamp { colour = LampWhite, size = 0.12f, facing = Vector3.back }));
+                list.Add(Glow(rt, outer, "Nav" + (s < 0 ? "Red" : "Green") + "_" + tag, tip, new GameContent.Lamp { colour = s < 0 ? NavRed : NavGreen, size = 0.30f, facing = new Vector3(s, 0f, 0.55f).normalized }));
+                list.Add(Glow(rt, fin, "TailWhite_" + tag, tail, new GameContent.Lamp { colour = LampWhite, size = 0.24f, facing = Vector3.back }));
                 list.Add(Strip(rt, spec.formationNose == "" ? body : Find(rt, spec.formationNose), "FormationNose_" + tag, s, spec.formNoseZ, spec.formNoseY, 0.07f));
                 list.Add(Strip(rt, fin, "FormationFin_" + tag, s, spec.formFinZ, spec.formFinY, 0.09f));
             }
-            list.Add(Glow(rt, body, "Beacon_Top", spec.beaconTop, new GameContent.Lamp { colour = BeaconRed, size = 0.30f, facing = Vector3.up, period = 1.2f, lit = 0.10f }));
-            list.Add(Glow(rt, body, "Beacon_Belly", spec.beaconBelly, new GameContent.Lamp { colour = BeaconRed, size = 0.30f, facing = Vector3.down, period = 1.2f, lit = 0.10f, phase = 0.5f }));
+            list.Add(Glow(rt, body, "Beacon_Top", spec.beaconTop, new GameContent.Lamp { colour = BeaconRed, size = 0.50f, facing = Vector3.up, period = 1.2f, lit = 0.14f }));
+            list.Add(Glow(rt, body, "Beacon_Belly", spec.beaconBelly, new GameContent.Lamp { colour = BeaconRed, size = 0.50f, facing = Vector3.down, period = 1.2f, lit = 0.14f, phase = 0.5f }));
 
             float noseZ = -spec.noseAxle.x, stand = AeroSimVR.Mission.SortieManager.StandHeight(root);
             var lights = root.AddComponent<AircraftLights>(); lights.systems = root.GetComponent<AircraftSystems>();
             lights.exterior = list.Where(r => r != null).ToArray();
-            lights.landingGlare = Glow(rt, gear, "LandingGlare", new Vector3(0f, 0.9f - stand, noseZ + 0.16f), new GameContent.Lamp { colour = LampWhite, size = 0.42f, facing = Vector3.forward });
+            lights.landingGlare = Glow(rt, gear, "LandingGlare", new Vector3(0f, 0.9f - stand, noseZ + 0.16f), new GameContent.Lamp { colour = LampWhite, size = 0.55f, facing = Vector3.forward });
             var holder = Child(rt, "Lights", Vector3.zero, Quaternion.identity);
             var lampAt = Child(holder, "LandingLamp", new Vector3(0f, 1.15f - stand, noseZ + 1.6f), Quaternion.Euler(4f, 0f, 0f));
-            var lamp = lampAt.gameObject.AddComponent<SceneLamp>(); lamp.colour = LampWhite; lamp.intensity = 7f; lamp.range = 420f; lamp.outerAngle = 21f; lamp.innerAngle = 3f; lamp.priority = 10; lamp.enabled = false;
+            var lamp = lampAt.gameObject.AddComponent<SceneLamp>(); lamp.colour = LampWhite; lamp.intensity = 11f; lamp.range = 520f; lamp.outerAngle = 21f; lamp.innerAngle = 3f; lamp.priority = 10; lamp.enabled = false;
             var beam = lampAt.gameObject.AddComponent<Light>(); beam.type = LightType.Spot; beam.color = LampWhite; beam.intensity = 260f; beam.range = 220f; beam.spotAngle = 42f; beam.innerSpotAngle = 8f; beam.shadows = LightShadows.None; beam.enabled = false;
             lights.landingLamp = lamp; lights.landingBeam = beam;
             Vector3 eye = rt.InverseTransformPoint(Find(rt, "PilotEye").position);

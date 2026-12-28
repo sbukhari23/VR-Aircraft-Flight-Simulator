@@ -25,6 +25,20 @@ namespace AeroSimVR.World
         void OnDisable() { if (Current == this) Current = null; WorldOrigin.Shifted -= OnShift; }
         void OnShift(Vector3 by) { origin += by; lakeCentre += by; for (int i = 0; i < canyonRoute.Length; i++) canyonRoute[i] += by; }
 
+        /// <summary>Where a line of sight meets the ground; false if it does not within this distance.</summary>
+        public static bool Ray(Vector3 from, Vector3 dir, float reach, out Vector3 hit)
+        {
+            hit = from; dir.Normalize(); float a = 0f; if (HeightAt(from) >= from.y) return false;
+            while (a < reach)
+            {
+                Vector3 p = from + dir * a; float b = Mathf.Min(reach, a + Mathf.Clamp((p.y - HeightAt(p)) * 0.5f, 15f, 120f)); Vector3 q = from + dir * b;
+                if (HeightAt(q) < q.y) { a = b; continue; }
+                for (int i = 0; i < 12; i++) { float m = (a + b) * 0.5f; q = from + dir * m; if (HeightAt(q) < q.y) a = m; else b = m; }
+                hit = from + dir * b; hit.y = HeightAt(hit); return true;
+            }
+            return false;
+        }
+
         public static float HeightAt(Vector3 p) => Current != null ? Current.Height(p.x, p.z) : 0f;
 
         public float Height(float x, float z)

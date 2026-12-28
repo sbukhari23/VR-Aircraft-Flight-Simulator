@@ -375,7 +375,7 @@ namespace AeroSimVR.Editor
                 var box = t.gameObject.AddComponent<BoxCollider>();
                 box.center = mf.sharedMesh.bounds.center; box.size = Vector3.Max(mf.sharedMesh.bounds.size, Vector3.one * 0.08f);
                 var p = t.gameObject.AddComponent<BreakablePart>();
-                p.massKg = mass; p.ultimateLoadFactor = ultimateG; p.maxDynamicPressure = maxQ; p.impactBreakSpeed = impact;
+                p.massKg = mass; p.ultimateLoadFactor = ultimateG; p.maxDynamicPressure = maxQ * Mathf.Sqrt(spec.partStrengthScale); p.impactBreakSpeed = impact;
                 p.surfaces = aero; p.displayName = display; p.stubDragArea = stub;
                 return p;
             }
@@ -590,9 +590,8 @@ namespace AeroSimVR.Editor
             Vector3 centre = (verts.Aggregate(Vector3.Min) + verts.Aggregate(Vector3.Max)) * 0.5f, eye = rt.InverseTransformPoint(seatEye.position);
             var frame = Child(ct, "HUD_Window", centre, Quaternion.LookRotation(glassN, Vector3.ProjectOnPlane(Vector3.up, glassN)));
             hud.windowFrame = frame;
-            hud.windowOutline = verts.Select(v => frame.InverseTransformPoint(rt.TransformPoint(v))).Where(p => p.x > -1e-4f).OrderBy(p => p.y).Select(p => new Vector2(p.x, p.y)).ToArray();
+            hud.windowOutline = verts.Select(v => frame.InverseTransformPoint(rt.TransformPoint(v))).Where(p => p.x > -1e-4f).OrderBy(p => p.y).Select(p => new Vector2(p.x, p.y > 0f ? p.y * 0.925f : p.y)).ToArray();      // the crown of the frame covers the top centimetre of the glass
             hud.windowOutline = Simplify(hud.windowOutline, 16);   // the clip shader takes 16 points; dropping some only clips a hair earlier
-            hud.headingTapeHeight = 0.92f;                         // the boresight sits high on this glass: clear of it, yet low enough for the numbers under the curved crown
             // the glass as the seated pilot sees it, on the upright plane through its centre
             var seen = verts.Select(v => eye + (v - eye) * ((centre.z - eye.z) / (v.z - eye.z))).ToArray();
             Vector3 lo = seen.Aggregate(Vector3.Min), hi = seen.Aggregate(Vector3.Max);
@@ -1060,25 +1059,43 @@ namespace AeroSimVR.Editor
             if (spec.leaningHud) FitLeaningGlass(hud, glass, rt, ct, seatEye, glassN);
             hud.halfExtents = new Vector2(hud.windowHalfExtents.x * 0.80f, hud.windowHalfExtents.y * 0.88f);
             var green = new Color(0.35f, 1f, 0.45f);
-            var hx = hud.halfExtents; float hk = hud.symbolScale = 1.25f;      // 2026-12-25: wider glass on both jets, larger symbols and text
+            float hk = hud.symbolScale = 1.25f;      // 2026-12-25: wider glass on both jets, larger symbols and text
             // 2026-12-25e (user: "hud font size too small"): text 1.7 x larger, letters about 0.65 degrees high = some 14 pixels on a Quest 3.
-            float ht = hk * (hud.textScale = 1.7f), edge = hx.x * 0.91f;
-            const float z = -0.0006f;
-            hud.speedText = Text(hudGo.transform, "HUD_Speed", new Vector3(-hx.x * 0.75f, 0f, z), Quaternion.identity, ht * K(0.06f), TMPro.TextAlignmentOptions.Center, green, new Vector2(ht * K(0.03f), ht * K(0.01f)));
-            hud.altitudeText = Text(hudGo.transform, "HUD_Altitude", new Vector3(hx.x * 0.75f, 0f, z), Quaternion.identity, ht * K(0.06f), TMPro.TextAlignmentOptions.Center, green, new Vector2(ht * K(0.034f), ht * K(0.01f)));
-            hud.headingText = Text(hudGo.transform, "HUD_Heading", new Vector3(0f, hx.y * hud.headingTapeHeight - hk * K(0.0085f) - ht * K(0.0045f), z), Quaternion.identity, ht * K(0.055f), TMPro.TextAlignmentOptions.Center, green, new Vector2(ht * K(0.03f), ht * K(0.01f)));
-            hud.infoText = Text(hudGo.transform, "HUD_Info", new Vector3(-edge + ht * K(0.0225f), -hx.y * 0.14f - ht * K(0.015f), z), Quaternion.identity, ht * K(0.05f), TMPro.TextAlignmentOptions.TopLeft, green, new Vector2(ht * K(0.045f), ht * K(0.03f)));
-            hud.configText = Text(hudGo.transform, "HUD_Config", new Vector3(edge - ht * K(0.0225f), -hx.y * 0.14f - ht * K(0.015f), z), Quaternion.identity, ht * K(0.05f), TMPro.TextAlignmentOptions.TopRight, green, new Vector2(ht * K(0.045f), ht * K(0.03f)));
-            hud.warningText = Text(hudGo.transform, "HUD_Warning", new Vector3(0f, -hx.y * 0.42f, z), Quaternion.identity, ht * K(0.07f), TMPro.TextAlignmentOptions.Center, green, new Vector2(ht * K(0.05f), ht * K(0.012f)));
-            hud.ladderLabels = Enumerable.Range(0, 12).Select(i => (TMPro.TMP_Text)Text(hudGo.transform, "HUD_Ladder" + i, new Vector3(0, 0, z), Quaternion.identity, ht * K(0.04f), TMPro.TextAlignmentOptions.Left, green, new Vector2(ht * K(0.012f), ht * K(0.006f)))).ToArray();
-            hud.headingLabels = Enumerable.Range(0, 5).Select(i => (TMPro.TMP_Text)Text(hudGo.transform, "HUD_Hdg" + i, new Vector3(0, 0, z), Quaternion.identity, ht * K(0.04f), TMPro.TextAlignmentOptions.Bottom, green, new Vector2(ht * K(0.012f), ht * K(0.006f)))).ToArray();
-            hud.weaponText = Text(hudGo.transform, "HUD_Weapon", new Vector3(0f, -hx.y * 0.9f, z), Quaternion.identity, ht * K(0.05f), TMPro.TextAlignmentOptions.Center, green, new Vector2(ht * K(0.07f), ht * K(0.01f)));
-            hud.cueText = Text(hudGo.transform, "HUD_Cue", new Vector3(0f, -hx.y * 0.72f, z), Quaternion.identity, ht * K(0.05f), TMPro.TextAlignmentOptions.Center, green, new Vector2(ht * K(0.09f), ht * K(0.01f)));
+            float ht = hk * (hud.textScale = 1.7f);
+            LayOutHud(hud, rt, seatEye, green, hk, ht);
             var hudText = HudGlassTextMaterial();
             foreach (var t in hudGo.GetComponentsInChildren<TMPro.TMP_Text>(true)) t.fontSharedMaterial = hudText;
 
             // All screens are GlassDisplay pages on both jets since 2026-12-25 (the first jet had two text pages before).
             AddGlassDisplays(root, ct, flight, systems);
+        }
+
+        /// <summary>Puts the numbers of the HUD in their places on the glass.</summary>
+        static void LayOutHud(AeroSimVR.Avionics.HudRenderer hud, Transform rt, Transform seatEye, Color green, float hk, float ht)
+        {
+            const float z = -0.0006f; Transform on = hud.transform;
+            // 2026-12-28: places in degrees from the nose as the seat's eye point sees them, after the scale drawing of an F/A-18 style HUD in
+            // NASA TM-4665, figure 10. The picture never follows the head, so the numbers stand further in than the glass is wide: both eyes
+            // keep all of them while the head moves 2-3 cm, one eye for much longer.
+            Vector2 Aim(float az, float el)
+            {
+                Vector3 d = rt.TransformDirection(new Vector3(Mathf.Tan(az * Mathf.Deg2Rad), Mathf.Tan(el * Mathf.Deg2Rad), 1f)), n = on.forward;
+                return on.InverseTransformPoint(seatEye.position + d * (Vector3.Dot(on.position - seatEye.position, n) / Vector3.Dot(d, n)));
+            }
+            var g = spec.hud; Vector3 On(float az, float el) { var p = Aim(az, el); return new Vector3(p.x, p.y, z); }
+            hud.headingRow = Aim(0f, g.heading).y; hud.seekerDrop = Aim(0f, g.seeker).y - Aim(0f, 0f).y;
+            Vector3 left = On(-g.side, g.boxes), right = On(g.side, g.boxes), lists = new(0f, Aim(0f, g.boxes - 1.2f).y - ht * K(0.015f), 0f), list = new(ht * K(0.0225f), 0f, 0f);
+            var centred = TMPro.TextAlignmentOptions.Center; Quaternion flat = Quaternion.identity;
+            hud.speedText = Text(on, "HUD_Speed", left, flat, ht * K(0.06f), centred, green, new Vector2(ht * K(0.03f), ht * K(0.01f)));
+            hud.altitudeText = Text(on, "HUD_Altitude", right, flat, ht * K(0.06f), centred, green, new Vector2(ht * K(0.034f), ht * K(0.01f)));
+            hud.headingText = Text(on, "HUD_Heading", new Vector3(0f, hud.headingRow + ht * K(0.0031f), z), flat, ht * K(0.055f), centred, green, new Vector2(ht * K(0.03f), ht * K(0.01f)));
+            hud.infoText = Text(on, "HUD_Info", new Vector3(left.x - hud.speedBox.x + list.x, lists.y, z), flat, ht * K(0.05f), TMPro.TextAlignmentOptions.TopLeft, green, new Vector2(ht * K(0.045f), ht * K(0.03f)));
+            hud.configText = Text(on, "HUD_Config", new Vector3(right.x + hud.altitudeBox.x - list.x, lists.y, z), flat, ht * K(0.05f), TMPro.TextAlignmentOptions.TopRight, green, new Vector2(ht * K(0.045f), ht * K(0.03f)));
+            hud.warningText = Text(on, "HUD_Warning", On(0f, g.boxes - 4.7f), flat, ht * K(0.07f), centred, green, new Vector2(ht * K(0.05f), ht * K(0.012f)));
+            hud.cueText = Text(on, "HUD_Cue", On(0f, g.boxes - 5.9f), flat, ht * K(0.05f), centred, green, new Vector2(ht * K(0.09f), ht * K(0.01f)));
+            hud.weaponText = Text(on, "HUD_Weapon", On(0f, g.boxes - 6.8f), flat, ht * K(0.05f), centred, green, new Vector2(ht * K(0.07f), ht * K(0.01f)));
+            hud.ladderLabels = Enumerable.Range(0, 16).Select(i => (TMPro.TMP_Text)Text(on, "HUD_Ladder" + i, new Vector3(0, 0, z), flat, ht * K(0.04f), centred, green, new Vector2(ht * K(0.012f), ht * K(0.006f)))).ToArray();
+            hud.headingLabels = Enumerable.Range(0, 5).Select(i => (TMPro.TMP_Text)Text(on, "HUD_Hdg" + i, new Vector3(0, 0, z), flat, ht * K(0.04f), TMPro.TextAlignmentOptions.Bottom, green, new Vector2(ht * K(0.012f), ht * K(0.006f)))).ToArray();
         }
 
         /// <summary>1 when the aircraft brakes with its control surfaces (no speed-brake panel), else 0.</summary>

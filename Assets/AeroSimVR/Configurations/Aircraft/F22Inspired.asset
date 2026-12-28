@@ -67,12 +67,12 @@ MonoBehaviour:
   flapTravelSeconds: 4
   fcsGLimit: 9
   fcsNegativeGLimit: 3
-  gLimiterGain: 0.15
+  gLimiterGain: 0.3
   transonicDragAreaM2: 1.3
   speedBrakeDragAreaM2: 2.6
   speedBrakeTravelSeconds: 1.5
   maxBrakeTorqueNm: 16500
   noseWheelMaxSteerDegrees: 40
   noseWheelSteerFadeSpeed: 30
-  positiveGLimit: 10.5
-  negativeGLimit: 4.5
+  positiveGLimit: 12
+  negativeGLimit: 6.5

@@ -99,7 +99,7 @@ namespace AeroSimVR.Tests
             for (int down = 0; down <= 20; down += 2)
             {
                 Vector3 d = Quaternion.Euler(down, 0f, 0f) * Vector3.forward; body.linearVelocity = d * 150f; helmet.Render(); hud.Render(); helmet.Render();
-                Assert.That(hud.Project(hud.LayoutEye, d, out var place), Is.True); Assert.That((hud.LastFlightPathMarker - place).magnitude, Is.LessThan(1e-4f), $"{down} degrees down: true place on the plane of the glass");
+                Assert.That(hud.Project(d, out var place), Is.True); Assert.That((hud.LastFlightPathMarker - place).magnitude, Is.LessThan(1e-4f), $"{down} degrees down: true place on the plane of the glass");
             }
             HelmetDisplay.Shown = false; helmet.Render(); hud.Render(); Assert.That(Mathf.Abs(hud.LastFlightPathMarker.y), Is.LessThanOrEqualTo(hud.halfExtents.y * 0.9f + 1e-4f), "without the visor it stays in view at the edge");
         }

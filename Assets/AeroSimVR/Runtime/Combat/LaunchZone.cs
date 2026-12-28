@@ -55,7 +55,7 @@ namespace AeroSimVR.Combat
                 if (GunFire.SegmentDistance(p, next - targetVelocity * dt, aim, out _) < (s.Falls ? 18f : 14f))
                     return s.Falls || v.magnitude > targetVelocity.magnitude + 60f;
                 p = next; aim = aimNext;
-                if (s.Falls ? p.y < aim.y - 20f : age > s.boostSeconds && v.magnitude < (s.splash > 20f ? 110f : 210f)) return false;
+                if (s.Falls ? p.y < aim.y - 3f : age > s.boostSeconds && v.magnitude < (s.splash > 20f ? 110f : 210f)) return false;
             }
             return false;
         }
@@ -67,7 +67,7 @@ namespace AeroSimVR.Combat
             const float dt = 0.1f;
             for (int i = 0; i < 450; i++)
             {
-                v = Missile.Fly(s, Missile.Thin(p.y), 1f, v, Vector3.zero, dt); Vector3 next = p + v * dt; seconds += dt;
+                Vector3 before = v; v = Missile.Fly(s, Missile.Thin(p.y), 1f, v, Vector3.zero, dt); Vector3 next = p + Vector3.Lerp(before, v, 0.6f) * dt;      // as the bomb itself falls in steps of 0.02 s seconds += dt;
                 float g = World.WorldTerrain.HeightAt(next);
                 if (next.y <= g) { float a = p.y - ground, b = g - next.y; at = Vector3.Lerp(p, next, a / Mathf.Max(a + b, 0.01f)); return true; }
                 p = next; ground = g;

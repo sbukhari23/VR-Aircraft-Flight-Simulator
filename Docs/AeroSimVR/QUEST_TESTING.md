@@ -63,11 +63,11 @@ The buttons depend on what the hand holds. Labels at the hands show the current 
 
 | Hand | Input | Action |
 |---|---|---|
-| Either | Grip near stick or throttle | Grab it. Stick: hand travel and wrist tilt, twist = rudder. Throttle: slide; a buzz marks the afterburner |
+| Either | Grip near stick or throttle | Keep it squeezed: held until you open the hand. Tap it: held until the next press of the grip. Stick: hand travel and wrist tilt, twist = rudder. Throttle: slide; a buzz marks the afterburner |
 | Either | Trigger with the glove's fingertip at a switch, lever or display | Press it. The finger settles on the switch it will press |
 | **Holds the stick** | Trigger | Fire (in the air) |
 | | A / X | Tap: next weapon. Hold: air-to-air / air-to-ground |
-| | B / Y | Takes the target you look at (also switches air / ground); press again for the next one |
+| | B / Y | Takes the target you look at (also switches air / ground); press again for the next one. In air-to-ground with the AGM-65 or a guided bomb and no contact near the middle of the view: the spot on the ground you look at |
 | | Thumbstick, click | Trim, trim to zero |
 | **Holds the throttle** | Trigger | Speed brake in the air, wheel brakes on the ground |
 | | A / X | Flares and chaff in the air, nose-wheel steering on the ground |
@@ -81,6 +81,8 @@ The buttons depend on what the hand holds. Labels at the hands show the current 
 | Either | Trigger on PAUSE or VIEW (behind the seat switches) | Pause, or next outside camera |
 | Outside camera, empty hand | Thumbstick; B / Y | Turn around the jet and zoom; next camera |
 | On foot | Left stick, trigger, right stick, A / X | Walk, run, turn, board the jet you stand at |
+
+Lights need BATT. The landing light also needs the gear down.
 
 Cold start: BATT (the HUD and MFD switches on the up-front panel start ON, so the displays come up with it) → APU → at APU 100 % ENG 1 and ENG 2 (lift the covers) → APU off.
 Seat: UP/DN and FWD/AFT rockers on the left console behind the throttle (press the forward half = up / forward).

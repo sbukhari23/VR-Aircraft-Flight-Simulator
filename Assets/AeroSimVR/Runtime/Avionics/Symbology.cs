@@ -27,6 +27,20 @@ namespace AeroSimVR.Avionics
             float d = b * 1.4f; Vector2 n = new(0f, d), e = new(d, 0f); p.Line(n, e); p.Line(e, -n); p.Line(-n, -e); p.Line(-e, n);
         }
 
+        /// <summary>A place on the ground as aim: open cross in a small box, with the diamond once the weapon is locked on it.</summary>
+        public static void Spot(IPen p, bool locked)
+        {
+            Seeing(p); if (!locked) return;
+            const float d = Box * 1.4f; Vector2 n = new(0f, d), e = new(d, 0f); p.Line(n, e); p.Line(e, -n); p.Line(-n, -e); p.Line(-e, n);
+        }
+
+        /// <summary>The picture seeker of the AGM-65: an open cross on what it looks at.</summary>
+        public static void Seeing(IPen p)
+        {
+            const float a = 0.0012f, b = 0.0042f; Vector2 x = Vector2.right, y = Vector2.up;
+            p.Line(x * a, x * b); p.Line(-x * a, -x * b); p.Line(y * a, y * b); p.Line(-y * a, -y * b);
+        }
+
         /// <summary>Any other contact: small box in the air, small triangle on the ground, ring = friend.</summary>
         public static void Contact(IPen p, bool airborne, bool friend)
         {

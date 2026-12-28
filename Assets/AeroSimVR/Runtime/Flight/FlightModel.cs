@@ -67,7 +67,7 @@ namespace AeroSimVR.Flight
             foreach (var e in engines)
                 if (startEnginesRunning) e.SetRunning(config != null ? config.idleSpool : 0.12f); else e.SetOff();
             state.structureHealth = 1f;
-            FuelKg = config != null ? config.fuelKg : 0f; aoaLimit = 0f;
+            FuelKg = config != null ? config.fuelKg : 0f; aoaLimit = liftSlope = 0f;
             lastVelocity = Body.linearVelocity;
             initialised = true;
         }
@@ -106,6 +106,15 @@ namespace AeroSimVR.Flight
             bool agile = config.postStallAoaDegrees > config.aoaLimitDegrees && config.assistedControl && !DirectLaw && VectoringAvailable;
             float wantedLimit = agile ? Mathf.Lerp(config.aoaLimitDegrees, config.postStallAoaDegrees, Mathf.InverseLerp(config.postStallStick, 1f, pitchCmd)) : config.aoaLimitDegrees;
             aoaLimit = aoaLimit <= 0f ? wantedLimit : Mathf.MoveTowards(aoaLimit, wantedLimit, 45f * dt);
+            // The angle that gives the G limit at this speed, from the lift the wing makes right now. A jet that may go to 60 degrees must
+            // not take them at 300 m/s: with full stick and pedal it pulled 12.9 g (2026-12-28).
+            float gAoa = 180f;
+            if (agile && !onGround && q > 3000f)
+            {
+                if (alphaDeg > 3f && state.loadFactor > 1.2f) liftSlope = Mathf.Lerp(liftSlope <= 0f ? state.loadFactor / (alphaDeg * q) : liftSlope, state.loadFactor / (alphaDeg * q), 1f - Mathf.Exp(-dt / 0.12f));
+                if (liftSlope > 0f) gAoa = Mathf.Max(3f, (config.fcsGLimit + 1f) / (liftSlope * q));      // the fade below takes the last G off again
+            }
+            float pullLimit = Mathf.Min(aoaLimit, gAoa), pullFade = Mathf.Min(config.aoaFadeDegrees, pullLimit * 0.18f);
             float highAlpha = agile && !onGround && airspeed > 15f ? Mathf.InverseLerp(24f, 36f, alphaDeg) : 0f;
             PostStall = highAlpha > 0.5f;
             if (config.assistedControl && !DirectLaw && !onGround && airspeed > (agile ? 12f : 25f))
@@ -168,7 +177,7 @@ namespace AeroSimVR.Flight
                 float alphaAhead = alphaDeg + (pitchRateUp - holdRate) * 0.3f;
                 if (stick > 0f && config.aoaLimitDegrees > 0f)
                 {
-                    float room = Mathf.Clamp01((aoaLimit - Mathf.Max(alphaDeg, alphaAhead)) / config.aoaFadeDegrees);
+                    float room = Mathf.Clamp01((pullLimit - Mathf.Max(alphaDeg, alphaAhead)) / pullFade);
                     if (room < 1f) { cmdRate = Mathf.Lerp(Mathf.Min(holdRate, cmdRate), cmdRate, room); pitchIntegral = Mathf.Min(pitchIntegral, 0f); }
                 }
                 else if (stick < 0f && config.negativeAoaLimitDegrees > 0f)
@@ -334,7 +343,7 @@ namespace AeroSimVR.Flight
         [Tooltip("Nozzle meshes that swing with thrust vectoring (optional).")]
         public Transform[] nozzleVisuals = System.Array.Empty<Transform>();
         Quaternion[] nozzleRest;
-        float aoaLimit;
+        float aoaLimit, liftSlope;
         /// <summary>Angle-of-attack limit in force now (opens on the aft stop in post-stall-capable aircraft).</summary>
         public float AoaLimit => aoaLimit;
         /// <summary>True while the aircraft flies beyond the stall under thrust-vector control.</summary>

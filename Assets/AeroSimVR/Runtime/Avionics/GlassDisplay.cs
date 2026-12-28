@@ -272,7 +272,7 @@ namespace AeroSimVR.Avionics
                     sb.Append(sel ? "<color=#ffffff>> " : "  ").Append(weapons.Name(w)).Append(' ').Append(weapons.Rounds(w)).Append(sel ? "</color>\n" : "\n");
                 }
                 if (weapons.internalBay) sb.Append(weapons.BayDemand > 0.5f ? "<color=#ffb838>BAY OPEN</color>" : "BAY CLOSED");
-                if (weapons.Target != null) sb.Append("\nTGT ").Append((Vector3.Distance(weapons.Target.Position, flight.transform.position) / 1000f).ToString("0.0")).Append(" KM").Append(weapons.Call.Length > 0 ? "\n<color=#ffffff>" + weapons.Call + "</color>" : "");
+                if (weapons.HasAim) sb.Append("\nTGT ").Append((Vector3.Distance(weapons.AimPoint, flight.transform.position) / 1000f).ToString("0.0")).Append(" KM").Append(weapons.Call.Length > 0 ? "\n<color=#ffffff>" + weapons.Call + "</color>" : "");
             }
             return "STORES";
         }

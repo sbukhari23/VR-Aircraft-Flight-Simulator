@@ -118,7 +118,7 @@ namespace AeroSimVR.Avionics
                 if (t == pick)
                 {
                     float b = Symbology.BoxFor(t, range, Glass, ScaleOf), h = b * degrees;
-                    Symbology.Chosen(At(d, Own), b, w.Locked);
+                    Symbology.Chosen(At(d, Own), b, w.Locked); if (w.Selected == Weapon.Strike) Symbology.Seeing(At(d, Own));
                     if (!Free(d)) continue;
                     Write(Offset(d, 0f, -h * (w.Locked ? 1.4f : 1f) - Small), Named(t, range), Own, Small);
                     string call = w.ArmReminder ? "MASTER ARM" : w.Call; if (call.Length > 0) Write(Offset(d, 0f, h * (w.Locked ? 1.4f : 1f) + Small), call, Own, Small);
@@ -127,6 +127,16 @@ namespace AeroSimVR.Avionics
             }
 
             if (w == null) return;
+            if (w.Ready && w.Spot.HasValue)
+            {
+                Vector3 d = (w.Spot.Value - eye).normalized;
+                if (Vector3.Dot(d, forward) < 0.80f) Pointer(d, 0.046f, Own, null);
+                else
+                {
+                    Symbology.Spot(At(d, Own), w.Locked);
+                    if (Free(d)) { float h = Symbology.Box * 1.4f * degrees + Small; Write(Offset(d, 0f, -h), "GROUND  " + Km(w.TargetRange), Own, Small); string call = w.ArmReminder ? "MASTER ARM" : w.Call; if (call.Length > 0) Write(Offset(d, 0f, h), call, Own, Small); }
+                }
+            }
             if (w.Incoming != null)
             {
                 Vector3 d = (w.Incoming.transform.position - eye).normalized; bool flash = Mathf.Repeat(Time.unscaledTime, 0.3f) < 0.2f;

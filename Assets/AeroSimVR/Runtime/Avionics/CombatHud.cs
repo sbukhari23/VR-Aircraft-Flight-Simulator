@@ -29,24 +29,28 @@ namespace AeroSimVR.Avionics
         {
             var w = weapons; if (w == null) return;
             if (helmet == null) helmet = w.GetComponent<HelmetDisplay>();
-            pen.h = h; bool air = w.Ready, outside = helmet == null || !helmet.Active; var t = air ? w.Target : null; float glass = Vector3.Distance(eye, h.transform.position);
+            pen.h = h; bool air = w.Ready, outside = helmet == null || !helmet.Active; var t = air ? w.Target : null; float glass = h.SeatDistance;
             if (outside && air)
                 foreach (var c in CombatTarget.All)
                     if (c != null && c != w.Self && c != t && c.Alive && Vector3.Distance(c.Position, eye) < WeaponSystem.SightRange && On(h, eye, c.Position, out var at)) Symbology.Contact(At(at), c.airborne, c.team == Team.Friendly);
             if (t != null && t.Alive)
             {
                 bool inside = On(h, eye, t.Position, out var c);
-                if (inside && outside) Symbology.Chosen(At(c), Symbology.BoxFor(t, Vector3.Distance(eye, t.Position), glass, h.symbolScale), w.Locked);
+                if (inside && outside) { Symbology.Chosen(At(c), Symbology.BoxFor(t, Vector3.Distance(eye, t.Position), glass, h.symbolScale), w.Locked); if (w.Selected == Weapon.Strike) Symbology.Seeing(At(c)); }
                 if (!inside) Arrow(h, eye, t.Position);
                 if (outside && w.Selected == Weapon.Gun && w.InRange)
                 {
                     Vector3 v = w.Self != null ? w.Self.Velocity : Vector3.zero;
-                    if (h.Project(eye, GunFire.LeadPoint(w.transform.position, v, t.Position, t.Velocity) - eye, out var lead)) { lead = h.Clamp(lead, 0.98f); Symbology.GunPipper(At(lead)); if (inside) h.Seg(c, lead); }
+                    if (h.Project(GunFire.LeadPoint(w.transform.position, v, t.Position, t.Velocity) - eye, out var lead)) { lead = h.Clamp(lead, 0.98f); Symbology.GunPipper(At(lead)); if (inside) h.Seg(c, lead); }
                 }
+            }
+            else if (air && w.Spot.HasValue)
+            {
+                if (!On(h, eye, w.Spot.Value, out var s)) Arrow(h, eye, w.Spot.Value); else if (outside) Symbology.Spot(At(s), w.Locked);
             }
             if (air && w.Selected == Weapon.Bomb && w.ImpactPoint.HasValue) Pipper(h, eye, w.ImpactPoint.Value, w.InRange);
             if (HasRangeBar(w)) Symbology.RangeBar(At(h.LastBoresight), w);
-            if (HasSeeker(w)) Symbology.Seeker(At(h.LastBoresight), w.LockProgress);
+            if (HasSeeker(w)) Symbology.Seeker(At(h.LastBoresight + new Vector2(0f, h.seekerDrop)), w.LockProgress);
             if (Waypoint.HasValue)
             {
                 if (On(h, eye, Waypoint.Value, out var wp)) { if (outside) Symbology.Waypoint(At(wp)); }
@@ -58,10 +62,10 @@ namespace AeroSimVR.Avionics
         }
 
         /// <summary>Launch zone and seeker circle belong to guided weapons with a target or a seeker of their own.</summary>
-        public static bool HasRangeBar(WeaponSystem w) => w.Ready && w.Target != null && w.Selected is not (Weapon.Gun or Weapon.Bomb) && w.Zone.Max > 0f;
-        public static bool HasSeeker(WeaponSystem w) => w.Ready && w.Selected is not (Weapon.Gun or Weapon.Bomb or Weapon.GuidedBomb or Weapon.SmallBomb);
+        public static bool HasRangeBar(WeaponSystem w) => w.Ready && w.HasAim && w.Selected is not (Weapon.Gun or Weapon.Bomb) && w.Zone.Max > 0f;
+        public static bool HasSeeker(WeaponSystem w) => w.Ready && w.Selected is Weapon.HeatSeeker or Weapon.Radar;
 
-        static bool On(HudRenderer h, Vector3 eye, Vector3 world, out Vector2 p) => h.Project(eye, world - eye, out p) && (h.Clamp(p, 0.95f) - p).sqrMagnitude < 1e-8f;
+        static bool On(HudRenderer h, Vector3 eye, Vector3 world, out Vector2 p) => h.Project(world - eye, out p) && (h.Clamp(p, 0.95f) - p).sqrMagnitude < 1e-8f;
 
         string Warning = "";
 
@@ -88,6 +92,7 @@ namespace AeroSimVR.Avionics
                 float km = Vector3.Distance(t.Position, w.transform.position) / 1000f;
                 cue = (t.displayName.Length > 8 ? t.displayName.Substring(0, 8).TrimEnd() : t.displayName) + " " + km.ToString("0.0") + "  " + w.Call;
             }
+            else if (air && w.Spot.HasValue) cue = "GROUND " + (w.TargetRange / 1000f).ToString("0.0") + "  " + w.Call;
             else if (Waypoint.HasValue) cue = WaypointLabel + " " + (Vector3.Distance(Waypoint.Value, w.transform.position) / 1000f).ToString("0.0");
             if (w.ArmReminder) cue = "MASTER ARM SAFE";
             Status = status; Cue = cue;
@@ -96,7 +101,7 @@ namespace AeroSimVR.Avionics
         /// <summary>Bomb fall line down to the point of impact; a ring around it closes when that point lies on the target.</summary>
         static void Pipper(HudRenderer h, Vector3 eye, Vector3 at, bool onTarget)
         {
-            if (!h.Project(eye, at - eye, out var p)) return;
+            if (!h.Project(at - eye, out var p)) return;
             Vector2 c = h.Clamp(p, 0.92f); float k = h.symbolScale; bool seen = (c - p).sqrMagnitude < 1e-8f;
             h.Seg(h.LastBoresight, c + (h.LastBoresight - c).normalized * 0.0045f * k);
             if (seen) { h.Circle(c, 0.0045f * k, 14); h.Circle(c, 0.0007f * k, 4); } else h.Seg(c - new Vector2(0.004f * k, 0f), c + new Vector2(0.004f * k, 0f));

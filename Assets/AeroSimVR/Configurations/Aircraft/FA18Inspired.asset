@@ -21,8 +21,7 @@ MonoBehaviour:
     the nose, raked intakes under the LEX, nozzles inside the stabilator tips. Uses
     the existing paint atlas (2K ASTC on Quest); hinge pivots on ailerons, flaps,
     stabilators, rudders and canopy driven by ControlSurfaceRig. Model origin is
-    the fuselage datum; wheels touch down 1.75 m below it. The earlier Assets/fa18.fbx
-    and FA18_VisualReview prefab are kept but no longer referenced.'
+    the fuselage datum; wheels touch down 2.10 m below it.'
   designConfirmed: 1
   visualPrefab: {fileID: 1234536218553859771, guid: 8d31c77feef709f488d136a278accb29, type: 3}
   engineCount: 2

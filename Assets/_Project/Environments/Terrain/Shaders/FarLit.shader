@@ -180,6 +180,7 @@ Shader "Flight Sim/Far Lit"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Assets/AeroSimVR/Shaders/AeroFog.hlsl"
+            #include "Assets/AeroSimVR/Shaders/AeroLampsLit.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
             ENDHLSL
         }

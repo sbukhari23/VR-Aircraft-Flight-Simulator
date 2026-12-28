@@ -110,6 +110,7 @@ Shader "Flight Sim/Far Land"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/Terrain/TerrainLitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Assets/AeroSimVR/Shaders/AeroFog.hlsl"
+            #include "Assets/AeroSimVR/Shaders/AeroLampsLit.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/Terrain/TerrainLitPasses.hlsl"
             ENDHLSL
         }
