@@ -1,7 +1,6 @@
 using System.Linq;
 using AeroSimVR.Config;
 using AeroSimVR.Core;
-using AeroSimVR.XR;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.Build;

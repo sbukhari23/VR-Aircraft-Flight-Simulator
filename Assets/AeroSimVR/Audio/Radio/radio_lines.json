@@ -1,0 +1,114 @@
+{
+ "lines": [
+  {
+   "id": "tower_start",
+   "speaker": "TOWER",
+   "text": "Kestrel One, Northfield Tower. Start up when ready. Wind two one zero, six knots."
+  },
+  {
+   "id": "tower_takeoff",
+   "speaker": "TOWER",
+   "text": "Kestrel One, cleared for take-off. Good hunting."
+  },
+  {
+   "id": "tower_free",
+   "speaker": "TOWER",
+   "text": "Kestrel One, cleared for take-off. The airspace is yours. Enjoy the flight."
+  },
+  {
+   "id": "wing_airborne",
+   "speaker": "KESTREL 2",
+   "text": "Two is overhead, joining on your wing."
+  },
+  {
+   "id": "wing_inposition",
+   "speaker": "KESTREL 2",
+   "text": "Two is in position."
+  },
+  {
+   "id": "lh_canyon",
+   "speaker": "LIGHTHOUSE",
+   "text": "Kestrel, Lighthouse. Enemy radar covers the mountains. Stay low in the canyon and they will not see you."
+  },
+  {
+   "id": "lh_canyon_in",
+   "speaker": "LIGHTHOUSE",
+   "text": "Follow the river north to the lake. Keep it low."
+  },
+  {
+   "id": "lh_detected",
+   "speaker": "LIGHTHOUSE",
+   "text": "Kestrel, their radar has you. Get lower."
+  },
+  {
+   "id": "wing_missile",
+   "speaker": "KESTREL 2",
+   "text": "Missile launch! Break! Flares, flares!"
+  },
+  {
+   "id": "lh_target",
+   "speaker": "LIGHTHOUSE",
+   "text": "The lake is just ahead. Weapons free. Destroy the radar and the launchers."
+  },
+  {
+   "id": "wing_hit_target",
+   "speaker": "KESTREL 2",
+   "text": "Good hit! Target destroyed."
+  },
+  {
+   "id": "lh_targets_done",
+   "speaker": "LIGHTHOUSE",
+   "text": "All targets destroyed. Outstanding work, Kestrel."
+  },
+  {
+   "id": "lh_bandits",
+   "speaker": "LIGHTHOUSE",
+   "text": "Kestrel, Lighthouse. Bandits inbound from the north, closing fast. Engage."
+  },
+  {
+   "id": "wing_engage",
+   "speaker": "KESTREL 2",
+   "text": "Two is engaging."
+  },
+  {
+   "id": "wing_splash",
+   "speaker": "KESTREL 2",
+   "text": "Splash one!"
+  },
+  {
+   "id": "lh_clear",
+   "speaker": "LIGHTHOUSE",
+   "text": "Picture is clear. Kestrel, return to base."
+  },
+  {
+   "id": "lh_cap",
+   "speaker": "LIGHTHOUSE",
+   "text": "Kestrel, Lighthouse. Hold over the island. Enemy fighters expected from the north."
+  },
+  {
+   "id": "lh_wave",
+   "speaker": "LIGHTHOUSE",
+   "text": "New group, north. Engage."
+  },
+  {
+   "id": "lh_storm",
+   "speaker": "LIGHTHOUSE",
+   "text": "Be advised, storm over the mountains. Expect turbulence and lightning."
+  },
+  {
+   "id": "wing_player_hit",
+   "speaker": "KESTREL 2",
+   "text": "Lead, you are hit! Check your jet."
+  },
+  {
+   "id": "tower_land",
+   "speaker": "TOWER",
+   "text": "Kestrel One, welcome back. The runway is yours, cleared to land."
+  },
+  {
+   "id": "tower_landed",
+   "speaker": "TOWER",
+   "text": "Welcome home, Kestrel. That was a fine piece of flying."
+  }
+ ]
+}

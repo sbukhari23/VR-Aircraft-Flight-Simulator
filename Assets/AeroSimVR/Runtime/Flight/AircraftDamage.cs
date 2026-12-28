@@ -1,3 +1,4 @@
+using AeroSimVR.Combat;
 using UnityEngine;
 
 namespace AeroSimVR.Flight
@@ -42,8 +43,8 @@ namespace AeroSimVR.Flight
         [Tooltip("Sink rate at touchdown (m/s) that breaks the airframe. Between maxTouchdownSinkSpeed and this the gear collapses " +
                  "and the jet slides on its belly.")]
         [Min(0)] public float crashSinkSpeed = 9.5f;
-        [Tooltip("Ground speed (m/s) on the wheels above which the tyres heat up. They burst after some seconds there (about 8 s at 10 m/s above, 2 s at 40).")]
-        [Min(0)] public float maxWheelSpeed = 130f;
+        [Tooltip("Ground speed (m/s) on the wheels above which the tyres heat up. They burst after some seconds there (about 12 s at 10 m/s above, 3 s at 40).")]
+        [Min(0)] public float maxWheelSpeed = 150f;
         [Tooltip("After a crash the active scene reloads after this many seconds (0 = never).")]
         [Min(0)] public float reloadAfterCrashSeconds = 8f;
 
@@ -158,13 +159,17 @@ namespace AeroSimVR.Flight
             {
                 if (burstTyres[i] || maxWheelSpeed <= 0f) continue;
                 if (over <= 0f) { tyreHeat[i] = Mathf.Max(0f, tyreHeat[i] - dt * 0.05f); continue; }
-                float load = 1f + Mathf.Clamp(bank * (i == 2 ? 1f : -1f) * 0.12f, -0.5f, 0.5f);
-                tyreHeat[i] += over / 80f * load * dt;
+                tyreHeat[i] += over / 120f * Load(i, bank) * dt;
                 if (tyreHeat[i] >= 1f) BurstTyre(i, $"{speed:0} m/s");
             }
         }
 
+        /// <summary>Share of the weight on one side: even as long as the jet rolls about level.</summary>
+        static float Load(int i, float bank) => 1f + Mathf.Clamp((Mathf.Abs(bank) - 3f) * 0.12f, 0f, 0.5f) * (bank > 0f == (i == 2) ? 1f : -1f);
+
         void BurstTyre(int i, string why) { if (burstTyres[i]) return; burstTyres[i] = true; tyreHeat[i] = 1f; Report($"{(i == 1 ? "L" : "R")} tyres burst at {why}"); }
+
+        float airborneFor = 10f;      // seconds since the wheels left the ground; a jet that starts in the air has flown
 
         /// <summary>Judges a touchdown: too high a sink rate collapses the gear, far too fast bursts the tyres at once
         /// (public for tests). sinkBefore is the vertical speed in the step before the wheels touched.</summary>
@@ -187,11 +192,14 @@ namespace AeroSimVR.Flight
                 else WoundGear(Mathf.InverseLerp(maxTouchdownSinkSpeed * 0.7f, maxTouchdownSinkSpeed, sink) * 0.6f);
             }
             // wheels that stand still and meet the runway at this speed do not live long enough to heat up
-            if (onGround && !wasOnGround && maxWheelSpeed > 0f && speed > maxWheelSpeed * 1.15f)
+            // (only after a flight: a jet that skips on its take-off run has wheels that turn already. That used to burst one tyre
+            // at once, and always the right one in a level jet, 2026-12-28)
+            if (onGround && !wasOnGround && maxWheelSpeed > 0f && speed > maxWheelSpeed * 1.1f && airborneFor > 5f)
             {
-                int low = Flight != null && Flight.State.rollDegrees < 0f ? 1 : 2;
-                BurstTyre(low, $"{speed:0} m/s"); if (speed > maxWheelSpeed * 1.35f) BurstTyre(3 - low, $"{speed:0} m/s");
+                float bank = Flight != null ? Flight.State.rollDegrees : 0f;
+                for (int i = 1; i <= 2; i++) if (speed * Load(i, bank) > maxWheelSpeed * 1.15f) BurstTyre(i, $"{speed:0} m/s");
             }
+            airborneFor = onGround ? 0f : airborneFor + Time.fixedDeltaTime;
             wasOnGround = onGround;
         }
 
@@ -210,8 +218,8 @@ namespace AeroSimVR.Flight
             var rb = leg.gameObject.AddComponent<Rigidbody>(); rb.mass = 250f; rb.linearVelocity = body.GetPointVelocity(at) * 0.8f + Vector3.up * 3f; rb.angularVelocity = transform.right * -6f;
             var box = leg.gameObject.AddComponent<BoxCollider>();
             foreach (var c in GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(box, c);
-            CrashEffects.Sparks(at, body.linearVelocity * 0.6f, 24);
-            CrashEffects.Smoke(at, body.linearVelocity * 0.3f, 4f, 3f, new Color(0.4f, 0.38f, 0.35f, 0.7f));
+            CombatEffects.Sparks(at, body.linearVelocity * 0.6f, 24);
+            CombatEffects.Smoke(at, body.linearVelocity * 0.3f, 4f, 3f, new Color(0.4f, 0.38f, 0.35f, 0.7f));
             Destroy(leg.gameObject, 30f);
         }
 
@@ -222,7 +230,7 @@ namespace AeroSimVR.Flight
             Report("GEAR OVERLOADED");
         }
 
-        bool scraping; float scrapeTimer, stillTimer, wreckTimer; int blasts;
+        float scrapeTimer, stillTimer, wreckTimer; int blasts;
 
         /// <summary>Burst tyres drag their side; a jet that has slid to a stop on its belly is out of the sortie.</summary>
         void GroundDamage(FlightModel f, AircraftState s, float dt)
@@ -234,7 +242,7 @@ namespace AeroSimVR.Flight
                 {
                     Vector3 at = f.mainWheels[i - 1].transform.position + Vector3.down * 0.5f;
                     f.Body.AddForceAtPosition(-Vector3.ProjectOnPlane(v, Vector3.up).normalized * f.Body.mass * 0.9f, at);
-                    if (Application.isPlaying && s.airspeed > 15f) CrashEffects.Sparks(at, v * 0.5f, 1);
+                    if (Application.isPlaying && s.airspeed > 15f) CombatEffects.Sparks(at, v * 0.5f, 1);
                 }
             var sys = f.GetComponent<AircraftSystems>();
             bool legGone = sys != null && (sys.LegFailed(0) || sys.LegFailed(1) || sys.LegFailed(2));
@@ -250,7 +258,7 @@ namespace AeroSimVR.Flight
             if (Crashed || Flight == null || Flight.Body == null || c.contactCount == 0) return;
             Vector3 v = Flight.Body.linearVelocity;
             if (v.sqrMagnitude < 100f) return;
-            CrashEffects.Sparks(c.GetContact(0).point, v * 0.55f, 2);
+            CombatEffects.Sparks(c.GetContact(0).point, v * 0.55f, 2);
             // a wing or fin dragged along the ground is ground away
             for (int i = 0; i < c.contactCount; i++)
             {
@@ -276,9 +284,9 @@ namespace AeroSimVR.Flight
             if (!Application.isPlaying || f.Body == null) return;
             wreckTimer += dt;
             Vector3 p = f.Body.worldCenterOfMass, v = f.Body.linearVelocity;
-            if (blasts < 3 && wreckTimer > 0.5f + blasts * 1.1f) { blasts++; CrashEffects.Explosion(p + Random.insideUnitSphere * 5f, 16f - blasts * 3f, v * 0.5f); }
-            if (Random.value < dt * 25f) CrashEffects.Glow(p + Random.insideUnitSphere * 3f, v + Vector3.up * 2f, 4f, 0.5f, new Color(1f, 0.5f, 0.18f, 1f));
-            if (Random.value < dt * 10f) CrashEffects.Smoke(p, v * 0.5f + Vector3.up * 7f, 7f, 9f, new Color(0.06f, 0.06f, 0.06f, 0.85f));
+            if (blasts < 3 && wreckTimer > 0.5f + blasts * 1.1f) { blasts++; CombatEffects.Explosion(p + Random.insideUnitSphere * 5f, 16f - blasts * 3f, v * 0.5f); }
+            if (Random.value < dt * 25f) CombatEffects.Glow(p + Random.insideUnitSphere * 3f, v + Vector3.up * 2f, 4f, 0.5f, new Color(1f, 0.5f, 0.18f, 1f));
+            if (Random.value < dt * 10f) CombatEffects.Smoke(p, v * 0.5f + Vector3.up * 7f, 7f, 9f, new Color(0.06f, 0.06f, 0.06f, 0.85f));
         }
 
         /// <summary>One damage step from the current load factor and dynamic pressure (public for tests).</summary>
@@ -327,14 +335,15 @@ namespace AeroSimVR.Flight
             }
         }
 
-        /// <summary>Freezes one control surface where it is. False if it has no hinge or is stuck or gone already.</summary>
-        public bool Jam(BreakablePart p)
+        /// <summary>Freezes one control surface where it is, or lets it run away to a share of its travel first (runaway > 0).
+        /// False if it has no hinge or is stuck or gone already.</summary>
+        public bool Jam(BreakablePart p, float runaway = 0f)
         {
             var rig = Flight != null ? Flight.rig : null;
             if (rig == null || p == null || !p.IsControlSurface || p.Separated || p.Jammed) return false;
             int i = rig.IndexOf(p.controlLabel);
             if (i < 0) return false;
-            float a = rig.CurrentAngleDegrees(i);
+            float a = runaway > 0f ? rig.surfaces[i].maxDegrees * runaway : rig.CurrentAngleDegrees(i);
             rig.surfaces[i].minDegrees = rig.surfaces[i].maxDegrees = a;
             p.Jammed = true;
             LastEvent = $"JAM {p.name} at {a:0}°";
@@ -422,8 +431,8 @@ namespace AeroSimVR.Flight
             if (Application.isPlaying)
             {
                 Vector3 v0 = body != null ? body.linearVelocity : Vector3.zero;
-                CrashEffects.Sparks(centre, v0 * 0.9f, 18);
-                CrashEffects.Smoke(centre, v0 * 0.7f, 4f, 2.5f, new Color(0.3f, 0.3f, 0.3f, 0.6f));
+                CombatEffects.Sparks(centre, v0 * 0.9f, 18);
+                CombatEffects.Smoke(centre, v0 * 0.7f, 4f, 2.5f, new Color(0.3f, 0.3f, 0.3f, 0.6f));
             }
             LastEvent = $"BREAK {p.name} ({reason})";
             if (Application.isPlaying) Debug.Log($"[AeroSim] Damage {LastEvent} V={(f != null ? f.State.airspeed : 0f):0} alt={(f != null ? f.State.altitude : 0f):0}");
@@ -441,7 +450,7 @@ namespace AeroSimVR.Flight
             if (Application.isPlaying && f != null && f.Body != null)
             {
                 float fuel = f.config != null && f.config.fuelKg > 0f ? f.FuelKg / f.config.fuelKg : 0.7f;
-                CrashEffects.Explosion(f.Body.worldCenterOfMass, Mathf.Lerp(14f, 38f, fuel), f.Body.linearVelocity * 0.4f);
+                CombatEffects.Explosion(f.Body.worldCenterOfMass, Mathf.Lerp(14f, 38f, fuel), f.Body.linearVelocity * 0.4f);
                 f.Body.angularVelocity += Random.insideUnitSphere * 2.5f;
             }
             LastEvent = "CRASH " + reason;

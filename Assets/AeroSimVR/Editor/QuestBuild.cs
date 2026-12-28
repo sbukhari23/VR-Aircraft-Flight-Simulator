@@ -74,61 +74,61 @@ namespace AeroSimVR.Editor
                 throw new BuildFailedException("Android Build Support is required.");
         }
 
-        /// <summary>The flight test scenes of both jets, the proof scene and the airport scenes.</summary>
-        public static readonly string[] FlightTestScenes = new[]
+        /// <summary>Every scene the app can open: main menu, flight selection, missions, cockpit, airport and terrain. The flight test and device
+        /// proof scenes stay in the project for the tests, no menu leads to them.</summary>
+        public static readonly string[] AppScenes = new[]
         {
-            FA18InspiredImport.FlightTestScene, FA18InspiredImport.RaptorFlightTestScene, ProjectSetup.ProofScene,
+            "Assets/_Project/Scenes/MainMenu.unity", "Assets/_Project/Scenes/SelectionMenu.unity",       // the app opens in the main menu
+            SortieWorldBuilder.ScenePath,
             "Assets/_Project/Scenes/Cockpit.unity", "Assets/_Project/Scenes/Airport.unity", "Assets/_Project/Scenes/Terrain.unity",      // the team's airport and terrain
         }.Where(File.Exists).ToArray();
         public const string FlightTestApk = "Builds/Quest3/AeroSimVR-FlightTest-Development.apk";
 
-        /// <summary>Development APK that launches straight into the FA18-inspired flight test scene.</summary>
-        [MenuItem("AeroSim VR/Build/Build Flight Test APK (Quest)")]
-        public static void BuildFlightTestDevelopment()
+        /// <summary>Development APK (debugger and profiler attach, about three times the code size).</summary>
+        [MenuItem("AeroSim VR/Build/Build Development APK (Quest)")]
+        public static void BuildFlightTestDevelopment() => Build(FlightTestApk, BuildOptions.Development | BuildOptions.AllowDebugging);
+
+        public const string SecondApk = "Builds/Quest3/AeroSimVR-Menus.apk", SecondId = "com.aerosimvr.simulator.menus", SecondName = "AeroSim VR Menus";
+
+        /// <summary>The app to fly with: a small release build. It is the same game as an app of its own, so it installs next to the one already on the headset (own name, settings and saves).</summary>
+        [MenuItem("AeroSim VR/Build/Build Release APK (Quest)")]
+        public static void BuildSecondApp()
+        {
+            string id = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android), name = PlayerSettings.productName;
+            try
+            {
+                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, SecondId); PlayerSettings.productName = SecondName;
+                Build(SecondApk, BuildOptions.CompressWithLz4HC);
+            }
+            finally { PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, id); PlayerSettings.productName = name; AssetDatabase.SaveAssets(); }
+        }
+
+        static void Build(string apk, BuildOptions options)
         {
             ValidateSetup();
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
                 throw new BuildFailedException("Use AeroSim VR > Build > Switch to Android first.");
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(FlightTestApk)));
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(apk)));
             EditorUserBuildSettings.buildAppBundle = false;
             EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC;
+            // Gradle updates its last package in place and leaves holes in it (84 MB of 300 on 2026-12-28): always pack a new one.
+            foreach (var old in Directory.Exists(GradleOutput) ? Directory.GetFiles(GradleOutput, "*.apk", SearchOption.AllDirectories) : new string[0]) File.Delete(old);
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
-                scenes = FlightTestScenes, target = BuildTarget.Android, locationPathName = FlightTestApk,
-                options = BuildOptions.Development | BuildOptions.AllowDebugging
+                scenes = AppScenes, target = BuildTarget.Android, locationPathName = apk, options = options
             });
             File.WriteAllText("Documentation/Validation/LastBuild.txt",
-                $"Scenes: {string.Join(", ", FlightTestScenes)}\nResult: {report.summary.result}\nOutput: {report.summary.outputPath}\n" +
+                $"Scenes: {string.Join(", ", AppScenes)}\nResult: {report.summary.result}\nOutput: {report.summary.outputPath}\n" +
                 $"Size bytes: {report.summary.totalSize}\nErrors: {report.summary.totalErrors}\n" +
-                $"Warnings: {report.summary.totalWarnings}\nDuration: {report.summary.totalTime}\n");
+                $"Warnings: {report.summary.totalWarnings}\nDuration: {report.summary.totalTime}\n\n" + Largest(report));
             if (report.summary.result != BuildResult.Succeeded)
-                throw new BuildFailedException("Flight test build failed. See Editor Console and LastBuild.txt.");
+                throw new BuildFailedException("App build failed. See Editor Console and LastBuild.txt.");
         }
 
-        [MenuItem("AeroSim VR/Build/Build Quest Development APK")]
-        public static void BuildDevelopment()
-        {
-            ValidateSetup();
-            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
-                throw new BuildFailedException("Use AeroSim VR > Build > Switch to Android first, then build after import completes.");
-            string output = Environment.GetEnvironmentVariable("AEROSIM_APK_PATH");
-            if (string.IsNullOrWhiteSpace(output)) output = "Builds/Quest3/AeroSimVR-Development.apk";
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output)));
-            EditorUserBuildSettings.buildAppBundle = false;
-            EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC;
-            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
-                scenes = new[] { ProjectSetup.ProofScene },
-                target = BuildTarget.Android,
-                locationPathName = output,
-                options = BuildOptions.Development | BuildOptions.AllowDebugging
-            });
-            Directory.CreateDirectory("Documentation/Validation");
-            File.WriteAllText("Documentation/Validation/LastBuild.txt",
-                $"Result: {report.summary.result}\nOutput: {report.summary.outputPath}\n" +
-                $"Size bytes: {report.summary.totalSize}\nErrors: {report.summary.totalErrors}\n" +
-                $"Warnings: {report.summary.totalWarnings}\nDuration: {report.summary.totalTime}\n");
-            if (report.summary.result != BuildResult.Succeeded)
-                throw new BuildFailedException("Quest development build failed. See Editor Console and LastBuild.txt.");
-            Debug.Log("[AeroSim] Development APK built: " + report.summary.outputPath);
-        }
+        const string GradleOutput = "Library/Bee/Android/Prj/IL2CPP/Gradle/launcher/build/outputs/apk";
+
+        /// <summary>The biggest assets in the build (before compression), to see what is worth making smaller.</summary>
+        static string Largest(BuildReport report) => "Largest assets (MB, uncompressed)\n" + string.Join("\n", report.packedAssets.SelectMany(p => p.contents)
+            .GroupBy(c => c.sourceAssetPath).Select(g => (path: g.Key, size: g.Sum(c => (double)c.packedSize))).OrderByDescending(a => a.size).Take(60)
+            .Select(a => (a.size / 1048576d).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "  " + (a.path.Length > 0 ? a.path : "(built in)")));
     }
 }

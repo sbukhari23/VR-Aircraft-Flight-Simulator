@@ -26,7 +26,7 @@ namespace AeroSimVR.XR
         public Vector2 zoomLimits = new(12f, 90f);
 
         Transform rig, head, seat; Camera main; AudioListener mainEars, ears;
-        float orbit, lift, zoom = 1f, heading; Vector3 passDirection; float passStart; bool cut;
+        float orbit, lift, zoom = 1f, heading; float passStart; bool cut;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Active = false;
@@ -116,7 +116,7 @@ namespace AeroSimVR.XR
 
         static Vector3 AboveGround(Vector3 p)
         {
-            if (GroundMap.TryHeight(p.x, p.z, out float ground)) p.y = Mathf.Max(p.y, ground + 2f);
+            p.y = Mathf.Max(p.y, WorldTerrain.HeightAt(p) + 2f);
             if (Physics.Raycast(p + Vector3.up * 40f, Vector3.down, out var hit, 41.5f, ~0, QueryTriggerInteraction.Ignore) && hit.rigidbody == null && hit.distance > 5f) p.y = Mathf.Max(p.y, hit.point.y + 1.5f);
             return p;
         }

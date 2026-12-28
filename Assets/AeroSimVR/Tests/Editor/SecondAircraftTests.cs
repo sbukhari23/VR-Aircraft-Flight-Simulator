@@ -1,4 +1,5 @@
 using System.Linq;
+using AeroSimVR.Combat;
 using AeroSimVR.Flight;
 using AeroSimVR.XR;
 using NUnit.Framework;
@@ -8,7 +9,7 @@ using UnityEngine;
 
 namespace AeroSimVR.Tests
 {
-    /// <summary>The F-22A: asset budget and completeness, handling, thrust vectoring, bay doors.</summary>
+    /// <summary>The F-22A: asset budget and completeness, handling, thrust vectoring, weapon bay.</summary>
     public class SecondAircraftTests
     {
         const string PrefabPath = "Assets/AeroSimVR/Prefabs/Aircraft/F22Inspired.prefab";
@@ -36,8 +37,8 @@ namespace AeroSimVR.Tests
             Assert.That(tris, Is.LessThan(40000));      // 40,000 per aircraft since 2026-12-24 (was 25,000)
             Assert.That(p.GetComponentsInChildren<Component>(true).Count(c => c == null), Is.Zero, "missing scripts");
             Assert.That(p.GetComponentsInChildren<Renderer>(true).Where(r => r is MeshRenderer).SelectMany(r => r.sharedMaterials).Count(m => m == null), Is.Zero, "missing materials");
-            Assert.That(p.GetComponentsInChildren<BreakablePart>(true).Length, Is.EqualTo(44), "38 as on the first jet plus six bay doors");
-            Assert.That(p.GetComponent<BayDoorAnimator>().doors.Length, Is.EqualTo(6), "four main-bay doors, two side-bay doors");
+            Assert.That(p.GetComponentsInChildren<BreakablePart>(true).Length, Is.EqualTo(44), "38 as on the first jet plus six weapon-bay doors");
+            Assert.That(p.GetComponent<WeaponBayAnimator>().doors.Length, Is.EqualTo(6), "four main-bay doors, two side-bay doors");
             Assert.That(p.GetComponentsInChildren<AeroSimVR.Avionics.GlassDisplay>(true).Length, Is.EqualTo(7), "six displays and the data readout"); Assert.That(p.GetComponentsInChildren<AeroSimVR.Avionics.GaugeNeedle>(true), Is.Empty);
             Assert.That(p.GetComponent<FlightModel>().nozzleVisuals.Length, Is.EqualTo(2));
             Assert.That(p.GetComponent<AeroSimVR.Audio.AircraftAudio>().engineIdleLoop, Is.Not.Null);
@@ -127,8 +128,9 @@ namespace AeroSimVR.Tests
             Spawn(3000, 220); Run(1f); var pages = jet.GetComponentsInChildren<AeroSimVR.Avionics.GlassDisplay>(true);
             foreach (var g in pages) { g.Redraw(); Assert.That(g.VertexCount, Is.GreaterThan(3), g.name + " draws"); Assert.That(g.LastText.Trim(), Is.Not.Empty, g.name + " has text"); }
             var c = pages.Single(g => g.name == "SMFD_C_Display"); c.Touch(); c.Redraw(); StringAssert.Contains("NO DAMAGE", c.LastText);
-            var l = pages.Single(g => g.name == "SMFD_L_Display"); StringAssert.Contains("ENGINES", l.LastText);
-            var r = pages.Single(g => g.name == "SMFD_R_Display"); StringAssert.Contains("TERRAIN", r.LastText);
+            var l = pages.Single(g => g.name == "SMFD_L_Display"); StringAssert.Contains("ENGINES", l.LastText); l.Touch(); l.Redraw(); StringAssert.Contains("DEFENCE", l.LastText);
+            var r = pages.Single(g => g.name == "SMFD_R_Display"); StringAssert.Contains("TERRAIN", r.LastText); r.Touch(); r.Redraw(); StringAssert.Contains("STORES", r.LastText);
+            r.body.ForceMeshUpdate(); Assert.That(r.body.fontSize, Is.GreaterThan(r.body.fontSizeMax * 0.8f), "store list readable, not squeezed into a caption box");
             StringAssert.Contains("AOA", pages.Single(g => g.name == "Readout_Display").LastText);
             jet.GetComponent<AircraftInternals>().Wound(jet.GetComponent<AircraftInternals>().components[0], 0.5f, false); c.Redraw(); StringAssert.Contains("ENG 1", c.LastText);
             sys.SetSwitch(SwitchFunction.MfdPower, 0); c.Redraw(); Assert.That(c.VertexCount, Is.Zero, "dark without MFD power");
@@ -154,11 +156,11 @@ namespace AeroSimVR.Tests
         }
 
         [Test]
-        public void BaySwitchOpensTheDoors()
+        public void WeaponBaySwitchOpensTheDoors()
         {
-            Spawn(2000, 200); var bay = jet.GetComponent<BayDoorAnimator>(); var door = bay.doors[0].door; var mf = door.GetComponent<MeshFilter>();
+            Spawn(2000, 200); var w = jet.GetComponent<WeaponSystem>(); w.Initialise(); var bay = jet.GetComponent<WeaponBayAnimator>(); var door = bay.doors[0].door; var mf = door.GetComponent<MeshFilter>();
             float Low() => mf.sharedMesh.vertices.Min(v => jet.transform.InverseTransformPoint(door.TransformPoint(v)).y);
-            float closed = Low(); Assert.That(sys.SetSwitch(SwitchFunction.BayDoors, 1)); for (int i = 0; i < 50; i++) bay.Step(Dt);
+            float closed = Low(); Assert.That(sys.SetSwitch(SwitchFunction.WeaponBay, 1)); w.Step(Dt); for (int i = 0; i < 50; i++) bay.Step(Dt);
             Assert.That(bay.Position, Is.EqualTo(1f)); Assert.That(Low(), Is.LessThan(closed - 0.25f), "doors swing down");
         }
     }

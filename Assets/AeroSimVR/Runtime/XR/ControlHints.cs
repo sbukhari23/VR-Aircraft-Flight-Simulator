@@ -1,3 +1,4 @@
+using AeroSimVR.Combat;
 using AeroSimVR.Flight;
 using TMPro;
 using UnityEngine;
@@ -6,7 +7,7 @@ namespace AeroSimVR.XR
 {
     /// <summary>
     /// Small labels at the pilot's hands (2026-12-24): what the buttons do on the control just grabbed, and the name and
-    /// position of the switch a free hand is about to press. Can be switched off on the pause board.
+    /// position of the switch a free hand is about to press. Can be switched off in the briefing menu.
     /// </summary>
     public sealed class ControlHints : MonoBehaviour
     {
@@ -18,19 +19,19 @@ namespace AeroSimVR.XR
 
         sealed class Side { public Hand hand; public TextMeshPro text; public ControlContext context; public float left; public bool ground; }
         readonly Side[] sides = { new() { hand = Hand.Left }, new() { hand = Hand.Right } };
-        FlightModel flight; AircraftSystems systems;
+        FlightModel flight; AircraftSystems systems; WeaponSystem weapons; Mission.SessionControls session;
 
-        void Start() { flight = GetComponent<FlightModel>(); systems = GetComponent<AircraftSystems>(); }
+        void Start() { flight = GetComponent<FlightModel>(); systems = GetComponent<AircraftSystems>(); weapons = GetComponent<WeaponSystem>(); session = GetComponent<Mission.SessionControls>(); }
 
         void OnDisable() { foreach (var s in sides) if (s.text != null) s.text.gameObject.SetActive(false); }
 
         void LateUpdate()
         {
-            var cam = OutsideView.Active || SessionControls.Paused ? null : Camera.main;
+            var cam = OutsideView.Active || Mission.SessionControls.Paused ? null : Camera.main;
             foreach (var s in sides)
             {
                 var hand = CockpitHand.Get(s.hand);
-                string text = hand != null && cam != null && Shown ? Text(s, hand, Time.deltaTime) : null;
+                string text = hand != null && cam != null ? Shown ? Text(s, hand, Time.deltaTime) : Prompt(s, hand) : null;
                 if (s.text == null) { if (text == null) continue; s.text = Label(s.hand); }
                 if (s.text.gameObject.activeSelf != (text != null)) s.text.gameObject.SetActive(text != null);
                 if (text == null) continue;
@@ -47,19 +48,27 @@ namespace AeroSimVR.XR
             bool ground = flight == null || flight.State.onGround;
             if (s.context != hand.Context || (s.ground != ground && hand.Context == ControlContext.Throttle)) { s.context = hand.Context; s.ground = ground; s.left = listSeconds; }
             s.left -= dt;
-            if (hand.Context != ControlContext.Free) return s.left > 0f ? Describe(hand.Context, s.hand, ground) : null;
+            if (hand.Context != ControlContext.Free) return s.left > 0f ? Describe(hand.Context, s.hand, ground, weapons != null) : null;
             var c = hand.Poking != null ? hand.Poking : hand.PokeTarget;
-            return c != null ? Name(c, systems) : null;
+            return c != null ? Name(c, systems) : Prompt(s, hand);
+        }
+
+        /// <summary>Shown even with the button help off: there is no other sign that the pilot can get out now.</summary>
+        string Prompt(Side s, CockpitHand hand)
+        {
+            if (hand.Context != ControlContext.Free || s.hand != Hand.Right || session == null || !session.OfferClimbOut) return null;
+            s.context = ControlContext.Free;
+            return "HOLD A  climb out\n" + (Mission.ServicePoint.Near(transform.position) ? "weapons, repairs and other jets here" : "weapons and other jets: park at a hangar");
         }
 
         /// <summary>The button list of a held control; the same mapping as <see cref="ContextControls"/>.</summary>
-        public static string Describe(ControlContext context, Hand hand, bool ground)
+        public static string Describe(ControlContext context, Hand hand, bool ground, bool armed)
         {
             string a = hand == Hand.Left ? "X" : "A", b = hand == Hand.Left ? "Y" : "B";
             if (context == ControlContext.Stick)
-                return "TWIST  rudder\nTHUMBSTICK  trim\nCLICK  trim to zero";
+                return (armed ? $"TRIGGER  fire\n{a}  next weapon, hold: A/A - A/G\n{b}  next target\n" : "") + "TWIST  rudder\nTHUMBSTICK  trim\nCLICK  trim to zero";
             if (context != ControlContext.Throttle) return "";
-            return (ground ? $"TRIGGER  wheel brakes\n{a}  nose-wheel steering" : "TRIGGER  speed brake") +
+            return (ground ? $"TRIGGER  wheel brakes\n{a}  nose-wheel steering" : $"TRIGGER  speed brake\n{a}  flares + chaff") +
                    $"\n{b}  flaps\nCLICK  hold speed brake\nTHUMBSTICK  rudder";
         }
 
@@ -71,6 +80,7 @@ namespace AeroSimVR.XR
             {
                 case CockpitGuard: return "SAFETY COVER";
                 case CockpitSessionButton b: return b.action == CockpitSessionButton.Action.Pause ? "PAUSE" : "OUTSIDE CAMERA";
+                case MasterModeKey m: return m.mode == Combat.MasterMode.Air ? "AIR TO AIR" : "AIR TO GROUND";
                 case CockpitRocker r: return r.vertical ? "SEAT  UP / DOWN" : "SEAT  FORWARD / BACK";
                 case CockpitToggleSwitch t: f = t.function; break;
                 case CockpitPushButton p: f = p.function; break;
@@ -84,8 +94,8 @@ namespace AeroSimVR.XR
                 SwitchFunction.Gear => "LANDING GEAR  " + (at == 0 ? "UP" : "DOWN"), SwitchFunction.ParkingBrake => "PARKING BRAKE  " + onOff,
                 SwitchFunction.NoseWheelSteering => "NOSE-WHEEL STEERING  " + onOff, SwitchFunction.HudPower => "HUD  " + onOff, SwitchFunction.MfdPower => "DISPLAYS  " + onOff,
                 SwitchFunction.WingFold => "WING FOLD  " + (at == 0 ? "SPREAD" : "FOLDED"), SwitchFunction.SpeedBrake => "SPEED BRAKE  " + (at == 0 ? "IN" : "OUT"),
-                SwitchFunction.BayDoors => "BAY DOORS  " + (at == 0 ? "SHUT" : "OPEN"), SwitchFunction.ExteriorLights => "OUTSIDE LIGHTS  " + onOff,
-                SwitchFunction.LandingLight => "LANDING LIGHT  " + onOff, SwitchFunction.CockpitLights => "COCKPIT LIGHTS  " + onOff, _ => f.ToString().ToUpperInvariant(),
+                SwitchFunction.WeaponBay => "WEAPON BAY  " + (at == 0 ? "SHUT" : "OPEN"), SwitchFunction.ExteriorLights => "OUTSIDE LIGHTS  " + onOff,
+                SwitchFunction.LandingLight => "LANDING LIGHT  " + onOff, SwitchFunction.CockpitLights => "COCKPIT LIGHTS  " + onOff, SwitchFunction.MasterArm => "MASTER ARM  " + (at == 0 ? "SAFE" : "ARMED"), _ => f.ToString().ToUpperInvariant(),
             };
         }
 

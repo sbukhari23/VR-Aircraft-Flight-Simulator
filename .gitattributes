@@ -37,3 +37,4 @@
 *.apk filter=lfs diff=lfs merge=lfs -text
 *.unitypackage filter=lfs diff=lfs merge=lfs -text
 LightingData.asset filter=lfs diff=lfs merge=lfs -text
+Island_Heights.asset filter=lfs diff=lfs merge=lfs -text

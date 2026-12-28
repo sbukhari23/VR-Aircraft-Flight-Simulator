@@ -32,6 +32,7 @@ Shader "AeroSim/FX"
             #pragma multi_compile_instancing
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "AeroFog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
@@ -52,7 +53,7 @@ Shader "AeroSim/FX"
             V vert (A i)
             {
                 V o; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-                o.p = TransformObjectToHClip(i.p.xyz); o.c = i.c * _Tint; o.near = _NearFade > 0 ? saturate((distance(TransformObjectToWorld(i.p.xyz), GetCameraPositionWS()) - 4) / _NearFade) : 1; o.uv = float3(TRANSFORM_TEX(i.uv, _BaseMap), ComputeFogFactor(o.p.z));
+                o.p = TransformObjectToHClip(i.p.xyz); o.c = i.c * _Tint; o.near = _NearFade > 0 ? saturate((distance(TransformObjectToWorld(i.p.xyz), GetCameraPositionWS()) - 4) / _NearFade) : 1; o.uv = float3(TRANSFORM_TEX(i.uv, _BaseMap), AeroFogFactor(TransformObjectToWorld(i.p.xyz)));
                 return o;
             }
             half4 frag (V i) : SV_Target

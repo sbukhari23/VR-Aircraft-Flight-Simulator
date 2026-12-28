@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Text;
+using AeroSimVR.Combat;
 using AeroSimVR.Flight;
 using AeroSimVR.XR;
 using TMPro;
@@ -10,19 +11,20 @@ namespace AeroSimVR.Avionics
     /// <summary>
     /// One touch display of the glass cockpit (original AeroSim pages, 2026-12-22). Vector drawing in one vertex-coloured
     /// mesh plus one text block, redrawn a few times a second. Touching the top strip changes the page; touching the rest
-    /// does the page's main action (map range) or, on pages without one, changes the page too.
+    /// does the page's main action (map range, next weapon) or, on pages without one, changes the page too.
     /// </summary>
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public sealed class GlassDisplay : CockpitPokeControl
     {
-        public enum Page { Map, Systems, Damage, Standby, Cautions, Engines, Readout, Terrain }
+        public enum Page { Map, Defence, Stores, Systems, Damage, Standby, Cautions, Engines, Readout, Terrain }
 
         public Page page;
         [Tooltip("Page the screen switches to when it is pressed (same as page = the press does something else).")]
         public Page alternate;
         public FlightModel flight;
+        public WeaponSystem weapons;
+        public CombatHud combatHud;
         public AircraftDamage damage;
-        [Tooltip("Optional place to steer to (a runway, for example), shown on the map pages.")] public Transform steerpoint;
         public TMP_Text title, body;
         [Tooltip("Half size of the usable screen, metres.")] public Vector2 halfSize = new(0.09f, 0.09f);
         [Range(1, 30)] public float refreshHz = 8f;
@@ -66,10 +68,11 @@ namespace AeroSimVR.Avionics
             if (hand != null && HasAction && transform.InverseTransformPoint(hand.FingerTip).y < halfSize.y * 0.5f) { Action(); next = 0f; }
             else Touch();
         }
-        bool HasAction => page is Page.Map or Page.Terrain;
+        bool HasAction => page is Page.Map or Page.Terrain || (page == Page.Stores && weapons != null);
         void Action()
         {
-            rangeIndex = (rangeIndex + 1) % Mathf.Max(1, ranges.Length); sampled = false;
+            if (page == Page.Stores) weapons.CycleWeapon();
+            else { rangeIndex = (rangeIndex + 1) % Mathf.Max(1, ranges.Length); sampled = false; }
         }
 
         /// <summary>A touch on the top strip: next page, or the page's action when the display has only one page.</summary>
@@ -99,7 +102,9 @@ namespace AeroSimVR.Avionics
             if (on)
                 switch (page)
                 {
-                    case Page.Map: head = Map(ranges[Mathf.Clamp(rangeIndex, 0, ranges.Length - 1)], 0.5f); break;
+                    case Page.Map: head = Map(ranges[Mathf.Clamp(rangeIndex, 0, ranges.Length - 1)], 0.5f, false); break;
+                    case Page.Defence: head = Map(12000f, 0f, true); break;
+                    case Page.Stores: head = Stores(); break;
                     case Page.Systems: head = Systems(); break;
                     case Page.Damage: head = DamagePage(); break;
                     case Page.Standby: head = Standby(); break;
@@ -111,7 +116,7 @@ namespace AeroSimVR.Avionics
             if (body != null && page != laidOut)
             {
                 laidOut = page;      // lists hang from the top, short captions sit at the bottom
-                if (page is not (Page.Standby or Page.Readout or Page.Cautions)) body.verticalAlignment = page is Page.Systems or Page.Damage ? VerticalAlignmentOptions.Top : VerticalAlignmentOptions.Bottom;
+                if (page is not (Page.Standby or Page.Readout or Page.Cautions)) body.verticalAlignment = page is Page.Stores or Page.Systems or Page.Damage ? VerticalAlignmentOptions.Top : VerticalAlignmentOptions.Bottom;
             }
             Set(title, head, ref lastTitle); Set(body, sb.ToString(), ref lastBody);
             mesh.Clear(); mesh.SetVertices(v); mesh.SetColors(col); mesh.SetTriangles(tri, 0);
@@ -121,32 +126,60 @@ namespace AeroSimVR.Avionics
         static void Set(TMP_Text t, string s, ref string last) { if (s == last) return; last = s; if (t != null) t.text = s; }
 
         // ------------------------------------------------------------------ pages
-        string Map(float range, float offset)
+        string Map(float range, float offset, bool threats)
         {
             Transform ac = flight.transform; float heading = flight.State.headingDegrees;
             Quaternion toMap = Quaternion.Euler(0f, -heading, 0f);
             float h = Mathf.Min(halfSize.x, halfSize.y), scale = h * (1f + offset) * 0.86f / range, w = h * 0.006f, u = h * 0.045f;
             Vector2 own = new(0f, -h * offset);
-            void Mark(Vector3 world, string name)
-            {
-                Vector3 d = toMap * (world - ac.position); Vector2 p = own + new Vector2(d.x, d.z) * scale;
-                p = new Vector2(Mathf.Clamp(p.x, -halfSize.x * .94f, halfSize.x * .94f), Mathf.Clamp(p.y, -halfSize.y * .8f, halfSize.y * .8f));
-                Line(own, p, w, Amber); Circle(p, u * .8f, w * 1.6f, Amber, 4); if (!string.IsNullOrEmpty(name)) Write(name.ToUpperInvariant(), p + new Vector2(0f, u * 1.1f), u * .8f, Amber, .5f);
-            }
+            Vector2 P(Vector3 world) { Vector3 d = toMap * (world - ac.position); return own + new Vector2(d.x, d.z) * scale; }
             for (int ring = 1; ring <= 2; ring++) {
                 Circle(own, range * ring / 2f * scale, w * 1.2f, Ring, 40);
-                Write((range * ring / 2000f).ToString("0"), own + new Vector2(-1f, 1f) * (range * ring / 2f * scale * .7071f) + new Vector2(-u * .5f, u * .3f), u * .8f, Cyan, .5f);
+                if (!threats) Write((range * ring / 2000f).ToString("0"), own + new Vector2(-1f, 1f) * (range * ring / 2f * scale * .7071f) + new Vector2(-u * .5f, u * .3f), u * .8f, Cyan, .5f);
             }
             for (int i = 0; i < 12; i++)
             {
                 float a = (i * 30f - heading) * Mathf.Deg2Rad; Vector2 d = new(Mathf.Sin(a), Mathf.Cos(a));
                 Line(own + d * range * scale * 0.96f, own + d * range * scale * (i == 0 ? 1.06f : 1f), i == 0 ? w * 3f : w * 1.4f, i == 0 ? White : Ring);
-                if (i % 3 == 0) Write("NESW".Substring(i / 3, 1), own + d * range * scale * 1.11f - new Vector2(0f, u * .5f), u, White, .5f);
+                if (!threats && i % 3 == 0) Write("NESW".Substring(i / 3, 1), own + d * range * scale * 1.11f - new Vector2(0f, u * .5f), u, White, .5f);
             }
-            if (steerpoint != null) Mark(steerpoint.position, steerpoint.name);
+            var world = World.WorldTerrain.Current;
+            if (world != null && !threats) for (int i = 0; i + 1 < world.canyonRoute.Length; i++) Line(P(world.canyonRoute[i]), P(world.canyonRoute[i + 1]), w * 2f, River);
+            CombatTarget locked = weapons != null ? weapons.Target : null;
+            int hostiles = 0, friends = 0;
+            foreach (var t in CombatTarget.All)
+            {
+                if (t == null || !t.Alive || t.IsPlayer) continue;
+                bool hostile = t.team == Team.Hostile;
+                if (hostile) hostiles++; else friends++;
+                Vector2 p = P(t.Position);
+                if (threats && hostile && !t.airborne && t.TryGetComponent(out SamSite sam)) Circle(p, sam.range * scale, w * 1.2f, sam.Tracking > 0.15f ? Red : Amber, 36);
+                if (!Inside(p)) continue;
+                Vector3 f3 = toMap * t.transform.forward; Vector2 f = new Vector2(f3.x, f3.z).normalized * u, s = new(-f.y, f.x);
+                if (!t.airborne) { Quad(p - new Vector2(u, u) * .6f, p + new Vector2(u, u) * .6f, hostile ? Red : Cyan); }
+                else if (hostile) { Tri(p + f, p - f * .7f + s * .8f, p - f * .7f - s * .8f, Red); Line(p + f, p + f * 2.4f, w, Red); }   // hostile triangle, friendly circle
+                else { Circle(p, u * .75f, w * 1.6f, Cyan, 12); Line(p + f * .8f, p + f * 2.2f, w, Cyan); }
+                if (t == locked) Circle(p, u * 1.7f, w * 1.6f, White, 20);
+            }
+            foreach (var m in Missile.All)
+                if (m != null && m.Live) { Vector2 p = P(m.transform.position); if (Inside(p)) { Vector3 d = toMap * m.Velocity; Line(p, p - new Vector2(d.x, d.z).normalized * u * 1.6f, w * 2f, threats && m == (weapons != null ? weapons.Incoming : null) ? Red : Amber); } }
+            if (!threats && combatHud != null && combatHud.Waypoint.HasValue)
+            {
+                Vector2 p = P(combatHud.Waypoint.Value);
+                p = new Vector2(Mathf.Clamp(p.x, -halfSize.x * .94f, halfSize.x * .94f), Mathf.Clamp(p.y, -halfSize.y * .8f, halfSize.y * .8f));
+                Line(own, p, w, Amber); Circle(p, u * .8f, w * 1.6f, Amber, 4);
+            }
             Line(own + new Vector2(0, u * 1.3f), own - new Vector2(0, u * 1.1f), w * 2f, White); Line(own + new Vector2(-u, 0), own + new Vector2(u, 0), w * 2f, White); Line(own + new Vector2(-u * .5f, -u), own + new Vector2(u * .5f, -u), w * 2f, White);
-            if (steerpoint != null) sb.Append("STEER ").Append((Vector3.Distance(steerpoint.position, ac.position) / 1000f).ToString("0.0")).Append(" KM");
-            return $"MAP  {range / 1000f:0} KM   HDG {Mathf.RoundToInt(heading) % 360:000}";
+            if (threats)
+            {
+                sb.Append("FLR ").Append(weapons != null ? weapons.flareCount : 0).Append("  CHAFF ").Append(weapons != null ? weapons.chaffCount : 0).Append('\n');
+                if (weapons != null && weapons.Incoming != null) sb.Append("<color=#ff4a38>").Append(weapons.Incoming.RadarGuided ? "RADAR MISSILE " : "HEAT MISSILE ").Append((weapons.IncomingRange / 1000f).ToString("0.0")).Append(weapons.Incoming.RadarGuided ? " KM\nNOTCH + CHAFF</color>" : " KM\nFLARES</color>");
+                else sb.Append(weapons != null && weapons.Tracked ? "<color=#ffb838>SAM TRACKING</color>" : "CLEAR");
+                return "DEFENCE  12 KM";
+            }
+            sb.Append("HOSTILE ").Append(hostiles).Append("  FRIENDLY ").Append(friends);
+            if (combatHud != null && combatHud.Waypoint.HasValue) sb.Append("\nWPT ").Append((Vector3.Distance(combatHud.Waypoint.Value, ac.position) / 1000f).ToString("0")).Append(" KM");
+            return $"SITUATION  {range / 1000f:0} KM   HDG {Mathf.RoundToInt(heading) % 360:000}";
         }
 
         // Plan view of the airframe in metres (x right, y forward): right half, mirrored. Named after the breakable parts.
@@ -217,6 +250,31 @@ namespace AeroSimVR.Avionics
             string list = damage != null ? damage.DamageSummary() : "";
             sb.Append(list.Length > 0 ? "<align=right>" + list + "</align>" : "<align=right>NO DAMAGE</align>");
             return "DAMAGE";
+        }
+
+        static readonly Weapon[] AirList = { Weapon.HeatSeeker, Weapon.Radar, Weapon.Gun }, GroundList = { Weapon.Strike, Weapon.GuidedBomb, Weapon.SmallBomb, Weapon.Bomb, Weapon.Gun };
+        string Stores()
+        {
+            float s = halfSize.y / 11.5f; Vector2 c = new(0f, -halfSize.y * 0.05f);
+            DrawPlan(c, s, _ => new Color(0.05f, 0.09f, 0.08f), new Color(0.07f, 0.12f, 0.11f));
+            if (weapons != null)
+            {
+                void Row(int count, float x0, float y, float dx, float len, bool selected)
+                { for (int i = 0; i < count; i++) { Vector2 p = c + new Vector2(x0 + dx * (i - (count - 1) * .5f), y) * s; Line(p, p + Vector2.up * len * s, s * .13f, selected ? White : Green); Tri(p + new Vector2(-.13f, len) * s, p + new Vector2(.13f, len) * s, p + new Vector2(0, len + .45f) * s, selected ? White : Green); } }
+                bool ground = weapons.Mode == MasterMode.Ground;
+                Row(weapons.radarMissiles, 0f, -1.9f, .42f, 2.6f, weapons.Selected == Weapon.Radar);
+                int left = weapons.strikeMissiles + weapons.guidedBombs + weapons.smallBombs + weapons.bombs; Row(left, 0f, -4.6f, left > 8 ? 3.2f / left : left > 6 ? .4f : .55f, 1.9f, weapons.Selected is Weapon.Strike or Weapon.GuidedBomb or Weapon.SmallBomb or Weapon.Bomb);
+                for (int i = 0; i < weapons.heatSeekers; i++) { Vector2 p = c + new Vector2((i % 2 == 0 ? -1f : 1f) * (1.6f + .5f * (i / 2)), -1.2f) * s; Line(p, p + Vector2.up * 2.2f * s, s * .12f, weapons.Selected == Weapon.HeatSeeker ? White : Green); }
+                sb.Append(weapons.MasterArm ? "<color=#ff4a38>ARMED</color>  " : "SAFE  ").Append(ground ? "A/G\n" : "A/A\n");
+                foreach (var w in ground ? GroundList : AirList)
+                {
+                    bool sel = weapons.Selected == w; if (weapons.Rounds(w) <= 0 && !sel && w != Weapon.Gun) continue;
+                    sb.Append(sel ? "<color=#ffffff>> " : "  ").Append(weapons.Name(w)).Append(' ').Append(weapons.Rounds(w)).Append(sel ? "</color>\n" : "\n");
+                }
+                if (weapons.internalBay) sb.Append(weapons.BayDemand > 0.5f ? "<color=#ffb838>BAY OPEN</color>" : "BAY CLOSED");
+                if (weapons.Target != null) sb.Append("\nTGT ").Append((Vector3.Distance(weapons.Target.Position, flight.transform.position) / 1000f).ToString("0.0")).Append(" KM").Append(weapons.Call.Length > 0 ? "\n<color=#ffffff>" + weapons.Call + "</color>" : "");
+            }
+            return "STORES";
         }
 
         void Bar(Vector2 at, Vector2 size, float value, Color c)
@@ -300,26 +358,25 @@ namespace AeroSimVR.Avionics
         }
         float clock;
 
-        // ---- terrain map: north up, coloured by height and slope, sampled from the Unity terrains in the scene
+        // ---- terrain map: north up, coloured by height and slope, sampled from the baked landscape
         const int Cells = 28;
         readonly Color[] ground = new Color[(Cells + 1) * (Cells + 1)]; Vector3 centre; bool sampled;
         static readonly Color Sea = new(0.05f, 0.20f, 0.50f), Shore = new(0.42f, 0.40f, 0.24f), Low = new(0.10f, 0.33f, 0.12f), High = new(0.36f, 0.29f, 0.17f), Peak = new(0.62f, 0.62f, 0.62f);
 
         string Terrain(float range)
         {
-            Transform ac = flight.transform; bool land = World.GroundMap.Any; float Height(float x, float z) => World.GroundMap.TryHeight(x, z, out float at) ? at : -1f;
+            Transform ac = flight.transform; var world = World.WorldTerrain.Current;
             float h = Mathf.Min(halfSize.x, halfSize.y), scale = h / range, u = h * .05f, w = h * .006f, cell = range * 2f / Cells;
             // the picture is only sampled again after the jet has crossed a cell; in between it slides under the glass
             if (!sampled || Mathf.Abs(ac.position.x - centre.x) > cell || Mathf.Abs(ac.position.z - centre.z) > cell)
             {
-                centre = new Vector3(Mathf.Round(ac.position.x / cell) * cell, 0f, Mathf.Round(ac.position.z / cell) * cell); sampled = land;
+                centre = new Vector3(Mathf.Round(ac.position.x / cell) * cell, 0f, Mathf.Round(ac.position.z / cell) * cell); sampled = world != null;
                 for (int z = 0; z <= Cells; z++)
                     for (int x = 0; x <= Cells; x++)
                     {
-                        float wx = centre.x + (x - Cells / 2) * cell, wz = centre.z + (z - Cells / 2) * cell, y = land ? Height(wx, wz) : 100f;
-                        Color k = y < 1f ? Sea : y < 12f ? Shore : y < 500f ? Color.Lerp(Low, High, y / 500f) : Color.Lerp(High, Peak, (y - 500f) / 900f);
-                        if (!land) k = Color.black;
-                        else if (y >= 1f) k *= Mathf.Clamp(1f + (Height(wx - cell * .4f, wz + cell * .4f) - y) / cell * -2.2f, .55f, 1.5f);   // lit from the north-west
+                        float wx = centre.x + (x - Cells / 2) * cell, wz = centre.z + (z - Cells / 2) * cell, y = world != null ? world.Height(wx, wz) : 100f;
+                        bool water = y < 1f && (world == null || !world.IsDry(wx, wz)); Color k = water ? Sea : y < 1f ? Low : y < 12f ? Shore : y < 500f ? Color.Lerp(Low, High, y / 500f) : Color.Lerp(High, Peak, (y - 500f) / 900f);
+                        if (y >= 1f && world != null) k *= Mathf.Clamp(1f + (world.Height(wx - cell * .4f, wz + cell * .4f) - y) / cell * -2.2f, .55f, 1.5f);   // lit from the north-west
                         k.a = 1f; ground[z * (Cells + 1) + x] = k;
                     }
             }
@@ -330,14 +387,19 @@ namespace AeroSimVR.Avionics
             for (int z = 0; z < Cells; z++)
                 for (int x = 0; x < Cells; x++) { int a = first + z * (Cells + 1) + x, b = a + Cells + 1; tri.Add(a); tri.Add(b); tri.Add(b + 1); tri.Add(a); tri.Add(b + 1); tri.Add(a + 1); }
             Vector2 P(Vector3 p) => new Vector2(p.x - ac.position.x, p.z - ac.position.z) * scale;
-            if (steerpoint != null) { Vector2 p = P(steerpoint.position); Line(Vector2.zero, p, w, Amber); if (Inside(p)) Circle(p, u * .8f, w * 1.6f, Amber, 4); }
+            foreach (var t in CombatTarget.All)
+            {
+                if (t == null || !t.Alive || t.IsPlayer) continue; Vector2 p = P(t.Position); if (!Inside(p)) continue;
+                Color k = t.team == Team.Hostile ? Red : Cyan; if (t.airborne) Tri(p + new Vector2(0, u * .7f), p + new Vector2(u * .6f, -u * .5f), p + new Vector2(-u * .6f, -u * .5f), k); else Quad(p - new Vector2(u, u) * .4f, p + new Vector2(u, u) * .4f, k);
+            }
+            if (combatHud != null && combatHud.Waypoint.HasValue) { Vector2 p = P(combatHud.Waypoint.Value); Line(Vector2.zero, p, w, Amber); if (Inside(p)) Circle(p, u * .8f, w * 1.6f, Amber, 4); }
             Quad(new Vector2(-halfSize.x, halfSize.y * .84f), halfSize, Color.black); Quad(-halfSize, new Vector2(halfSize.x, -halfSize.y * .84f), Color.black);   // title and data strips
             float a0 = flight.State.headingDegrees * Mathf.Deg2Rad; Vector2 f = new(Mathf.Sin(a0), Mathf.Cos(a0)), r = new(f.y, -f.x);
             Tri(f * u * 1.4f, -f * u + r * u * .9f, -f * u - r * u * .9f, White); Line(f * u * 1.4f, f * u * 4f, w, White);
             Write("N", new Vector2(halfSize.x * .88f, halfSize.y * .66f), u * 1.2f, White, .5f); Line(new Vector2(halfSize.x * .88f, halfSize.y * .60f), new Vector2(halfSize.x * .88f, halfSize.y * .44f), w * 1.5f, White);
             float bar = h * .5f; Vector2 s0 = new(halfSize.x * .92f - bar, -halfSize.y * .97f); Line(s0, s0 + new Vector2(bar, 0f), w * 2f, White); Write((range / 2000f).ToString("0") + " KM", s0 + new Vector2(bar * .5f, u * .5f), u, White, .5f);
-            if (!land) Write("NO TERRAIN", new Vector2(0f, -h * .4f), u * 1.4f, Dim, .5f);
-            sb.Append("GROUND ").Append(Mathf.RoundToInt(Mathf.Max(0f, Height(ac.position.x, ac.position.z)) * 3.28084f)).Append(" FT");
+            if (world == null) Write("NO MAP DATA", new Vector2(0f, -h * .4f), u * 1.4f, White, .5f);
+            sb.Append("GROUND ").Append(Mathf.RoundToInt((world != null ? Mathf.Max(0f, world.Height(ac.position.x, ac.position.z)) : 0f) * 3.28084f)).Append(" FT");
             return "TERRAIN MAP";
         }
 

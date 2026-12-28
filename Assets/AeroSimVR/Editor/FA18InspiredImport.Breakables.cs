@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using AeroSimVR.Flight;
 using UnityEditor;
 using UnityEngine;
 
@@ -108,7 +107,7 @@ namespace AeroSimVR.Editor
         /// <summary>Saves a cut mesh; the headset needs no copy in main memory.</summary>
         static Mesh Store(Mesh m, string file)
         {
-            var saved = JetAssets.SaveMesh(m, file); var so = new SerializedObject(saved); so.FindProperty("m_IsReadable").boolValue = false; so.ApplyModifiedPropertiesWithoutUndo();
+            var saved = GameContent.SaveMesh(m, file); var so = new SerializedObject(saved); so.FindProperty("m_IsReadable").boolValue = false; so.ApplyModifiedPropertiesWithoutUndo();
             return saved;
         }
 

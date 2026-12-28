@@ -18,8 +18,8 @@ namespace AeroSimVR.Editor
             {
                 var h = rt.GetComponentsInChildren<Transform>(true).First(t => t.name == host);
                 var g = new GameObject("Detail_" + host); g.transform.SetPositionAndRotation(rt.position, rt.rotation); g.transform.SetParent(h, true);
-                g.AddComponent<MeshFilter>().sharedMesh = JetAssets.SaveMesh(m.Build(name), id + "_Detail_" + name);
-                var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = JetAssets.PropMaterial(); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
+                g.AddComponent<MeshFilter>().sharedMesh = GameContent.SaveMesh(m.Build(name), id + "_Detail_" + name);
+                var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = GameContent.PropMaterial(); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
             }
 
             // Tyre with rounded shoulders around the plain drum of the model, wheel disc with holes and an axle nut on both sides.

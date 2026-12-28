@@ -31,8 +31,6 @@ namespace AeroSimVR.Flight
         /// <summary>Set while a VR stick holds the axis lease; other sources must not overwrite pitch/roll.</summary>
         public CommandSource StickOwner { get; private set; } = CommandSource.None;
         public CommandSource ThrottleOwner { get; private set; } = CommandSource.None;
-        public int EngineStartRequests { get; private set; }
-        public int EngineStopRequests { get; private set; }
 
         public float Throttle { set { throttleLeft = throttleRight = Mathf.Clamp01(value); } get => 0.5f * (throttleLeft + throttleRight); }
 
@@ -52,8 +50,6 @@ namespace AeroSimVR.Flight
         public bool StickFree(CommandSource source) => StickOwner == CommandSource.None || StickOwner == source;
         public bool ThrottleFree(CommandSource source) => ThrottleOwner == CommandSource.None || ThrottleOwner == source;
 
-        public void RequestEngineStart() => EngineStartRequests++;
-        public void RequestEngineStop() => EngineStopRequests++;
     }
 
     /// <summary>Read-only flight data published each fixed step (SI units).</summary>

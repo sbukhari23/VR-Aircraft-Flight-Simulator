@@ -1,4 +1,5 @@
 using System.Linq;
+using AeroSimVR.Combat;
 using AeroSimVR.Flight;
 using AeroSimVR.XR;
 using NUnit.Framework;
@@ -11,7 +12,7 @@ namespace AeroSimVR.Tests
     public sealed class ContextControlsTests
     {
         const float Dt = 0.02f;
-        SimulationMode previous; GameObject jet; FlightModel flight; AircraftCommandBuffer cmd; AircraftSystems systems; ContextControls controls;
+        SimulationMode previous; GameObject jet; FlightModel flight; AircraftCommandBuffer cmd; AircraftSystems systems; WeaponSystem weapons; ContextControls controls;
 
         [SetUp] public void SetUp() { previous = Physics.simulationMode; Physics.simulationMode = SimulationMode.Script; }
         [TearDown] public void TearDown() { if (jet != null) Object.DestroyImmediate(jet); Physics.simulationMode = previous; }
@@ -20,7 +21,8 @@ namespace AeroSimVR.Tests
         {
             jet = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/AeroSimVR/Prefabs/Aircraft/" + name + ".prefab"), new Vector3(0, air ? 3000f : 1.76f, 0), Quaternion.identity);
             systems = jet.GetComponent<AircraftSystems>(); systems.hotStart = true; flight = jet.GetComponent<FlightModel>(); flight.Initialise();
-            cmd = jet.GetComponent<AircraftCommandBuffer>(); controls = jet.GetComponent<ContextControls>();
+            cmd = jet.GetComponent<AircraftCommandBuffer>(); weapons = jet.GetComponent<WeaponSystem>(); weapons.Initialise(); weapons.Self.Initialise(); controls = jet.GetComponent<ContextControls>();
+            systems.SetSwitch(SwitchFunction.MasterArm, 1);
             if (air) flight.Body.linearVelocity = new Vector3(0, 0, 200f);
             else { var ground = GameObject.CreatePrimitive(PrimitiveType.Cube); ground.transform.localScale = new Vector3(200, 1, 200); ground.transform.position = new Vector3(0, -0.5f, 0); ground.transform.SetParent(jet.transform.parent); floor = ground; }
             Physics.SyncTransforms();
@@ -33,11 +35,50 @@ namespace AeroSimVR.Tests
         void Frame(Hand hand, ControlContext context, HandButtons b) { controls.Begin(); controls.Apply(hand, context, b, Dt); controls.Finish(); }
 
         [Test]
-        public void StickClickClearsTheTrimInEitherHand()
+        public void OnlyTheHandOnTheStickCanFire()
+        {
+            Spawn("F22Inspired", true); weapons.Select(Weapon.Gun);
+            foreach (var c in new[] { ControlContext.Free, ControlContext.Throttle })
+            {
+                Frame(Hand.Right, c, default); Frame(Hand.Right, c, new HandButtons { trigger = 1f });
+                Assert.That(weapons.Firing, Is.False, c.ToString());
+            }
+            // the trigger is still down while the hand closes on the stick: nothing happens until it has been let go
+            Frame(Hand.Right, ControlContext.Stick, new HandButtons { trigger = 1f }); Assert.That(weapons.Firing, Is.False, "held over from before the grab");
+            Frame(Hand.Right, ControlContext.Stick, default);
+            Frame(Hand.Right, ControlContext.Stick, new HandButtons { trigger = 1f }); Assert.That(weapons.Firing, Is.True);
+            Frame(Hand.Right, ControlContext.Free, new HandButtons { trigger = 1f }); Assert.That(weapons.Firing, Is.False, "letting go of the stick stops the gun");
+        }
+
+        [Test]
+        public void MasterArmOnSafeKeepsEverythingOnTheJet()
+        {
+            Spawn("FA18Inspired", true); systems.SetSwitch(SwitchFunction.MasterArm, 0); weapons.Select(Weapon.Gun); int rounds = weapons.gunRounds;
+            Frame(Hand.Right, ControlContext.Stick, default); Frame(Hand.Right, ControlContext.Stick, new HandButtons { trigger = 1f }); for (int i = 0; i < 20; i++) weapons.Step(Dt);
+            Assert.That(weapons.gunRounds, Is.EqualTo(rounds)); Assert.That(weapons.Ready, Is.True); Assert.That(weapons.Armed, Is.False);
+            weapons.Select(Weapon.Bomb); weapons.bombs = 2; Assert.That(weapons.FireMissile(), Is.False);
+            systems.SetSwitch(SwitchFunction.MasterArm, 1); Assert.That(weapons.Armed, Is.True); Assert.That(weapons.FireMissile(), Is.True);
+        }
+
+        [Test]
+        public void HoldingTheWeaponButtonChangesTheMode()
+        {
+            Spawn("FA18Inspired", true); Assert.That(weapons.Mode, Is.EqualTo(MasterMode.Air));
+            void Hold(float s) { Frame(Hand.Right, ControlContext.Stick, new HandButtons { primary = true, primaryHeld = true }); for (float t = 0; t < s; t += Dt) Frame(Hand.Right, ControlContext.Stick, new HandButtons { primaryHeld = true }); Frame(Hand.Right, ControlContext.Stick, default); }
+            Frame(Hand.Right, ControlContext.Stick, default); Hold(0.7f); Assert.That(weapons.Mode, Is.EqualTo(MasterMode.Ground)); Assert.That(weapons.Selected, Is.EqualTo(Weapon.Strike));
+            Hold(0.7f); Assert.That(weapons.Mode, Is.EqualTo(MasterMode.Air)); var before = weapons.Selected; Hold(0.1f); Assert.That(weapons.Mode, Is.EqualTo(MasterMode.Air)); Assert.That(weapons.Selected, Is.Not.EqualTo(before));
+            // the two keys beside the arm switch do the same
+            foreach (var k in jet.GetComponentsInChildren<MasterModeKey>()) { k.Press(null); Assert.That(weapons.Mode, Is.EqualTo(k.mode)); k.Release(null); }
+            Assert.That(jet.GetComponentsInChildren<MasterModeKey>().Length, Is.EqualTo(2)); Assert.That(System.Linq.Enumerable.Count(jet.GetComponentsInChildren<CockpitToggleSwitch>(), s => s.function == SwitchFunction.MasterArm), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void StickButtonsChooseWeaponAndClearTrimInEitherHand()
         {
             Spawn("FA18Inspired", true);
             foreach (var hand in new[] { Hand.Right, Hand.Left })
             {
+                var before = weapons.Selected; Frame(hand, ControlContext.Stick, new HandButtons { primary = true }); Assert.That(weapons.Selected, Is.Not.EqualTo(before));
                 cmd.pitchTrim = 0.4f; Frame(hand, ControlContext.Stick, new HandButtons { click = true }); Assert.That(cmd.pitchTrim, Is.Zero);
             }
         }
@@ -60,7 +101,7 @@ namespace AeroSimVR.Tests
             Frame(Hand.Left, ControlContext.Throttle, new HandButtons { trigger = 1f });
             Assert.That(cmd.brake, Is.EqualTo(1f)); Assert.That(cmd.speedBrake, Is.Zero, "not while standing or taxiing");
             int nws = systems.Get(SwitchFunction.NoseWheelSteering); Frame(Hand.Left, ControlContext.Throttle, new HandButtons { primary = true });
-            Assert.That(systems.Get(SwitchFunction.NoseWheelSteering), Is.Not.EqualTo(nws));
+            Assert.That(systems.Get(SwitchFunction.NoseWheelSteering), Is.Not.EqualTo(nws)); Assert.That(weapons.flareCount, Is.EqualTo(60), "no flares on the apron");
         }
 
         [Test]
@@ -69,16 +110,32 @@ namespace AeroSimVR.Tests
             Spawn("FA18Inspired", true); int flaps = systems.Get(SwitchFunction.Flaps); Frame(Hand.Left, ControlContext.Throttle, new HandButtons { secondary = true });
             Assert.That(systems.Get(SwitchFunction.Flaps), Is.Not.EqualTo(flaps)); Object.DestroyImmediate(jet);
             Spawn("F22Inspired", true); flaps = systems.Get(SwitchFunction.Flaps); Frame(Hand.Left, ControlContext.Throttle, new HandButtons { secondary = true });
-            Assert.That(systems.Get(SwitchFunction.Flaps), Is.Not.EqualTo(flaps), "the lever works on both jets"); Assert.That(systems.Get(SwitchFunction.BayDoors), Is.EqualTo(0));
+            Assert.That(systems.Get(SwitchFunction.Flaps), Is.Not.EqualTo(flaps), "the lever works on both jets"); Assert.That(systems.Get(SwitchFunction.WeaponBay), Is.EqualTo(0));
+        }
+
+        [TestCase("FA18Inspired"), TestCase("F22Inspired")]
+        public void AnEmptyHandWorksNothing(string name)
+        {
+            Spawn(name, true); int seen = 0; systems.SwitchChanged += (_, _) => seen++; int flares = weapons.flareCount; float throttle = cmd.Throttle; var target = weapons.Target;
+            foreach (var hand in new[] { Hand.Left, Hand.Right })
+            {
+                foreach (var b in new[] { new HandButtons { primary = true, primaryHeld = true }, new HandButtons { secondary = true }, new HandButtons { click = true }, new HandButtons { trigger = 1f } })
+                    for (int i = 0; i < 40; i++) { Frame(hand, ControlContext.Free, b); Assert.That(cmd.brake, Is.Zero); Assert.That(cmd.speedBrake, Is.Zero); }
+            }
+            Assert.That(seen, Is.Zero, "no switch moved"); Assert.That(weapons.flareCount, Is.EqualTo(flares)); Assert.That(cmd.Throttle, Is.EqualTo(throttle)); Assert.That(weapons.Target, Is.EqualTo(target));
+            // what lost its button can still be reached: canopy and flaps have a control in the cockpit
+            foreach (var f in new[] { SwitchFunction.Canopy, SwitchFunction.Flaps, SwitchFunction.NoseWheelSteering })
+                Assert.That(jet.GetComponentsInChildren<CockpitToggleSwitch>(true).Any(t => t.function == f) || jet.GetComponentsInChildren<CockpitPushButton>(true).Any(t => t.function == f), Is.True, name + " " + f);
         }
 
         [Test]
         public void HintsNameWhatTheButtonsDo()
         {
-            StringAssert.Contains("TWIST", ControlHints.Describe(ControlContext.Stick, Hand.Right, false));
-            StringAssert.Contains("TRIGGER  speed brake", ControlHints.Describe(ControlContext.Throttle, Hand.Left, false));
-            StringAssert.Contains("TRIGGER  wheel brakes", ControlHints.Describe(ControlContext.Throttle, Hand.Left, true));
-            StringAssert.Contains("Y  flaps", ControlHints.Describe(ControlContext.Throttle, Hand.Left, false));
+            StringAssert.Contains("TRIGGER  fire", ControlHints.Describe(ControlContext.Stick, Hand.Right, false, true));
+            StringAssert.Contains("TRIGGER  speed brake", ControlHints.Describe(ControlContext.Throttle, Hand.Left, false, true));
+            StringAssert.Contains("X  flares", ControlHints.Describe(ControlContext.Throttle, Hand.Left, false, true));
+            StringAssert.Contains("TRIGGER  wheel brakes", ControlHints.Describe(ControlContext.Throttle, Hand.Left, true, true));
+            StringAssert.Contains("Y  flaps", ControlHints.Describe(ControlContext.Throttle, Hand.Left, false, true));
             foreach (var name in new[] { "FA18Inspired", "F22Inspired" })
             {
                 var p = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/AeroSimVR/Prefabs/Aircraft/" + name + ".prefab");

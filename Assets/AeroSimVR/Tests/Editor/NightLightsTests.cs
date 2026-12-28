@@ -30,9 +30,9 @@ namespace AeroSimVR.Tests
         public void EveryLampIsFittedAndOffAtFirst()
         {
             Assert.That(lights.exterior.Length, Is.EqualTo(10), "2 navigation, 2 tail, 2 flashers, 4 formation strips"); Assert.That(lights.exterior, Has.None.Null);
-            Assert.That(lights.landingBeam != null && lights.landingGlare != null && lights.flood != null);
+            Assert.That(lights.landingLamp != null && lights.landingBeam != null && lights.landingGlare != null && lights.flood != null);
             Assert.That(lights.legends.Length, Is.GreaterThan(10));
-            lights.Apply(); Assert.That(lights.exterior.Any(r => r.enabled) || lights.landingBeam.enabled || lights.flood.enabled, Is.False);
+            lights.Apply(); Assert.That(lights.exterior.Any(r => r.enabled) || lights.landingLamp.enabled || lights.landingBeam.enabled || lights.flood.enabled, Is.False);
             // red on the left wing tip, green on the right
             Vector3 P(string n) => jet.transform.InverseTransformPoint(lights.exterior.First(r => r.name.Contains(n)).transform.position);
             Assert.That(P("NavRed").x, Is.LessThan(-6.3f)); Assert.That(P("NavGreen").x, Is.GreaterThan(6.3f));
@@ -50,8 +50,8 @@ namespace AeroSimVR.Tests
         public void LandingLightOnlyShinesWithTheGearDown()
         {
             sys.SetSwitch(SwitchFunction.Battery, 1); sys.SetSwitch(SwitchFunction.LandingLight, 1); lights.Apply();
-            Assert.That(lights.landingBeam.enabled && lights.landingGlare.enabled);
-            Assert.That(Vector3.Angle(lights.landingBeam.transform.forward, jet.transform.forward), Is.LessThan(8f));
+            Assert.That(lights.landingLamp.enabled && lights.landingBeam.enabled && lights.landingGlare.enabled);
+            Assert.That(Vector3.Angle(lights.landingLamp.transform.forward, jet.transform.forward), Is.LessThan(8f));
             sys.StartAirborne(); lights.Apply(); Assert.That(lights.LandingOn, Is.False, "gear up"); Assert.That(lights.landingGlare.enabled, Is.False);
         }
 
@@ -86,6 +86,17 @@ namespace AeroSimVR.Tests
                 Assert.That(Vector3.Distance(a.PressCentre, eye), Is.LessThan(0.9f));
                 Assert.That(a.positionValues.Length, Is.EqualTo(AircraftSystems.PositionCount(a.function)));
                 foreach (var b in jet.GetComponentsInChildren<CockpitPokeControl>(true)) if (a != b) Assert.That(Vector3.Distance(a.PressCentre, b.PressCentre), Is.GreaterThan(0.033f), a.function + " / " + b.name);
+            }
+        }
+
+        [Test]
+        public void NightIsDarkAndKeepsTheWeather()
+        {
+            foreach (WeatherKind k in System.Enum.GetValues(typeof(WeatherKind)))
+            {
+                var d = WeatherController.PresetOf(k); var n = WeatherController.AtNight(d);
+                Assert.That(n.skyTop.maxColorComponent, Is.LessThan(0.15f)); Assert.That(n.sunIntensity, Is.LessThan(0.3f)); Assert.That(n.ambientSky.maxColorComponent, Is.LessThan(d.ambientSky.maxColorComponent));
+                Assert.That((n.rain, n.snow, n.turbulence, n.lightningPerMinute, n.fogEnd), Is.EqualTo((d.rain, d.snow, d.turbulence, d.lightningPerMinute, d.fogEnd)));
             }
         }
     }

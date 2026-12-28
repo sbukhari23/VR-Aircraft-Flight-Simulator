@@ -3,7 +3,7 @@ using UnityEngine;
 namespace AeroSimVR.Audio
 {
     /// <summary>
-    /// How much of the outside world reaches the pilot's ears. The closed canopy and the helmet cut engines, wind and
+    /// How much of the outside world reaches the pilot's ears. The closed canopy and the helmet cut engines, wind, gun and
     /// explosions down and take their treble away; an open canopy lets most of it in; the outside camera hears everything.
     /// Own-cockpit sounds (switches, warnings, radio) are not affected.
     /// </summary>

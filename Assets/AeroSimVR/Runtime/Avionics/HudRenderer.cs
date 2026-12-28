@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace AeroSimVR.Avionics
 {
-    /// <summary>Something that draws extra HUD symbols (waypoints and the like) through the HUD's own clipping and collimation.</summary>
+    /// <summary>Something that draws extra HUD symbols (weapons, waypoints) through the HUD's own clipping and collimation.</summary>
     public interface IHudSymbology { void DrawHud(HudRenderer hud, Vector3 eye); }
 
     /// <summary>
@@ -60,12 +60,12 @@ namespace AeroSimVR.Avionics
         public TMP_Text[] ladderLabels = System.Array.Empty<TMP_Text>();
         public TMP_Text[] headingLabels = System.Array.Empty<TMP_Text>();
 
-        [Tooltip("Optional free text lines: bottom centre, and the one above it (write with Write()).")]
-        public TMP_Text statusText, cueText;
-        /// <summary>Extra symbology drawn after the flight symbols (waypoints and the like).</summary>
+        [Tooltip("Optional: weapon status (bottom centre) and mission cue (above it), written by CombatHud.")]
+        public TMP_Text weaponText, cueText;
+        /// <summary>Extra symbology drawn after the flight symbols (weapons, waypoints).</summary>
         readonly List<IHudSymbology> symbology = new();
         public void AddSymbology(IHudSymbology s) { if (s != null && !symbology.Contains(s)) symbology.Add(s); }
-        /// <summary>Warning that outranks the flight warnings (from your own systems); empty = none.</summary>
+        /// <summary>Warning that outranks the flight warnings (missile inbound); empty = none.</summary>
         public string PriorityWarning { get; set; } = "";
         public void Write(TMP_Text t, string value) => SetText(t, value);
 
@@ -287,7 +287,7 @@ namespace AeroSimVR.Avionics
             hf.Normalize();
             Vector3 rh = Vector3.Cross(up, hf);   // horizontal right
 
-            // Boresight cross on the aircraft's forward axis.
+            // Boresight (gun cross) on the aircraft's forward axis.
             if (Project(e, ac.forward, out var bs))
             {
                 LastBoresight = bs;
@@ -375,7 +375,7 @@ namespace AeroSimVR.Avionics
                 string sb = s.speedBrake > 0.02f ? (s.speedBrake < 0.98f ? "SB TRANS" : "SPD BRK") : "";
                 SetText(configText, string.Join("\n", System.Array.FindAll(new[] { gear, flaps, sb, brk, nws, wing, flight.PostStall ? "HI ALPHA" : "" }, x => x.Length > 0)));
                 if (damage == null) damage = flight.GetComponent<AircraftDamage>();
-                string warn = !string.IsNullOrEmpty(PriorityWarning) ? PriorityWarning : damage != null && damage.Notice.Length > 0 ? damage.Notice : damage != null && damage.TyresHot ? "ROTATE" : s.stallWarning ? "STALL" : s.loadFactor > (flight.config != null ? flight.config.positiveGLimit : 7.5f) ? "OVER G" :
+                string warn = !string.IsNullOrEmpty(PriorityWarning) ? PriorityWarning : damage != null && damage.Notice.Length > 0 ? damage.Notice : s.stallWarning ? "STALL" : s.loadFactor > (flight.config != null ? flight.config.positiveGLimit : 7.5f) ? "OVER G" :
                               damage != null && damage.AnyDamage ? "DAMAGE" : s.afterburner ? "AB" : "";
                 SetText(warningText, warn);
             }
@@ -402,7 +402,7 @@ namespace AeroSimVR.Avionics
         void CacheFixedTexts()
         {
             if (fixedTexts != null) return;
-            fixedTexts = new[] { speedText, altitudeText, headingText, infoText, configText, warningText, statusText, cueText };
+            fixedTexts = new[] { speedText, altitudeText, headingText, infoText, configText, warningText, weaponText, cueText };
             fixedGlassPos = new Vector3[fixedTexts.Length]; fixedGlassScale = new Vector3[fixedTexts.Length];
             for (int i = 0; i < fixedTexts.Length; i++)
                 if (fixedTexts[i] != null) { fixedGlassPos[i] = fixedTexts[i].transform.localPosition; fixedGlassScale[i] = fixedTexts[i].transform.localScale; }
@@ -449,7 +449,7 @@ namespace AeroSimVR.Avionics
         {
             SetEnabled(speedText, on); SetEnabled(altitudeText, on); SetEnabled(headingText, on);
             SetEnabled(infoText, on); SetEnabled(configText, on); SetEnabled(warningText, on);
-            SetEnabled(statusText, on); SetEnabled(cueText, on);
+            SetEnabled(weaponText, on); SetEnabled(cueText, on);
             if (!on)
             {
                 foreach (var t in ladderLabels) if (t != null) t.enabled = false;

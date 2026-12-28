@@ -16,7 +16,9 @@ Shader "AeroSim/Props"
             #pragma multi_compile_instancing
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "AeroFog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "AeroLamps.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint; float _Layer;
             CBUFFER_END
@@ -32,10 +34,10 @@ Shader "AeroSim/Props"
                 half3 c = lerp(i.c.rgb * _Tint.rgb, half3(0.86, 0.89, 0.94), _AeroGround.x * saturate(n.y * 1.4 - 0.2) * 0.85);
                 o.albedo = i.c.a < 0.5 ? 0 : c;
                 half3 lit = c * (SampleSH(n) + sun.color * saturate(dot(n, sun.direction)) + _AeroGround.z * (0.4 + 0.6 * n.y));
-                o.c = half4(i.c.a < 0.5 ? i.c.rgb * 1.3 : lit, ComputeFogFactor(o.p.z));
+                o.c = half4(i.c.a < 0.5 ? i.c.rgb * 1.3 : lit, AeroFogFactor(o.w));
                 return o;
             }
-            half4 frag (V i) : SV_Target { UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); return half4(MixFog(i.c.rgb, i.c.a), 1); }
+            half4 frag (V i) : SV_Target { UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); return half4(MixFog(i.c.rgb + i.albedo * AeroLamps(i.w, normalize(i.n)), i.c.a), 1); }
             ENDHLSL
         }
         Pass

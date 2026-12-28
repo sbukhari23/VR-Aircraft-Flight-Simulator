@@ -1,4 +1,3 @@
-using AeroSimVR.Flight;
 using UnityEngine;
 
 namespace AeroSimVR.XR

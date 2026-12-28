@@ -1,3 +1,4 @@
+using AeroSimVR.Combat;
 using AeroSimVR.Flight;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -19,18 +20,19 @@ namespace AeroSimVR.XR
     /// The buttons follow what the hand is holding, like the switches on a real stick and throttle (2026-12-24). It works
     /// for either hand, so a left-handed pilot can swap them.
     /// <list type="bullet">
-    /// <item>Stick: thumbstick up/down trims, click clears the trim. Trigger, A/X and B/Y are free for the project.</item>
+    /// <item>Stick: trigger fires, A/X next weapon, B/Y next target, thumbstick up/down trims, click clears the trim.</item>
     /// <item>Throttle: trigger speed brake (as far as it is squeezed) in the air, wheel brakes plus speed brake on the ground;
-    /// A/X nose-wheel steering on the ground; B/Y flaps; click latches the speed brake.</item>
-    /// <item>Empty hand: the trigger works the cockpit switches; left X flaps, left Y canopy, right A nose-wheel steering,
-    /// right B recentres the seat (<see cref="SeatCalibration"/>), left trigger wheel brakes.</item>
+    /// A/X flares in the air and nose-wheel steering on the ground; B/Y flaps; click latches the speed brake.</item>
+    /// <item>Empty hand: nothing (user, 2026-12-27), so no stray press moves flaps or canopy. The trigger works the cockpit's own switches,
+    /// right B recentres the seat (<see cref="SeatCalibration"/>), and holding A/X climbs out once the jet is shut down with the canopy open.</item>
     /// </list>
     /// With an outside camera the empty hand's thumbstick turns and zooms it and its B/Y takes the next camera.
-    /// A trigger that was already down when the hand closed on a control
+    /// Nothing can be fired without holding the stick, and a trigger that was already down when the hand closed on a control
     /// has to be let go first.
     /// </summary>
     public sealed class ContextControls : MonoBehaviour
     {
+        public WeaponSystem weapons;
         public AircraftCommandBuffer commands;
         public AircraftSystems systems;
         [Range(0, 1)] public float buffetAmplitude = 0.3f;
@@ -42,17 +44,16 @@ namespace AeroSimVR.XR
             public Hand hand;
             public InputAction trigger, primary, secondary, click, stick;
             public ControlContext context;
-            public bool triggerReady = true, triggerDown;
+            public bool triggerReady = true, triggerDown; public float hold = -1f;
             public InputAction[] All => new[] { trigger, primary, secondary, click, stick };
         }
 
         readonly Side[] sides = { new() { hand = Hand.Left }, new() { hand = Hand.Right } };
-        FlightModel flight; OutsideView view;
-        float brake, airbrake, buffetTimer;
+        FlightModel flight; OutsideView view; Mission.SessionControls session;
+        float brake, airbrake, buffetTimer, warnTimer;
+        bool wasLocked;
 
         /// <summary>Wheel brake and speed brake asked for by the triggers (0..1).</summary>
-        public float WheelBrake => brake;
-        public float TriggerSpeedBrake => airbrake;
 
         void Awake()
         {
@@ -70,7 +71,7 @@ namespace AeroSimVR.XR
 
         void Start() => Wire();
         void OnEnable() { foreach (var s in sides) foreach (var a in s.All) a?.Enable(); }
-        void OnDisable() { foreach (var s in sides) foreach (var a in s.All) a?.Disable(); }
+        void OnDisable() { foreach (var s in sides) foreach (var a in s.All) a?.Disable(); if (weapons != null) weapons.Trigger(false); }
         void OnDestroy() { foreach (var s in sides) foreach (var a in s.All) a?.Dispose(); }
 
         void Wire()
@@ -78,12 +79,14 @@ namespace AeroSimVR.XR
             if (flight == null) flight = GetComponent<FlightModel>();
             if (commands == null) commands = GetComponent<AircraftCommandBuffer>();
             if (systems == null) systems = GetComponent<AircraftSystems>();
+            if (weapons == null) weapons = GetComponent<WeaponSystem>();
             if (view == null) view = GetComponent<OutsideView>();
+            if (session == null) session = GetComponent<Mission.SessionControls>();
         }
 
         void Update()
         {
-            if (SessionControls.Paused)
+            if (Mission.SessionControls.Paused)
             {
                 // the triggers belong to the pause board; one that is still down afterwards has to be let go first
                 foreach (var s in sides) { s.triggerReady = false; s.triggerDown = false; if (OutsideView.Active) view.Orbit(s.stick.ReadValue<Vector2>(), 0f, Time.unscaledDeltaTime); }
@@ -111,6 +114,7 @@ namespace AeroSimVR.XR
             var s = sides[hand == Hand.Left ? 0 : 1];
             if (s.context != context)
             {
+                if (s.context == ControlContext.Stick && weapons != null) weapons.Trigger(false);
                 s.context = context; s.triggerReady = b.trigger < ReleaseBelow; s.triggerDown = false;
             }
             bool wasDown = s.triggerDown;
@@ -121,9 +125,9 @@ namespace AeroSimVR.XR
             if (pulled && !wasDown && context == ControlContext.Throttle) Pulse(hand, 0.35f, 0.04f);
             switch (context)
             {
-                case ControlContext.Stick: Stick(hand, b); break;
+                case ControlContext.Stick: Stick(hand, b, pulled, dt); break;
                 case ControlContext.Throttle: Throttle(hand, b, squeeze); break;
-                default: Free(hand, b, squeeze); break;
+                default: Free(s, b, dt); break;
             }
         }
 
@@ -135,10 +139,28 @@ namespace AeroSimVR.XR
             commands.speedBrake = Mathf.Max(airbrake, systems != null ? systems.Get(SwitchFunction.SpeedBrake) : 0f);
         }
 
+        float safeCue, holdTime; bool holding;
         bool Ground => flight == null || flight.State.onGround;
 
-        void Stick(Hand hand, HandButtons b)
+        void Stick(Hand hand, HandButtons b, bool pulled, float dt)
         {
+            if (weapons != null)
+            {
+                bool armed = weapons.Armed;
+                bool launched = weapons.Trigger(armed && pulled);
+                if (launched) Pulse(hand, 0.8f, 0.2f);
+                else if (weapons.Firing && weapons.Selected == Weapon.Gun && weapons.gunRounds > 0) Pulse(hand, 0.35f, 0.03f);
+                if (!armed && pulled && weapons.Ready && !weapons.MasterArm && Time.time > safeCue) { weapons.RemindArm(); safeCue = Time.time + 1f; Pulse(hand, 0.25f, 0.12f); }
+                // tap = next weapon of this mode, hold = change between A/A and A/G
+                if (b.primary) { holdTime = 0f; holding = true; }
+                if (holding && weapons.Ready)
+                {
+                    holdTime += dt;
+                    if (!b.primaryHeld) { holding = false; weapons.CycleWeapon(); Pulse(hand, 0.3f, 0.04f); }
+                    else if (holdTime > 0.45f) { holding = false; weapons.ToggleMode(); Pulse(hand, 0.6f, 0.12f); }
+                }
+                if (weapons.Ready && b.secondary) { weapons.NextTarget(); Pulse(hand, 0.3f, 0.04f); }
+            }
             if (commands == null) return;
             if (b.click) { commands.pitchTrim = 0f; Pulse(hand, 0.3f, 0.04f); }
         }
@@ -148,28 +170,27 @@ namespace AeroSimVR.XR
             if (squeeze < 0.08f) squeeze = 0f;
             if (!Ground || (flight != null && flight.State.airspeed > 25f)) airbrake = Mathf.Max(airbrake, squeeze);   // not while taxiing
             if (Ground) brake = Mathf.Max(brake, squeeze);
-            if (b.primary && Ground) Cycle(hand, SwitchFunction.NoseWheelSteering);
+            if (b.primary)
+            {
+                if (!Ground && weapons != null) { weapons.DropFlares(); Pulse(hand, 0.5f, 0.06f); }
+                else Cycle(hand, SwitchFunction.NoseWheelSteering);
+            }
             if (b.secondary) Cycle(hand, SwitchFunction.Flaps);
             if (b.click) Cycle(hand, SwitchFunction.SpeedBrake);
         }
 
-        void Free(Hand hand, HandButtons b, float squeeze)
+        void Free(Side s, HandButtons b, float dt)
         {
             if (OutsideView.Active && view != null)
             {
                 view.Orbit(b.stick, 0f, Time.unscaledDeltaTime);
-                if (b.secondary) { view.Next(); Pulse(hand, 0.3f, 0.05f); }
+                if (b.secondary) { view.Next(); Pulse(s.hand, 0.3f, 0.05f); }
                 return;
             }
-            if (hand == Hand.Left)
-            {
-                if (Ground) brake = Mathf.Max(brake, squeeze);
-                if (b.primary) Cycle(hand, SwitchFunction.Flaps);
-                // not in the air: one stray press used to open the canopy, and the airflow tore it off
-                if (b.secondary && Ground) Cycle(hand, SwitchFunction.Canopy);
-                if (b.click) Cycle(hand, SwitchFunction.SpeedBrake);
-            }
-            else if (b.primary && Ground) Cycle(hand, SwitchFunction.NoseWheelSteering);
+            if (b.primary && session != null && session.CanClimbOut) s.hold = 0f;
+            if (s.hold < 0f) return;
+            s.hold = b.primaryHeld ? s.hold + dt : -1f;
+            if (s.hold > 0.5f) { s.hold = -1f; Pulse(s.hand, 0.5f, 0.1f); session.Leave(); }
         }
 
         void Cycle(Hand hand, SwitchFunction f)
@@ -190,18 +211,34 @@ namespace AeroSimVR.XR
             if (k.fKey.wasPressedThisFrame) Cycle(Hand.Left, SwitchFunction.Flaps);
             if (k.numpad0Key.wasPressedThisFrame) Cycle(Hand.Left, SwitchFunction.Canopy);
             if (k.numpadEnterKey.wasPressedThisFrame && Ground) Cycle(Hand.Right, SwitchFunction.NoseWheelSteering);
+            if (weapons == null) return;
+            if (k.numpad1Key.isPressed || k.numpad1Key.wasReleasedThisFrame) weapons.Trigger(weapons.Armed && k.numpad1Key.isPressed);
+            if (k.numpad3Key.wasPressedThisFrame) weapons.DropFlares();
+            if (k.numpadMultiplyKey.wasPressedThisFrame && weapons.Ready) weapons.CycleWeapon();
+            if (k.numpadMinusKey.wasPressedThisFrame) weapons.ToggleMode();
+            if (k.numpadPlusKey.wasPressedThisFrame) Cycle(Hand.Left, SwitchFunction.MasterArm);
+            if (k.numpadDivideKey.wasPressedThisFrame && weapons.Ready) weapons.NextTarget();
 #endif
         }
 
-        /// <summary>What the pilot feels through the controls: buffet near the stall and under g.</summary>
+        /// <summary>What the pilot feels through the controls: buffet near the stall and under g, lock, incoming missile.</summary>
         void Feel(float dt)
         {
             if (flight == null) return;
-            var stick = CockpitHand.Holding(ControlContext.Stick); buffetTimer -= dt;
+            var stick = CockpitHand.Holding(ControlContext.Stick); var lever = CockpitHand.Holding(ControlContext.Throttle);
+            buffetTimer -= dt; warnTimer -= dt;
             if (stick != null && buffetTimer <= 0f && !Ground)
             {
                 float k = Buffet(flight.State);
                 if (k > 0.02f) { stick.Pulse(k * buffetAmplitude, 0.05f); buffetTimer = 0.07f; }
+            }
+            if (weapons == null) return;
+            if (weapons.Locked && !wasLocked && stick != null) stick.Pulse(0.55f, 0.09f);
+            wasLocked = weapons.Locked;
+            if (weapons.Incoming != null && warnTimer <= 0f)
+            {
+                (lever != null ? lever : stick)?.Pulse(0.6f, 0.08f);
+                warnTimer = Mathf.Lerp(0.15f, 0.6f, weapons.IncomingRange / 5000f);
             }
         }
 

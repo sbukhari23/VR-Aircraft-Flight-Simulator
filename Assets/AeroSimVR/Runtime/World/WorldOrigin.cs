@@ -1,5 +1,5 @@
 using System;
-using AeroSimVR.Flight;
+using AeroSimVR.Combat;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -68,7 +68,7 @@ namespace AeroSimVR.World
             Physics.SyncTransforms();
             Offset -= by;
             Shader.SetGlobalVector(ShaderOffset, Offset);
-            CrashEffects.Shift(by);
+            GunFire.Shift(by); Countermeasures.Shift(by); CombatEffects.Shift(by);
             Shifted?.Invoke(by);
         }
     }

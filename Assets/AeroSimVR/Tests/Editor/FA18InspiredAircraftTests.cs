@@ -36,9 +36,9 @@ namespace AeroSimVR.Tests
             var renderers = instance.GetComponentsInChildren<MeshRenderer>().Where(r => !AircraftLights.IsLamp(r));   // lamp glows are not structure
             var b = renderers.Select(r => r.bounds).Aggregate((a, c) => { a.Encapsulate(c); return a; });
             Assert.That(b.size.z, Is.InRange(18.0f, 18.6f), "length (F/A-18E/F class, 18.3 m)");
-            Assert.That(b.size.x, Is.InRange(12.6f, 13.0f), "span over the wingtip rails");
+            Assert.That(b.size.x, Is.InRange(13.3f, 13.8f), "span over the wingtip missiles (13.62 m)");
             Assert.That(b.size.y, Is.InRange(4.7f, 5.0f), "height");
-            Assert.That(b.min.y, Is.EqualTo(-2.10f).Within(0.03f), "wheels 2.10 m below the datum"); Assert.That(AeroSimVR.EditorTools.AeroSimJetTools.WheelClearance(instance), Is.EqualTo(2.10f).Within(0.03f), "stands on its wheels, not on the tank");
+            Assert.That(b.min.y, Is.EqualTo(-2.10f).Within(0.03f), "wheels 2.10 m below the datum"); Assert.That(AeroSimVR.Mission.SortieManager.StandHeight(instance), Is.EqualTo(2.10f).Within(0.03f), "stands on its wheels, not on the tank");
             Assert.That(Mathf.Abs(b.center.x), Is.LessThan(0.01f), "symmetric about the centreline");
             var canopy = Local(Centre(Part("Jet_Canopy")));
             var stab = Local(Centre(Part("Stabilator_L")));
@@ -60,7 +60,7 @@ namespace AeroSimVR.Tests
                 .Where(r => r.GetComponent<TMPro.TMP_Text>() == null && r.GetComponent<AeroSimVR.Avionics.HudRenderer>() == null
                             && r.GetComponent<AeroSimVR.Avionics.IndicatorLight>() == null && !AircraftLights.IsLamp(r) && !IsGroundDetail(r))   // TMP text, HUD symbology and lamps (unlit) use their own shaders
                 .SelectMany(r => r.sharedMaterials).Distinct().ToArray();
-            Assert.That(mats.All(m => m != null && (m.shader.name == "Universal Render Pipeline/Lit" || m.shader.name == "AeroSim/FX" || m.shader.name == "AeroSim/Props")));   // FX = display pages and exhaust plumes
+            Assert.That(mats.All(m => m != null && (m.shader.name == "Universal Render Pipeline/Lit" || m.shader.name == "AeroSim/FX" || m.shader.name == "AeroSim/Props")));   // FX = tactical page and exhaust plumes
             var paint = mats.Single(m => m.name == "FA18Inspired_Paint");
             Assert.That(paint.GetTexture("_BaseMap"), Is.Not.Null);
             Assert.That(paint.GetTexture("_BumpMap"), Is.Not.Null);

@@ -73,7 +73,9 @@ namespace AeroSimVR.Tests
             SeatCalibration made = null;
             for (int i = 0; i < 2; i++)
             {
+                origin.Camera.nearClipPlane = 0.01f;     // as the starter rig has it
                 Assert.That(seat.SeatPilot(), Is.True, "boarding " + i); if (seat.CreatedCalibration != null) made = seat.CreatedCalibration;
+                Assert.That(origin.Camera.nearClipPlane, Is.GreaterThanOrEqualTo(0.1f), "1 cm with a 120 km view crashes the shadow culler");
                 Assert.That(rig.transform.IsChildOf(jet.transform)); Assert.That(rig.GetComponentsInChildren<CockpitHand>(true).Length, Is.EqualTo(2)); Assert.That(jet.GetComponentsInChildren<PilotGlove>(true).Length, Is.EqualTo(2));
                 Assert.That(jet.GetComponent<ControllerFlightInput>().enabled && jet.GetComponent<ContextControls>().enabled, Is.True);
                 commands.Throttle = 0.8f; systems.SetSwitch(SwitchFunction.ParkingBrake, 0);
@@ -132,13 +134,14 @@ namespace AeroSimVR.Tests
 
         [Test]
         public void EveryFailureDoesItsWorkAndIsShown([Values("FA18Inspired", "F22Inspired")] string name, [Values(0, 1)] int side,
-            [Values(FailureKind.Engine, FailureKind.Hydraulics, FailureKind.Electrical, FailureKind.ControlJam)] FailureKind kind)
+            [Values(FailureKind.Engine, FailureKind.Hydraulics, FailureKind.Electrical, FailureKind.ControlJam)] FailureKind kind, [Values] FailureSeverity severity)
         {
             var flight = Jet(name).GetComponent<FlightModel>(); flight.Initialise();
             var damage = jet.GetComponent<AircraftDamage>(); var systems = jet.GetComponent<AircraftSystems>(); systems.Initialise();
-            var s = FailureScenario.Arm(flight, kind); s.side = side;
+            var s = FailureScenario.Arm(flight, kind, severity); s.side = side; damage.Internals.Seed(7);
+            foreach (var e in flight.engines) e.SetRunning(.3f);
             Assert.That(s.Strike(), Is.True);
-            for (int i = 0; i < 100; i++) damage.Internals.Step(0.1f);
+            for (int i = 0; i < 600; i++) damage.Internals.Step(0.1f);
             string page = damage.DamageSummary();
             Assert.That(damage.AnyDamage, Is.True, "the master caution sees it"); Assert.That(damage.Notice, Does.Match("ENGINE|HYD|GEN|JAM"));
             var hud = jet.GetComponentInChildren<Avionics.HudRenderer>(true).warningText;
@@ -146,15 +149,19 @@ namespace AeroSimVR.Tests
             switch (kind)
             {
                 case FailureKind.Engine:
-                    Assert.That(flight.engines[side].State, Is.EqualTo(EngineState.Failed)); Assert.That(flight.engines[1 - side].State, Is.Not.EqualTo(EngineState.Failed));
+                    Assert.That(flight.engines[side].State, Is.EqualTo(EngineState.Failed)); Assert.That(flight.engines[1 - side].State, severity == FailureSeverity.High ? Is.EqualTo(EngineState.Failed) : Is.EqualTo(EngineState.Running));
+                    Assert.That(flight.engines[1 - side].Condition, severity == FailureSeverity.Low ? Is.EqualTo(1f) : Is.LessThan(0.4f), "no afterburner");
                     Assert.That(page, Does.Contain("ENG " + (side + 1))); break;
                 case FailureKind.Hydraulics:
-                    Assert.That(flight.rig.Hydraulics, Is.InRange(0.5f, 0.7f), "one circuit still works"); Assert.That(page, Does.Contain("HYD")); break;
+                    Assert.That(flight.rig.Hydraulics, Is.EqualTo(severity == FailureSeverity.Low ? .625f : severity == FailureSeverity.Medium ? .12f : .05f).Within(.01f), "never quite gone"); Assert.That(page, Does.Contain("HYD")); break;
                 case FailureKind.Electrical:
-                    Assert.That(systems.DisplayFault, Is.True); Assert.That(page, Does.Contain("GEN")); break;
+                    Assert.That(systems.DisplayFault, Is.True); Assert.That(damage.Internals.RadarWorks, Is.EqualTo(severity == FailureSeverity.Low)); Assert.That(flight.rig.Hydraulics, severity == FailureSeverity.High ? Is.LessThan(.2f) : Is.EqualTo(1f));
+                    systems.SetSwitch(SwitchFunction.Battery, 1); if (severity == FailureSeverity.High) Assert.That(systems.HudPowered || systems.MfdPowered, Is.False); Assert.That(page, Does.Contain("GEN")); break;
                 default:
                     var stuck = damage.parts.Where(p => p != null && p.Jammed).ToArray();
-                    Assert.That(stuck.Length, Is.EqualTo(1)); Assert.That(stuck[0].controlLabel, Is.EqualTo(side == 0 ? "Aileron_L" : "Aileron_R")); Assert.That(page, Does.Contain("JAM")); break;
+                    Assert.That(stuck.Length, Is.EqualTo(severity == FailureSeverity.High ? 2 : 1)); int a = flight.rig.IndexOf(side == 0 ? "Aileron_L" : "Aileron_R"); Assert.That(stuck.Any(p => p.controlLabel == flight.rig.surfaces[a].label));
+                    for (int i = 0; i < 100; i++) flight.rig.Apply(.02f);
+                    Assert.That(flight.rig.CurrentAngleDegrees(a), severity == FailureSeverity.Low ? Is.EqualTo(0f).Within(.1f) : Is.GreaterThan(severity == FailureSeverity.High ? 15f : 7f), "it ran away"); Assert.That(page, Does.Contain("JAM")); break;
             }
             Assert.That(damage.Crashed, Is.False);
         }

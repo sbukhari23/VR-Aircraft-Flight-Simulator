@@ -5,7 +5,7 @@ namespace AeroSimVR.Flight
     /// <summary>
     /// Exhaust and vapour effects of one jet: afterburner plumes that grow with thrust and flicker, wing-tip vapour
     /// in hard turns and condensation trails at altitude. Works for the player's aircraft (reads the flight model)
-    /// and for other jets (throttle and load factor set from outside).
+    /// and for AI jets (throttle and load factor set from outside).
     /// </summary>
     public sealed class JetEffects : MonoBehaviour
     {
@@ -14,7 +14,7 @@ namespace AeroSimVR.Flight
         public TrailRenderer[] tipTrails = System.Array.Empty<TrailRenderer>();
         public TrailRenderer[] contrails = System.Array.Empty<TrailRenderer>();
         public float vapourG = 4.5f, contrailAltitude = 6500f;
-        /// <summary>For other jets: 0 = no plume, 1 = full afterburner.</summary>
+        /// <summary>For AI jets: 0 = no plume, 1 = full afterburner.</summary>
         public float ExternalBurner { get; set; }
         public float ExternalG { get; set; } = 1f;
 

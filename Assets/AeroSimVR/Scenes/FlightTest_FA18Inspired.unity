@@ -10310,7 +10310,7 @@ Light:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1121060462}
   m_Enabled: 1
-  serializedVersion: 12
+  serializedVersion: 13
   m_Type: 1
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_Intensity: 1.5
@@ -10362,7 +10362,7 @@ Light:
   m_UseBoundingSphereOverride: 0
   m_UseViewFrustumForShadowCasterCull: 1
   m_ForceVisible: 0
-  m_ShadowRadius: 0
+  m_ShapeRadius: 0
   m_ShadowAngle: 0
   m_LightUnit: 1
   m_LuxAtDistance: 1
@@ -11532,7 +11532,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8788070112974524116, guid: 8d31c77feef709f488d136a278accb29, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 2.1104
+      value: 1.7596
       objectReference: {fileID: 0}
     - target: {fileID: 8788070112974524116, guid: 8d31c77feef709f488d136a278accb29, type: 3}
       propertyPath: m_LocalPosition.z
@@ -11644,15 +11644,6 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 7930380840883221350, guid: 8d31c77feef709f488d136a278accb29, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 5646342199403370534, guid: 8d31c77feef709f488d136a278accb29, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 415338172617587499, guid: 8d31c77feef709f488d136a278accb29, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 8735055367960009986, guid: 8d31c77feef709f488d136a278accb29, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 683610069229871088, guid: 8d31c77feef709f488d136a278accb29, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
@@ -11660,12 +11651,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 9007529006570203039, guid: 8d31c77feef709f488d136a278accb29, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 2518554235121415867, guid: 8d31c77feef709f488d136a278accb29, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 832291049903278182, guid: 8d31c77feef709f488d136a278accb29, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 1768556947002338419, guid: 8d31c77feef709f488d136a278accb29, type: 3}
@@ -11740,22 +11725,10 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 8838398279923071707, guid: 8d31c77feef709f488d136a278accb29, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 335004859543643253, guid: 8d31c77feef709f488d136a278accb29, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 9156705023869324905, guid: 8d31c77feef709f488d136a278accb29, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 202666210321403568, guid: 8d31c77feef709f488d136a278accb29, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 8161740807763371706, guid: 8d31c77feef709f488d136a278accb29, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 8167359051016542113, guid: 8d31c77feef709f488d136a278accb29, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 358032540935328988, guid: 8d31c77feef709f488d136a278accb29, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 5729734207919028848, guid: 8d31c77feef709f488d136a278accb29, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 2287992773240250922, guid: 8d31c77feef709f488d136a278accb29, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
   m_SourcePrefab: {fileID: 100100000, guid: 8d31c77feef709f488d136a278accb29, type: 3}

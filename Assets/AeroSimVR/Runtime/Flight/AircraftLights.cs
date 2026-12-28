@@ -20,7 +20,8 @@ namespace AeroSimVR.Flight
         public AircraftSystems systems;
         [Tooltip("Navigation lights, flashers and formation strips.")] public Renderer[] exterior = System.Array.Empty<Renderer>();
         [Tooltip("Lamp glare on the nose gear.")] public Renderer landingGlare;
-        [Tooltip("Spot light on the nose gear. The URP asset must allow additional lights.")] public Light landingBeam;
+        [Tooltip("Lights the project's own terrain, scenery and runway.")] public SceneLamp landingLamp;
+        [Tooltip("Lights ordinary URP materials (other aircraft, other projects' ground).")] public Light landingBeam;
         public Light flood;
         [Tooltip("Floodlight intensity at DIM and BRIGHT.")] public Vector2 floodLevels = new(0.05f, 0.16f);
         [Tooltip("Panel legends; they glow at night when the cockpit lights are on.")] public TMP_Text[] legends = System.Array.Empty<TMP_Text>();
@@ -76,6 +77,7 @@ namespace AeroSimVR.Flight
             shown = Evaluate(); nextCheck = Time.time + 0.5f;
             foreach (var r in exterior) if (r != null) r.enabled = ExteriorOn && r.transform.IsChildOf(transform);
             if (landingGlare != null) landingGlare.enabled = LandingOn && landingGlare.transform.IsChildOf(transform);
+            if (landingLamp != null) landingLamp.enabled = LandingOn;
             if (landingBeam != null) landingBeam.enabled = LandingOn;
             if (flood != null) { flood.enabled = CockpitLevel > 0; flood.intensity = CockpitLevel == 2 ? floodLevels.y : floodLevels.x; }
             if (legendMaterial != null) legendMaterial.SetColor(FaceColour, LegendColour);
@@ -92,7 +94,7 @@ namespace AeroSimVR.Flight
             }
         }
 
-        /// <summary>Sensible switch positions for a flight that starts at night.</summary>
+        /// <summary>Sensible switch positions for a sortie that starts at night.</summary>
         public void SetForNight(bool powered)
         {
             if (systems == null) return;

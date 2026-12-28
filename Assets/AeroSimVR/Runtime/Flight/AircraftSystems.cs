@@ -4,7 +4,7 @@ using UnityEngine;
 namespace AeroSimVR.Flight
 {
     // Append only: values are serialised by index in prefabs and scenes.
-    public enum SwitchFunction { Battery, APU, Engine1, Engine2, Flaps, Canopy, Gear, ParkingBrake, NoseWheelSteering, HudPower, MfdPower, WingFold, SpeedBrake, BayDoors, ExteriorLights, LandingLight, CockpitLights }
+    public enum SwitchFunction { Battery, APU, Engine1, Engine2, Flaps, Canopy, Gear, ParkingBrake, NoseWheelSteering, HudPower, MfdPower, WingFold, SpeedBrake, WeaponBay, ExteriorLights, LandingLight, CockpitLights, MasterArm }
     public enum ApuState { Off, Starting, Running, SpoolingDown }
 
     /// <summary>
@@ -40,12 +40,13 @@ namespace AeroSimVR.Flight
         /// <summary>Generators online (APU or an engine) — full avionics power.</summary>
         public bool AcPower => BatteryOn && (ApuRunning || EngineRunning(0) || EngineRunning(1));
         /// <summary>Battery bus live.</summary>
-        public bool AvionicsPowered => BatteryOn;
         public bool HudPowered => BatteryOn && Get(SwitchFunction.HudPower) == 1 && !Flicker;
         public bool MfdPowered => BatteryOn && Get(SwitchFunction.MfdPower) == 1 && !Flicker;
-        /// <summary>Generators failed: the displays drop out in short bursts.</summary>
+        /// <summary>Generators shot out: the displays drop out in short bursts.</summary>
         public bool DisplayFault { get; set; }
-        bool Flicker => DisplayFault && Mathf.PerlinNoise(Time.unscaledTime * 3.1f, 0.37f) < 0.42f;
+        /// <summary>With a display fault: about this share of the time the displays are dark (1 = always).</summary>
+        public float DisplayDarkness { get; set; } = 0.3f;
+        bool Flicker => DisplayFault && (DisplayDarkness >= 1f || Mathf.PerlinNoise(Time.unscaledTime * 3.1f, 0.37f) < 0.42f + (DisplayDarkness - 0.3f) * 0.45f);
         /// <summary>Gear lever position (1 = DOWN). See <see cref="GearPosition"/> for the actual gear.</summary>
         public bool GearDown => Get(SwitchFunction.Gear) == 1;
         public bool WingsFolded => Get(SwitchFunction.WingFold) == 1;
@@ -59,7 +60,7 @@ namespace AeroSimVR.Flight
         public bool AutomaticFlaps => flight != null && flight.config != null && flight.config.automaticFlaps;
 
         readonly bool[] legFailed = new bool[3];
-        /// <summary>A collapsed leg (0 nose, 1 left, 2 right) carries no load any more.</summary>
+        /// <summary>A collapsed or shot-away leg (0 nose, 1 left, 2 right) carries no load any more.</summary>
         /// <summary>The canopy has been torn off.</summary>
         public bool CanopyGone { get; set; }
         /// <summary>The cockpit is open to the outside: canopy open or gone.</summary>
@@ -100,6 +101,7 @@ namespace AeroSimVR.Flight
             positions[(int)SwitchFunction.Gear] = 0; positions[(int)SwitchFunction.NoseWheelSteering] = 0;
             GearPosition = 0f;
             if (AutomaticFlaps) positions[(int)SwitchFunction.Flaps] = 0;
+            positions[(int)SwitchFunction.MasterArm] = 1;      // already over the fight
             Publish();
         }
 
@@ -132,7 +134,7 @@ namespace AeroSimVR.Flight
             if (flight == null) return false;
             var s = flight.State;
             if (f == SwitchFunction.Gear && position == 0 && s.onGround) return true;          // weight on wheels
-            if (f == SwitchFunction.BayDoors && position == 1 && !BatteryOn) return true;
+            if (f == SwitchFunction.WeaponBay && position == 1 && !BatteryOn) return true;
             if (f == SwitchFunction.WingFold && position == 1 && (!s.onGround || s.groundSpeed > wingFoldMaxGroundSpeed)) return true;
             return false;
         }

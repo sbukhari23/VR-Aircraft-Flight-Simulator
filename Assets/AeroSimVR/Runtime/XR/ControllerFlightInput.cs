@@ -7,8 +7,8 @@ namespace AeroSimVR.XR
     /// <summary>
     /// Quest Touch thumbsticks for the seated cockpit. Writes the AircraftCommandBuffer when present (the FlightModel then
     /// drives the surfaces); otherwise drives a ControlSurfaceRig directly (visual review).
-    /// Nothing held: the right thumbstick flies (pull back = nose up), the left one is rudder and throttle.
-    /// Stick held: the thumbstick of that hand trims pitch and the other hand's is the rudder, whichever hand holds what.
+    /// A thumbstick works only while its hand holds a control (user, 2026-12-27); an empty hand moves nothing.
+    /// Stick held: the thumbstick of that hand trims pitch, whichever hand holds what.
     /// Throttle held: its thumbstick keeps the rudder but no longer moves the lever. Buttons are in <see cref="ContextControls"/>.
     /// </summary>
     public sealed class ControllerFlightInput : MonoBehaviour
@@ -54,11 +54,8 @@ namespace AeroSimVR.XR
             Vector2 l = leftStick.ReadValue<Vector2>();
             // The stick in the left hand: the thumbsticks change places.
             if (CockpitHand.ContextOf(Hand.Left) == ControlContext.Stick || CockpitHand.ContextOf(Hand.Right) == ControlContext.Throttle) (s, l) = (l, s);
-            if (OutsideView.Active)      // an empty hand's thumbstick moves the outside camera
-            {
-                if (CockpitHand.Holding(ControlContext.Stick) == null) s = Vector2.zero;
-                if (CockpitHand.Holding(ControlContext.Throttle) == null) l = Vector2.zero;
-            }
+            if (CockpitHand.Holding(ControlContext.Stick) == null) s = Vector2.zero;
+            if (CockpitHand.Holding(ControlContext.Throttle) == null) l = Vector2.zero;
             float throttleAxis = l.y;
 #if UNITY_EDITOR
             var k = Keyboard.current;

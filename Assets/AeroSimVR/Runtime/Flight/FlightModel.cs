@@ -30,7 +30,6 @@ namespace AeroSimVR.Flight
         int[] surfaceControlIndex = System.Array.Empty<int>();
         Vector3 lastVelocity;
         float pitchIntegral;
-        int seenStarts, seenStops;
         bool initialised;
 
         void Awake() => Initialise();
@@ -91,13 +90,6 @@ namespace AeroSimVR.Flight
             // Flaps travel over flapTravelSeconds (they used to snap out in under a second, faster than the FCS could
             // trim the extra lift away, so the jet ballooned).
             EffectiveFlaps = config.flapTravelSeconds > 0f ? Mathf.MoveTowards(EffectiveFlaps, flapTarget, dt / config.flapTravelSeconds) : flapTarget;
-
-            // Discrete engine requests (consumed once each).
-            if (c != null)
-            {
-                for (; seenStarts < c.EngineStartRequests; seenStarts++) foreach (var e in engines) e.RequestStart();
-                for (; seenStops < c.EngineStopRequests; seenStops++) foreach (var e in engines) e.RequestShutdown();
-            }
 
             // Flight control system.
             float pitchCmd = c != null ? c.pitch : 0f, rollCmd = c != null ? c.roll : 0f, yawCmd = c != null ? c.yaw : 0f;
@@ -416,7 +408,6 @@ namespace AeroSimVR.Flight
         float gammaHold;
 
         /// <summary>True while the hands-off flight-path hold is engaged.</summary>
-        public bool PathHolding => pathHold;
 
         /// <summary>True while the FCS is in approach (flaps-down, AoA-command) mode.</summary>
         public bool ApproachMode { get; private set; }

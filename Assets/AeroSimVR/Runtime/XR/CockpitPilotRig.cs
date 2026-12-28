@@ -77,6 +77,8 @@ namespace AeroSimVR.XR
             if (calibration.eyeAnchor == null) calibration.eyeAnchor = eye;
             foreach (var hud in GetComponentsInChildren<Avionics.HudRenderer>(true))
                 if (hud.eye == null && origin.Camera != null) hud.eye = origin.Camera.transform;
+            // The starter rig starts drawing at 1 cm: with a 120 km view that breaks the shadow culler now and then (native crash).
+            if (origin.Camera != null) origin.Camera.nearClipPlane = Mathf.Max(origin.Camera.nearClipPlane, 0.1f);
             SeatedOrigin = origin;
             WearGloves();
             before?.KeepChanges();

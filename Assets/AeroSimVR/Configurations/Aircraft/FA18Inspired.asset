@@ -14,7 +14,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Config.AircraftConfig
   aircraftId: fa18-inspired
   displayName: F/A-18-inspired
-  developmentNotes: 'Conventional twin-engine jet. Numerical defaults are provisional tuning inputs, not validated aircraft data. Visual: FA18Inspired.fbx, airframe v2 built by script in Blender (build_airframe_v2.py) to F/A-18E/F-class proportions (12.8 m span over the tip rails, 18.3 m length, 4.9 m height): wing root trailing edge 13.55 m from the nose, raked intakes under the LEX, nozzles inside the stabilator tips. Uses the existing paint atlas (2K ASTC on Quest); hinge pivots on ailerons, flaps, stabilators, rudders and canopy driven by ControlSurfaceRig. Model origin is the fuselage datum; wheels touch down 2.10 m below it.'
+  developmentNotes: 'Conventional twin-engine jet. Numerical defaults are provisional
+    tuning inputs, not validated aircraft data. Visual: FA18Inspired.fbx, airframe
+    v2 built by script in Blender (build_airframe_v2.py) to F/A-18E/F-class proportions
+    (13.6 m span, 18.3 m length, 4.9 m height): wing root trailing edge 13.55 m from
+    the nose, raked intakes under the LEX, nozzles inside the stabilator tips. Uses
+    the existing paint atlas (2K ASTC on Quest); hinge pivots on ailerons, flaps,
+    stabilators, rudders and canopy driven by ControlSurfaceRig. Model origin is
+    the fuselage datum; wheels touch down 1.75 m below it. The earlier Assets/fa18.fbx
+    and FA18_VisualReview prefab are kept but no longer referenced.'
   designConfirmed: 1
   visualPrefab: {fileID: 1234536218553859771, guid: 8d31c77feef709f488d136a278accb29, type: 3}
   engineCount: 2

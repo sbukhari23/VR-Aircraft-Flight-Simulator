@@ -15,7 +15,6 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.XR.Interaction.Toolkit;
-using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Management;
 using UnityEngine.XR.OpenXR;
 using UnityEngine.XR.OpenXR.Features.Interactions;
@@ -283,40 +282,6 @@ namespace AeroSimVR.Editor
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ProofScene, true) };
             Selection.activeGameObject = manager;
             AssetDatabase.SaveAssets();
-        }
-
-        [MenuItem("AeroSim VR/Setup/Create Aircraft Configuration Assets")]
-        public static void CreateAircraftAssets()
-        {
-            Folder(Root + "/Configurations/Aircraft");
-            var first = Config("FA18Inspired", "fa18-inspired", "F/A-18E-inspired", true);
-            first.developmentNotes = "Conventional twin-engine jet. Numerical defaults are provisional tuning inputs, not validated aircraft data. Existing FBX requires scale, topology, material, pivot and licensing review.";
-            // Aircraft 2 (F-22A, chosen 2026-12-22) is written by FA18InspiredImport.ImportRaptor into the former reserved slot.
-            Folder(Root + "/Prefabs/Aircraft");
-            var model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/fa18.fbx");
-            const string prefabPath = Root + "/Prefabs/Aircraft/FA18_VisualReview.prefab";
-            if (model != null && !File.Exists(prefabPath))
-            {
-                var instance = (GameObject)PrefabUtility.InstantiatePrefab(model);
-                instance.name = "FA18 Visual Review - Unvalidated Source";
-                first.visualPrefab = PrefabUtility.SaveAsPrefabAsset(instance, prefabPath);
-                Object.DestroyImmediate(instance);
-            }
-            EditorUtility.SetDirty(first);
-            AssetDatabase.SaveAssets();
-        }
-
-        static AircraftConfig Config(string filename, string id, string displayName, bool confirmed)
-        {
-            string path = Root + "/Configurations/Aircraft/" + filename + ".asset";
-            var config = AssetDatabase.LoadAssetAtPath<AircraftConfig>(path);
-            if (config != null) return config;
-            config = ScriptableObject.CreateInstance<AircraftConfig>();
-            config.aircraftId = id;
-            config.displayName = displayName;
-            config.designConfirmed = confirmed;
-            AssetDatabase.CreateAsset(config, path);
-            return config;
         }
 
         static Material Material(string name, Color color)

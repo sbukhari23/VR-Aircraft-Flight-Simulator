@@ -1,7 +1,9 @@
 using System.Linq;
 using AeroSimVR.Audio;
 using AeroSimVR.Avionics;
+using AeroSimVR.Combat;
 using AeroSimVR.Flight;
+using AeroSimVR.Mission;
 using AeroSimVR.XR;
 using NUnit.Framework;
 using UnityEditor;
@@ -9,36 +11,83 @@ using UnityEngine;
 
 namespace AeroSimVR.Tests
 {
-    /// <summary>Helmet display, outside camera, pause buttons and the flap lever (2026-12-25).</summary>
+    /// <summary>Helmet display, locking by looking, outside camera, pause buttons and the flap lever (2026-12-25).</summary>
     public sealed class HelmetAndCameraTests
     {
-        GameObject jet; Transform head; Camera eye; bool shown;
+        GameObject jet; Transform head; Camera eye; CombatTarget near, side; bool shown;
 
-        [SetUp] public void SetUp() { shown = HelmetDisplay.Shown; HelmetDisplay.Shown = true; }
+        [SetUp] public void SetUp() { shown = HelmetDisplay.Shown; HelmetDisplay.Shown = true; CombatTarget.All.Clear(); }
         [TearDown] public void TearDown()
         {
             if (jet != null) { jet.GetComponent<OutsideView>().Show(OutsideView.Mode.Cockpit); Object.DestroyImmediate(jet); }
-            foreach (var o in new Object[] { head != null ? head.gameObject : null }) if (o != null) Object.DestroyImmediate(o);
-            HelmetDisplay.Shown = shown; CabinAcoustics.Reset();
+            foreach (var o in new Object[] { head != null ? head.gameObject : null, near != null ? near.gameObject : null, side != null ? side.gameObject : null }) if (o != null) Object.DestroyImmediate(o);
+            HelmetDisplay.Shown = shown; CombatTarget.All.Clear(); CabinAcoustics.Reset();
         }
 
         void Spawn(string name)
         {
             jet = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/AeroSimVR/Prefabs/Aircraft/" + name + ".prefab"), new Vector3(0f, 3000f, 0f), Quaternion.identity);
             jet.GetComponent<AircraftSystems>().hotStart = true; jet.GetComponent<FlightModel>().Initialise(); jet.GetComponent<AircraftSystems>().Initialise(); jet.GetComponent<AircraftSystems>().StartAirborne();
+            jet.GetComponent<CombatTarget>().Initialise(); jet.GetComponent<WeaponSystem>().Initialise();
             var seat = jet.GetComponent<SeatAdjuster>().eyeAnchor;
             eye = new GameObject("Test Head") { tag = "MainCamera" }.AddComponent<Camera>(); head = eye.transform; head.SetParent(null); head.SetPositionAndRotation(seat.position, seat.rotation);
             jet.GetComponentInChildren<HudRenderer>().eye = head;
         }
 
+        CombatTarget Bandit(string name, Vector3 at) { var t = new GameObject(name).AddComponent<CombatTarget>(); t.displayName = name; t.transform.position = jet.transform.position + at; t.Initialise(); return t; }
+
         [TestCase("FA18Inspired"), TestCase("F22Inspired")]
-        public void FlightPathStaysInViewBesideTheHud(string name)
+        public void LookingAtATargetChoosesAndLocksItFarOffTheNose(string name)
         {
-            Spawn(name); var body = jet.GetComponent<Rigidbody>(); body.linearVelocity = Quaternion.Euler(0f, 60f, 0f) * new Vector3(0f, 0f, 200f);
-            head.rotation = Quaternion.LookRotation(body.linearVelocity, Vector3.up); var helmet = jet.GetComponent<HelmetDisplay>(); helmet.Render(); Assert.That(helmet.Active, Is.True);
+            Spawn(name); var w = jet.GetComponent<WeaponSystem>(); var helmet = jet.GetComponent<HelmetDisplay>();
+            near = Bandit("AHEAD", new Vector3(0f, 0f, 3500f)); side = Bandit("ASIDE", Quaternion.Euler(0f, 55f, 0f) * new Vector3(0f, 0f, 3500f));
+            helmet.Render(); Assert.That(helmet.Active, Is.True); Assert.That(w.sight, Is.EqualTo(head));
+            w.NextTarget(); Assert.That(w.Target, Is.EqualTo(near));
+            head.rotation = Quaternion.LookRotation(side.Position - head.position); helmet.Render();
+            w.NextTarget(); Assert.That(w.Target, Is.EqualTo(side), "one press takes the target in view");
+            for (int i = 0; i < 30; i++) w.Step(0.1f);
+            Assert.That(w.Armed, Is.True); Assert.That(w.Locked, Is.True, "55 degrees off the nose with the helmet sight");
+            helmet.Render(); Assert.That(helmet.LineCount, Is.GreaterThan(20)); Assert.That(helmet.LabelsUsed, Is.GreaterThan(5));
+            HelmetDisplay.Shown = false; helmet.Render(); Assert.That(w.sight, Is.Null);
+            for (int i = 0; i < 30; i++) w.Step(0.1f);
+            Assert.That(w.Locked, Is.False, "without it the nose has to point at the target");
+        }
+
+        [TestCase(true), TestCase(false)]
+        public void ThePressTakesWhatIsLookedAtInTheAirOrOnTheGroundAndThenTheNext(bool helmetOn)
+        {
+            Spawn("FA18Inspired"); HelmetDisplay.Shown = helmetOn; var w = jet.GetComponent<WeaponSystem>(); var helmet = jet.GetComponent<HelmetDisplay>();
+            near = Bandit("AHEAD", new Vector3(0f, 0f, 6000f)); side = Bandit("DEPOT", Quaternion.Euler(20f, 40f, 0f) * new Vector3(0f, 0f, 6000f)); side.airborne = false;
+            var second = Bandit("DEPOT 2", Quaternion.Euler(20f, 45f, 0f) * new Vector3(0f, 0f, 6000f)); second.airborne = false;
+            try
+            {
+                w.SetMode(MasterMode.Air); helmet.Render(); w.NextTarget(); Assert.That(w.Target, Is.EqualTo(near));
+                head.rotation = Quaternion.LookRotation(side.Position - head.position); helmet.Render(); Assert.That(w.LookedAt(), Is.EqualTo(side));
+                w.NextTarget(); Assert.That(w.Target, Is.EqualTo(side), "a ground target although A/A was chosen"); Assert.That(w.Mode, Is.EqualTo(MasterMode.Ground));
+                w.NextTarget(); Assert.That(w.Target, Is.EqualTo(second), "again with the same look: the next one there");
+                w.NextTarget(); Assert.That(w.Target, Is.EqualTo(side), "and round again");
+                head.rotation = Quaternion.LookRotation(near.Position - head.position); helmet.Render();
+                w.NextTarget(); Assert.That(w.Target, Is.EqualTo(near)); Assert.That(w.Mode, Is.EqualTo(MasterMode.Air));
+            }
+            finally { Object.DestroyImmediate(second.gameObject); }
+        }
+
+        [TestCase("FA18Inspired"), TestCase("F22Inspired")]
+        public void TheHelmetLooksLikeTheHud(string name)
+        {
+            Spawn(name); var hud = jet.GetComponentInChildren<HudRenderer>(); near = Bandit("AHEAD", new Vector3(0f, 0f, 6000f)); side = Bandit("DEPOT", new Vector3(2500f, -900f, 5000f)); side.airborne = false;
+            var helmet = jet.GetComponent<HelmetDisplay>(); jet.GetComponent<WeaponSystem>().NextTarget(); helmet.Render();
             var mesh = jet.transform.Find("Helmet Symbols").GetComponent<MeshFilter>().sharedMesh;
-            Assert.That(mesh.vertices.Count(v => Vector3.Angle(v, body.linearVelocity) < 3f), Is.GreaterThan(20), "the marker lies on the true direction of flight"); Assert.That(helmet.LabelsUsed, Is.GreaterThan(2));
-            HelmetDisplay.Shown = false; helmet.Render(); Assert.That(helmet.Active, Is.False);
+            foreach (var c in mesh.colors) Assert.That(Mathf.Abs(c.r - hud.colour.r) + Mathf.Abs(c.g - hud.colour.g) + Mathf.Abs(c.b - hud.colour.b), Is.LessThan(0.03f), "one colour");
+        }
+
+        [Test]
+        public void SymbolsLieOnTheTrueDirectionOfTheTarget()
+        {
+            Spawn("F22Inspired"); side = Bandit("ASIDE", new Vector3(3000f, 800f, 900f)); head.rotation = Quaternion.LookRotation(side.Position - head.position);
+            var helmet = jet.GetComponent<HelmetDisplay>(); helmet.Render();
+            var mesh = jet.transform.Find("Helmet Symbols").GetComponent<MeshFilter>().sharedMesh; Vector3 to = (side.Position - head.position).normalized;
+            Assert.That(mesh.vertices.Count(v => Vector3.Angle(v, to) < 4f), Is.GreaterThan(30)); Assert.That(mesh.vertices.All(v => v.magnitude is > 35f and < 45f), Is.True);
         }
 
         [Test]
@@ -78,6 +127,18 @@ namespace AeroSimVR.Tests
             var lever = jet.GetComponentsInChildren<CockpitToggleSwitch>().Single(t => t.function == SwitchFunction.Flaps); Assert.That(lever.positionValues.Length, Is.EqualTo(3));
             for (int i = 1; i <= 3; i++) { sys.Cycle(SwitchFunction.Flaps); Assert.That(sys.Get(SwitchFunction.Flaps), Is.EqualTo(i % 3)); }
             sys.SetSwitch(SwitchFunction.Gear, 1); Assert.That(sys.Get(SwitchFunction.Flaps), Is.EqualTo(sys.AutomaticFlaps ? 1 : 0), "the F-22's gear handle takes the flaps along");
+        }
+
+        [Test]
+        public void HeatSeekersLeaveTheRailsOfTheFA18()
+        {
+            Spawn("FA18Inspired"); var w = jet.GetComponent<WeaponSystem>(); w.ApplyLoadout(LoadoutTotal.Preset(w.stations, LoadoutPreset.Mixed));
+            Assert.That(w.stations[0].left.Concat(w.stations[0].right).Count(), Is.EqualTo(2));
+            foreach (var r in w.stations[0].left.Concat(w.stations[0].right)) Assert.That(Mathf.Abs(jet.transform.InverseTransformPoint(r.position).x), Is.GreaterThan(6f), "on the wing tips");
+            // what hangs under the wings is what the weapon counters say, and it stays with the panel that carries it
+            var places = w.stations.SelectMany(s => s.left.Concat(s.right)).ToArray(); int hung = places.Count(t => t.GetComponentsInChildren<Renderer>().Any(r => r.enabled));
+            Assert.That(hung, Is.EqualTo(w.heatSeekers + w.radarMissiles + w.strikeMissiles + w.guidedBombs + w.smallBombs + w.bombs));
+            foreach (var t in places) Assert.That(t.parent.name, Does.StartWith("Jet_Wing").Or.StartWith("WingFold"), t.name);
         }
 
         [TestCase("FA18Inspired"), TestCase("F22Inspired")]

@@ -8,7 +8,8 @@ using UnityEngine;
 
 namespace AeroSimVR.Tests
 {
-    /// <summary>What is inside the airframe: engines, tanks, hydraulics, gear legs; fires, leaks, graded landings. Runs on both aircraft.</summary>
+    /// <summary>Hits traced through the airframe (2026-12-22): what a round crosses is what stops working; fires, leaks,
+    /// graded landings, tail break-off. Runs on both aircraft.</summary>
     [TestFixture("FA18Inspired"), TestFixture("F22Inspired")]
     public sealed class InternalDamageTests
     {
@@ -31,9 +32,18 @@ namespace AeroSimVR.Tests
 
         void Run(float s) { for (float t = 0; t < s; t += Dt) { sys.Step(Dt); f.Step(Dt); physics.Simulate(Dt); dmg.Step(Dt); } }
         AircraftInternals.Component C(string n) => inside.components.Single(c => c.displayName == n);
+        void Shoot(Vector3 local, Vector3 dir, int rounds) { for (int i = 0; i < rounds; i++) inside.Hit(jet.transform.TransformPoint(local), jet.transform.TransformDirection(dir), 1f); }
 
         [Test]
-        public void DamagedEngineLosesThrustThenFails()
+        public void RoundsHurtOnlyWhatTheyCross()
+        {
+            Shoot(C("ENG 1").Centre, Vector3.up, 2);
+            Assert.That(C("ENG 1").Health, Is.LessThan(0.8f)); Assert.That(C("ENG 2").Health, Is.EqualTo(1f)); Assert.That(C("RADAR").Health, Is.EqualTo(1f));
+            Assert.That(inside.Hit(jet.transform.position + Vector3.up * 30f, Vector3.right, 1f), Is.False, "a round 30 m above the jet misses");
+        }
+
+        [Test]
+        public void ShotEngineLosesThrustThenFails()
         {
             Run(1f); float before = f.engines[0].Condition; inside.Wound(C("ENG 1"), 0.5f, false); Run(0.5f);
             Assert.That(before, Is.EqualTo(1f)); Assert.That(f.engines[0].Condition, Is.EqualTo(0.5f).Within(0.02f)); Assert.That(f.engines[0].State, Is.EqualTo(EngineState.Running));
@@ -78,6 +88,16 @@ namespace AeroSimVR.Tests
         public void FlightComputerLossGivesDirectLaw()
         {
             Assert.That(f.DirectLaw, Is.False); inside.Wound(C("FLCS"), 0.9f, false); Run(0.1f); Assert.That(f.DirectLaw, Is.True);
+            inside.Wound(C("RADAR"), 0.9f, false); Assert.That(inside.RadarWorks, Is.False); Assert.That(inside.GunWorks, Is.True);
+        }
+
+        [Test]
+        public void MissileBurstHurtsTheNearSideMost()
+        {
+            inside.Blast(jet.transform.TransformPoint(new Vector3(-7f, 1f, -2f)), 80f);
+            float Side(string tag) => dmg.parts.Where(p => p.name.EndsWith(tag)).Sum(p => 1f - p.Health);
+            TestContext.WriteLine($"{id} left {Side("_L"):0.00} right {Side("_R"):0.00}\n{dmg.DamageSummary()}");
+            Assert.That(Side("_L"), Is.GreaterThan(Side("_R"))); Assert.That(Side("_L"), Is.GreaterThan(0.3f)); Assert.That(dmg.Crashed, Is.False, "one missile near the wingtip is survivable");
         }
 
         [Test]
@@ -132,6 +152,16 @@ namespace AeroSimVR.Tests
                 foreach (var o in wing.GetComponentsInChildren<Collider>()) Assert.That(Physics.GetIgnoreCollision(o, c), Is.True, o.name + " / " + c.name);
             var spin = f.Body.angularVelocity; physics.Simulate(Dt);
             Assert.That((f.Body.angularVelocity - spin).magnitude, Is.LessThan(0.05f), "no kick from the loose wing");
+        }
+
+        [Test]
+        public void ShotThroughBodyBreaksTheAirframe()
+        {
+            // skin panels go first (2026-12-24), then the tail section breaks off
+            var tail = dmg.parts.Single(p => p.name == "Jet_Tail");
+            for (int i = 0; i < 80 && !dmg.Crashed && !tail.Separated; i++) inside.Hit(jet.transform.TransformPoint(new Vector3(0, 0, -1f)), jet.transform.up, 1f);
+            Assert.That(tail.Separated, Is.True); Assert.That(dmg.Crashed, Is.False); Assert.That(f.engines.All(e => e.State == EngineState.Failed), Is.True, "engines went with the tail"); Assert.That(dmg.parts.Single(p => p.name == "Jet_Fin_L").Separated, Is.True);
+            Assert.That(dmg.parts.Single(p => p.name == "Jet_Spine").Separated, Is.True, "the cover in the line of fire is gone too");
         }
     }
 }

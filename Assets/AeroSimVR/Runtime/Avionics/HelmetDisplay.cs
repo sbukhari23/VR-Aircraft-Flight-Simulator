@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AeroSimVR.Combat;
 using AeroSimVR.Flight;
 using AeroSimVR.XR;
 using TMPro;
@@ -7,9 +8,12 @@ using UnityEngine;
 namespace AeroSimVR.Avionics
 {
     /// <summary>
-    /// The pilot's helmet display (2026-12-25), our own symbology: it is not tied to the glass of the HUD, so the flight path and
-    /// the horizon stay in view wherever the pilot looks. They lie on their true direction from the head; a small block with
-    /// speed, height, heading and G goes with the head and gives way when the pilot looks through the HUD or down at the panel.
+    /// The pilot's helmet display (2026-12-25): the HUD, not tied to its glass, so targets keep their boxes wherever the pilot looks.
+    /// Since 2026-12-27 it has the shapes, sizes, line width, colour and text lines of the HUD (<see cref="Symbology"/>, CombatHud). World
+    /// symbols (contacts, waypoint, gun lead, flight path, horizon) lie on their true direction from the head and are drawn here
+    /// also where they cross the glass; speed, height, weapon, seeker circle and launch zone go with the head and give way when the
+    /// pilot looks through the HUD or down at the panel. Only the chosen contact and the one looked at carry text: that is the
+    /// one the next press of "next target" takes. While it is on, the weapons lock what the pilot looks at.
     /// Lines are one mesh, drawn 40 m away over everything. Needs the battery.
     /// </summary>
     [DefaultExecutionOrder(150)]       // after the HUD (its glass and power are asked here)
@@ -19,28 +23,36 @@ namespace AeroSimVR.Avionics
         /// <summary>The pilot's choice, kept between flights.</summary>
         public static bool Shown { get => PlayerPrefs.GetInt(Key, 1) == 1; set => PlayerPrefs.SetInt(Key, value ? 1 : 0); }
 
-        public FlightModel flight; public AircraftSystems systems; public HudRenderer hud;
+        public FlightModel flight; public AircraftSystems systems; public WeaponSystem weapons; public HudRenderer hud; public CombatHud combatHud;
         public Material lineMaterial, textMaterial;
         [Tooltip("Metres from the head to the symbols.")] [Min(5)] public float distance = 40f;
-        [Tooltip("Line width, degrees.")] [Range(0.03f, 0.3f)] public float lineDegrees = 0.11f;
 
-        static readonly Color Own = new(0.40f, 1f, 0.52f, 0.95f), Alarm = new(1f, 0.16f, 0.12f, 1f), Faint = new(0.40f, 1f, 0.52f, 0.40f);
+        static readonly Color Alarm = new(1f, 0.16f, 0.12f, 1f);      // a missile on its way: the only thing that is not in the colour of the HUD
+        Color Own => hud != null ? hud.colour : new Color(0.35f, 1f, 0.45f, 1f);
+        Color Faint { get { var c = Own; c.a = 0.45f; return c; } }
 
         Transform view; Mesh mesh; MeshRenderer lines;
         readonly List<Vector3> verts = new(1024); readonly List<Color> colours = new(1024); readonly List<int> tris = new(1536);
         readonly List<TextMeshPro> pool = new(); int used; float nextText; bool freshText;
         Vector3 eye, right, up, forward;
-        float width;
+        float width, degrees = 1f;          // of one metre on the glass, symbolScale included
+
+        sealed class SkyPen : Symbology.IPen { public HelmetDisplay o; public Vector3 d; public Color c; public void Line(Vector2 a, Vector2 b) => o.Line(o.Offset(d, a.x * o.degrees, a.y * o.degrees), o.Offset(d, b.x * o.degrees, b.y * o.degrees), c); }
+        SkyPen pen;
+        SkyPen At(Vector3 d, Color c) { pen ??= new SkyPen { o = this }; pen.d = d; pen.c = c; return pen; }
+        float Glass => hud != null ? Mathf.Clamp(Vector3.Distance(hud.LayoutEye, hud.transform.position), 0.3f, 1.2f) : 0.65f;
+        float ScaleOf => hud != null ? hud.symbolScale : 1.25f;
 
         /// <summary>Drawn in the last frame (tests and tools).</summary>
         public bool Active { get; private set; }
+        public int Boxes { get; private set; }
         public int LabelsUsed => used;
         public int LineCount => tris.Count / 6;
 
         public Transform Head => hud != null && hud.eye != null ? hud.eye : Camera.main != null ? Camera.main.transform : null;
         public bool Ready => Shown && !OutsideView.Active && (systems == null || systems.BatteryOn) && Head != null;
 
-        void OnDisable() { if (view != null) view.gameObject.SetActive(false); Active = false; }
+        void OnDisable() { if (weapons != null) weapons.sight = weapons.head = null; if (view != null) view.gameObject.SetActive(false); Active = false; }
         void OnDestroy() { if (view != null) Dispose(view.gameObject); if (mesh != null) Dispose(mesh); }
         static void Dispose(Object o) { if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }
 
@@ -50,23 +62,30 @@ namespace AeroSimVR.Avionics
         public void Render()
         {
             Active = Ready && flight != null;
+            if (weapons != null) { weapons.sight = Active ? Head : null; weapons.head = OutsideView.Active ? null : Head; }
             if (view == null) { if (!Active) return; Build(); }
             if (view.gameObject.activeSelf != Active) view.gameObject.SetActive(Active);
-            verts.Clear(); colours.Clear(); tris.Clear(); used = 0;
+            verts.Clear(); colours.Clear(); tris.Clear(); used = 0; Boxes = 0;
             if (!Active) return;
             Transform head = Head; eye = head.position; right = head.right; up = head.up; forward = head.forward;
             view.SetPositionAndRotation(eye, Quaternion.identity);
-            width = Mathf.Tan(lineDegrees * Mathf.Deg2Rad) * distance;
+            width = (hud != null ? hud.lineWidth : 0.0007f) / Glass * distance; degrees = Mathf.Rad2Deg / Glass * ScaleOf;
+            if (combatHud != null) combatHud.Texts();
             freshText = !Application.isPlaying || Time.unscaledTime >= nextText; if (freshText) nextText = Time.unscaledTime + 0.1f;
 
             bool powered = hud != null && hud.Powered, throughHud = powered && hud.ThroughWindow(eye, eye + forward * distance);
             bool lookingDown = Vector3.Dot(forward, flight.transform.up) < -0.26f;      // about 15 degrees below the nose: reading the panel
+            Targets(powered);
             World(powered);
+            // the numbers of the visor would lie on those of the HUD as long as any of them is seen through its glass
+            foreach (var p in BlockEdge) throughHud |= powered && hud.ThroughWindow(eye, eye + Offset(forward, p.x, p.y));
             if (!throughHud && !lookingDown) HeadBlock();
             for (int i = used; i < pool.Count; i++) if (pool[i].enabled) pool[i].enabled = false;
             mesh.Clear(); mesh.SetVertices(verts); mesh.SetColors(colours); mesh.SetTriangles(tris, 0);
             mesh.bounds = new Bounds(Vector3.zero, Vector3.one * distance * 2.2f);
         }
+
+        static readonly Vector2[] BlockEdge = { new(-10.5f, 0f), new(-8f, 0f), new(-9.5f, -4f), new(8f, 0f), new(11f, 0f), new(0f, 6.6f), new(-4f, -6f), new(4f, -6f), new(0f, -3f), new(0f, 3f) };
 
         void Build()
         {
@@ -78,17 +97,64 @@ namespace AeroSimVR.Avionics
         }
 
         // ------------------------------------------------------------------ what it shows
+        void Targets(bool hudPowered)
+        {
+            // on the glass the HUD's own lines name the target; elsewhere the text stands at the symbol
+            bool Free(Vector3 d) => !(hudPowered && hud.ThroughWindow(eye, eye + d * distance));
+            Vector3 chosen = weapons != null && weapons.Ready && weapons.Target != null ? (weapons.Target.Position - eye).normalized : Vector3.zero;
+            var w = weapons; CombatTarget self = w != null ? w.Self : null, pick = w != null && w.Ready ? w.Target : null, looked = w != null && w.Ready ? w.LookedAt() : null;
+            foreach (var t in CombatTarget.All)
+            {
+                if (t == null || t == self || !t.Alive) continue;
+                Vector3 d = t.Position - eye; float range = d.magnitude;
+                if (range < 1f || range > WeaponSystem.SightRange && t != pick) continue;
+                d /= range; float off = Vector3.Dot(d, forward);
+                if (t == pick && off < 0.80f) Pointer(d, 0.046f, Own, off < 0.25f ? Named(t, range) : null);
+                if (off < 0.25f) continue;
+                Boxes++;
+                if (t == pick)
+                {
+                    float b = Symbology.BoxFor(t, range, Glass, ScaleOf), h = b * degrees;
+                    Symbology.Chosen(At(d, Own), b, w.Locked);
+                    if (!Free(d)) continue;
+                    Write(Offset(d, 0f, -h * (w.Locked ? 1.4f : 1f) - Small), Named(t, range), Own, Small);
+                    string call = w.ArmReminder ? "MASTER ARM" : w.Call; if (call.Length > 0) Write(Offset(d, 0f, h * (w.Locked ? 1.4f : 1f) + Small), call, Own, Small);
+                }
+                else { Symbology.Contact(At(d, Own), t.airborne, t.team == Team.Friendly); if (t == looked && Free(d) && Vector3.Dot(d, chosen) < 0.9986f) Write(Offset(d, 0f, -0.0026f * degrees - Small), Named(t, range), Own, Small); }
+            }
+
+            if (w == null) return;
+            if (w.Incoming != null)
+            {
+                Vector3 d = (w.Incoming.transform.position - eye).normalized; bool flash = Mathf.Repeat(Time.unscaledTime, 0.3f) < 0.2f;
+                if (flash) Symbology.Chosen(At(d, Alarm), Symbology.Box * 1.4f, true);
+                if (Vector3.Dot(d, forward) < 0.85f) Pointer(d, 0.056f, Alarm, (w.Incoming.RadarGuided ? "RADAR  " : "HEAT  ") + Km(w.IncomingRange));
+                else Write(Offset(d, 0f, -2.0f), (w.Incoming.RadarGuided ? "RADAR  " : "HEAT  ") + Km(w.IncomingRange), Alarm, Small);
+            }
+            if (w.Selected == Weapon.Gun && w.InRange && pick != null && self != null)
+            {
+                Vector3 lead = (GunFire.LeadPoint(w.transform.position, self.Velocity, pick.Position, pick.Velocity) - eye).normalized;
+                Symbology.GunPipper(At(lead, Own)); Vector3 to = (pick.Position - eye).normalized; if (Vector3.Dot(to, forward) > 0.25f) Line(to * distance, lead * distance, Own);
+            }
+        }
+
         void World(bool hudPowered)
         {
             bool Free(Vector3 d) => !(hudPowered && hud.ThroughWindow(eye, eye + d * distance));
+            if (combatHud != null && combatHud.Waypoint.HasValue)
+            {
+                Vector3 to = combatHud.Waypoint.Value - eye; float range = to.magnitude; Vector3 d = to / Mathf.Max(range, 1f);
+                if (Vector3.Dot(d, forward) > 0.25f)
+                {
+                    Symbology.Waypoint(At(d, Own)); if (Free(d)) Write(Offset(d, 0f, 0.004f * degrees + Small), combatHud.WaypointLabel + "  " + Km(range), Own, Small);
+                }
+                else if (weapons == null || weapons.Target == null) Pointer(d, 0.046f, Own, combatHud.WaypointLabel);
+            }
             Vector3 v = flight.Body != null ? flight.Body.linearVelocity : Vector3.zero;
             if (v.magnitude > 30f)
             {
                 Vector3 d = v.normalized;
-                if (Vector3.Dot(d, forward) > 0.3f && Free(d))
-                {
-                    Ring(d, 0.45f, 14, Own); Line(Offset(d, -1.3f, 0f), Offset(d, -0.45f, 0f), Own); Line(Offset(d, 0.45f, 0f), Offset(d, 1.3f, 0f), Own); Line(Offset(d, 0f, 0.45f), Offset(d, 0f, 0.95f), Own);
-                }
+                if (Vector3.Dot(d, forward) > 0.3f && Free(d)) Symbology.FlightPath(At(d, Own));
             }
             // horizon: short dashes every ten degrees around the direction of view, with the four quarters of the compass
             Vector3 flat = new(forward.x, 0f, forward.z); if (flat.sqrMagnitude < 0.05f) return;
@@ -99,7 +165,7 @@ namespace AeroSimVR.Avionics
                 if (Vector3.Dot(a, forward) < 0.3f || !Free(a) || !Free(b)) continue;
                 Line(a * distance, b * distance, Faint);
                 int h = (az % 360 + 360) % 360;
-                if (h % 90 == 0) Write(Level(az) * distance + Vector3.up * (distance * 0.016f), h == 0 ? "N" : h == 90 ? "E" : h == 180 ? "S" : "W", Faint, 0.7f);
+                if (h % 90 == 0) Write(Level(az) * distance + Vector3.up * (distance * 0.016f), h == 0 ? "N" : h == 90 ? "E" : h == 180 ? "S" : "W", Faint, Small);
             }
         }
 
@@ -107,19 +173,28 @@ namespace AeroSimVR.Avionics
 
         void HeadBlock()
         {
-            var s = flight.State; Vector3 d = forward;
-            Line(Offset(d, -0.75f, 0f), Offset(d, -0.25f, 0f), Own); Line(Offset(d, 0.25f, 0f), Offset(d, 0.75f, 0f), Own); Line(Offset(d, 0f, 0.25f), Offset(d, 0f, 0.75f), Own); Line(Offset(d, 0f, -0.25f), Offset(d, 0f, -0.75f), Own);
-            Frame(d, -12f, 0f, 1.9f, 0.75f); Frame(d, 12f, 0f, 2.3f, 0.75f);
-            Write(Offset(d, -12f, 0f), Number(Mathf.RoundToInt(s.airspeed * 1.94384f)), Own, 1.25f); Write(Offset(d, 12f, 0f), Number(Mathf.RoundToInt(s.altitude * 3.28084f / 10f) * 10), Own, 1.25f);
-            Write(Offset(d, -12f, -1.7f), freshText ? $"{s.loadFactor:0.0} G" : null, Own, 0.95f);
-            Write(Offset(d, 0f, 9f), freshText ? $"{Mathf.Repeat(Mathf.RoundToInt(s.headingDegrees), 360):000}" : null, Own, 0.95f);
-            string warn = s.stallWarning ? "STALL" : "";
-            if (warn.Length > 0) Write(Offset(d, 0f, 6.6f), warn, Alarm, 1.15f);
+            var s = flight.State; Vector3 d = forward; var w = weapons; const float wide = 9.5f, digits = 0.75f;
+            Symbology.Cross(At(d, Own));
+            Frame(d, -wide, 0f, 1.35f, 0.62f); Frame(d, wide, 0f, 1.6f, 0.62f);
+            Write(Offset(d, -wide, 0f), Number(Mathf.RoundToInt(s.airspeed * 1.94384f)), Own, digits); Write(Offset(d, wide, 0f), Number(Mathf.RoundToInt(s.altitude * 3.28084f)), Own, digits);
+            Write(Offset(d, -wide, -2.1f), freshText ? $"G {s.loadFactor:0.0}\nM {s.mach:0.00}\nα {s.angleOfAttack:0}" : null, Own, Small);
+            Write(Offset(d, 0f, 6.6f), freshText ? $"{Mathf.Repeat(Mathf.RoundToInt(s.headingDegrees), 360):000}" : null, Own, digits);
+            if (w == null) return;
+            if (CombatHud.HasSeeker(w)) Symbology.Seeker(At(d, Own), w.LockProgress);
+            if (CombatHud.HasRangeBar(w)) Symbology.RangeBar(At(d, Own), w);
+            if (combatHud != null) { Write(Offset(d, 0f, -5.6f), combatHud.Cue, Own, Small); Write(Offset(d, 0f, -6.6f), combatHud.Status, Own, Small); }
+            string warn = w.Incoming != null ? w.Incoming.RadarGuided ? w.Incoming.Blind ? "NOTCHED" : "NOTCH + CHAFF" : "FLARES" : w.Tracked ? "SAM" : s.stallWarning ? "STALL" : "";
+            if (warn.Length > 0) Write(Offset(d, 0f, 5.2f), warn, w.Incoming != null ? Alarm : Own, digits);
         }
 
         // ------------------------------------------------------------------ drawing: directions are seen from the head
-        static readonly Dictionary<int, string> numbers = new();
+        const float Small = 0.62f;           // height of the capitals, degrees
+        static string Named(CombatTarget t, float range) => t.displayName + "  " + Km(range);
+        static string Km(float metres) => metres < 1000f ? Number(Mathf.RoundToInt(metres / 50f) * 50) + " m" : Tenths(Mathf.RoundToInt(metres / 100f));
+        static readonly Dictionary<int, string> numbers = new(), tenths = new();
         static string Number(int n) { if (!numbers.TryGetValue(n, out var s)) { if (numbers.Count > 4000) numbers.Clear(); numbers[n] = s = n.ToString(); } return s; }
+        static string Tenths(int n) { if (!tenths.TryGetValue(n, out var s)) tenths[n] = s = (n / 10f).ToString("0.0") + " km"; return s; }
+
         /// <summary>Point beside a direction, in degrees along the head's axes, on the symbol sphere.</summary>
         Vector3 Offset(Vector3 d, float x, float y)
         {
@@ -137,11 +212,13 @@ namespace AeroSimVR.Avionics
         }
 
         void Frame(Vector3 d, float x, float y, float w, float h) { Vector3 a = Offset(d, x - w, y - h), b = Offset(d, x + w, y - h), e = Offset(d, x + w, y + h), f = Offset(d, x - w, y + h); Line(a, b, Own); Line(b, e, Own); Line(e, f, Own); Line(f, a, Own); }
-        void Ring(Vector3 d, float r, int n, Color c) => Arc(d, r, 1f, c, n);
-        void Arc(Vector3 d, float r, float part, Color c, int n = 28)
+
+        /// <summary>Arrow around the centre of view toward something the pilot cannot see.</summary>
+        void Pointer(Vector3 d, float radius, Color c, string text)
         {
-            int m = Mathf.Max(1, Mathf.RoundToInt(n * Mathf.Clamp01(part))); Vector3 last = Offset(d, 0f, r);
-            for (int i = 1; i <= m; i++) { float a = i * Mathf.PI * 2f / n; Vector3 p = Offset(d, Mathf.Sin(a) * r, Mathf.Cos(a) * r); Line(last, p, c); last = p; }
+            Vector2 p = new(Vector3.Dot(d, right), Vector3.Dot(d, up)); if (p.sqrMagnitude < 1e-6f) p = Vector2.right; p.Normalize();
+            Symbology.Arrow(At(forward, c), p, radius);
+            if (text != null) { Vector2 q = p * (radius * degrees + 1.2f); Write(Offset(forward, q.x, q.y), text, c, Small); }
         }
 
         /// <summary>Text at a point of the symbol sphere; height in degrees. A null text keeps what the label shows.</summary>

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AeroSimVR.Audio;
 using AeroSimVR.Avionics;
+using AeroSimVR.Combat;
 using AeroSimVR.Config;
 using AeroSimVR.Flight;
 using AeroSimVR.XR;
@@ -21,8 +22,8 @@ namespace AeroSimVR.Editor
             public Vector3 centreOfMass;
             /// <summary>Left thrust point in Blender coordinates (mirrored for the right engine).</summary>
             public Vector3 enginePoint;
-            public float capsuleRadius, capsuleLength, capsuleCentreZ, partMassScale = 1f, partStrengthScale = 1f;
-            public bool bayDoors;
+            public float radarY = -8.4f, capsuleRadius, capsuleLength, capsuleCentreZ, partMassScale = 1f, partStrengthScale = 1f;
+            public bool weaponBay;
             public string cockpitFbx = CockpitFbx;
             /// <summary>All-display cockpit: no gauges, no flap lever, GlassDisplay screens.</summary>
             public bool glassCockpit, mainsFoldOutboard, brakesWithSurfaces;
@@ -33,9 +34,8 @@ namespace AeroSimVR.Editor
             public Vector3 mainAxle = new(1.685f, 2.15f, -1.339f);
             public Action<Transform, List<AeroSurface>> aero;
             public Action<AircraftConfig> tuning;
-            public Vector3 wingTip;
-            /// <summary>Name of the paint in the base texture, then the other paints with their texture files.</summary>
-            public string livery; public (string name, string texture)[] otherLiveries = Array.Empty<(string, string)>();
+            public Vector3 gunMuzzle, wingTip;
+            public Vector3[] missileMounts;
             public float plumeRadius, plumeLength;
             /// <summary>Lights, aircraft space, right side (mirrored): navigation light, tail light, flashers, formation strips.</summary>
             public Vector3 navTip, tailLight, beaconTop, beaconBelly;
@@ -53,13 +53,13 @@ namespace AeroSimVR.Editor
 
         public static readonly AircraftSpec Hornet = new()
         {
-            livery = "Ember Wake", otherLiveries = new[] { ("Splinter", "FA18Inspired_Splinter") },
             name = "FA18Inspired", displayName = "F/A-18-inspired", glass = new Color(0.04f, 0.06f, 0.07f, 0.35f),
             centreOfMass = CentreOfMass, enginePoint = new Vector3(0.60f, 8.15f, -0.19f),
             capsuleRadius = 0.81f, capsuleLength = 17.45f, capsuleCentreZ = 0.675f,
             noseAxle = new Vector2(-4.15f, 0.302f - GearHeight), mainAxle = new Vector3(1.685f, 2.22f, 0.41f - GearHeight),
             aero = HornetAero, tuning = ApplyFlightTuning, notes = HornetNotes,
-            wingTip = U(-6.36f, 3.9f, -0.2f),
+            gunMuzzle = new Vector3(0f, 0.46f, 7.0f), wingTip = U(-6.36f, 3.9f, -0.2f),
+            missileMounts = new[] { U(4.78f, 1.6f, -0.55f), U(-4.78f, 1.6f, -0.55f), U(3.5f, 1.0f, -0.45f), U(-3.5f, 1.0f, -0.45f) },
             plumeRadius = 0.42f, plumeLength = 5.5f,
             navTip = new Vector3(6.36f, -0.09f, -1.60f), tailLight = new Vector3(1.86f, 2.66f, -7.06f), beaconTop = new Vector3(0f, 0.85f, -0.30f), beaconBelly = new Vector3(0f, -0.94f, -3.90f),
             formationNose = "Jet_Nose", formNoseZ = new Vector2(6.65f, 7.50f), formNoseY = new Vector2(-0.10f, -0.17f), formFinZ = new Vector2(-6.30f, -5.60f), formFinY = new Vector2(1.95f, 1.95f),
@@ -70,17 +70,17 @@ namespace AeroSimVR.Editor
         /// controlled post-stall flight. Asset names keep the earlier "F22Inspired" so GUIDs and scenes stay valid.</summary>
         public static readonly AircraftSpec Raptor = new()
         {
-            livery = "Starscream", otherLiveries = new[] { ("Void Shard", "F22Inspired_VoidShard") },
             name = "F22Inspired", displayName = "F-22A Raptor", glass = new Color(0.16f, 0.11f, 0.03f, 0.34f),
             centreOfMass = new Vector3(0f, -0.06f, -2.81f), enginePoint = new Vector3(0.715f, 8.27f, -0.11f),
-            capsuleRadius = 0.80f, capsuleLength = 16.5f, capsuleCentreZ = 0.10f, partMassScale = 1.25f, partStrengthScale = 1.17f,
+            capsuleRadius = 0.80f, capsuleLength = 16.5f, capsuleCentreZ = 0.10f, radarY = -7.45f, partMassScale = 1.25f, partStrengthScale = 1.17f,
             cockpitFbx = ProjectSetup.Root + "/Art/Aircraft/F22Inspired/Cockpit/F22_Cockpit.fbx", glassCockpit = true, leaningHud = true, mainsFoldOutboard = true, brakesWithSurfaces = true, flapDegrees = 35f,
             noseAxle = new Vector2(-2.45f, -1.868f), mainAxle = new Vector3(1.615f, 3.57f, -1.760f),
-            bayDoors = true, aero = RaptorAero, tuning = RaptorTuning,
+            weaponBay = true, aero = RaptorAero, tuning = RaptorTuning,
             notes = "F-22A Raptor: 18.92 m long, 13.56 m span, 5.08 m high. Pitch thrust vectoring (±20°) and controlled post-stall flight to 60° AoA. " +
                     "Visual: F22Inspired.fbx, built by script in Blender (Aircraft_C_F22/build_f22.py, stations measured from a three-view drawing). Mass, thrust, fuel and limits follow " +
                     "public figures; aerodynamic coefficients are our own tuning, not validated aircraft data.",
-            wingTip = U(-6.7f, 5.3f, -0.14f),
+            gunMuzzle = new Vector3(1.55f, 0.46f, 0.25f), wingTip = U(-6.7f, 5.3f, -0.14f),
+            missileMounts = new[] { U(0.44f, 0.75f, -1.08f), U(-0.44f, 0.75f, -1.08f) },
             plumeRadius = 0.40f, plumeLength = 6.5f,
             navTip = new Vector3(6.80f, -0.15f, -4.60f), tailLight = new Vector3(2.76f, 2.70f, -7.42f), beaconTop = new Vector3(0f, 0.60f, -1.20f), beaconBelly = new Vector3(0f, -0.94f, 1.60f),
             formationNose = "Jet_Nose", formNoseZ = new Vector2(6.50f, 7.25f), formNoseY = new Vector2(0.09f, 0.03f), formFinZ = new Vector2(-6.45f, -5.65f), formFinY = new Vector2(1.95f, 1.95f),
@@ -95,7 +95,7 @@ namespace AeroSimVR.Editor
         const string HornetNotes =
             "Conventional twin-engine jet. Numerical defaults are provisional tuning inputs, not validated aircraft data. " +
                 "Visual: FA18Inspired.fbx, airframe v2 built by script in Blender (build_airframe_v2.py) to F/A-18E/F-class " +
-                "proportions (12.8 m span over the tip rails, 18.3 m length, 4.9 m height): wing root trailing edge 13.55 m from the nose, raked " +
+                "proportions (13.6 m span, 18.3 m length, 4.9 m height): wing root trailing edge 13.55 m from the nose, raked " +
                 "intakes under the LEX, nozzles inside the stabilator tips. Uses the existing paint atlas (2K ASTC on Quest); " +
                 "hinge pivots on ailerons, flaps, stabilators, rudders and canopy driven by ControlSurfaceRig. Model origin is the " +
                 "fuselage datum; wheels touch down 2.10 m below it.";
@@ -183,13 +183,6 @@ namespace AeroSimVR.Editor
             c.maxBrakeTorqueNm = 16500f;
         }
 
-        static void AddLiveries(GameObject root)
-        {
-            var main = AssetDatabase.LoadAssetAtPath<Material>(spec.MaterialDir + "/" + spec.name + "_Paint.mat");
-            root.AddComponent<AircraftLivery>().paints = new[] { new AircraftLivery.Paint { name = spec.livery, material = main } }
-                .Concat(spec.otherLiveries.Select(l => new AircraftLivery.Paint { name = l.name, material = JetAssets.PaintVariant(spec, l.texture) })).ToArray();
-        }
-
         static AudioClip Clip(string name) => AssetDatabase.LoadAssetAtPath<AudioClip>(ProjectSetup.Root + "/Audio/" + name + ".wav");
 
         /// <summary>The team's cockpit and engine sound set, the same on every aircraft.</summary>
@@ -210,16 +203,16 @@ namespace AeroSimVR.Editor
         }
 
         /// <summary>The six displays of the glass cockpit: a drawing mesh, a title line and a text block just in front of each
-        /// screen quad. The damage reference is filled in by AddEquipment.</summary>
+        /// screen quad. Weapon and damage references are filled in by AddCombat.</summary>
         static void AddGlassDisplays(GameObject root, Transform ct, FlightModel flight, AircraftSystems systems)
         {
             var rt = root.transform;
             foreach (var (screen, page, alternate) in !spec.glassCockpit ? new[]
             {
-                ("MFD_Left_Screen", GlassDisplay.Page.Map, GlassDisplay.Page.Terrain), ("MFD_Right_Screen", GlassDisplay.Page.Systems, GlassDisplay.Page.Damage),
+                ("MFD_Left_Screen", GlassDisplay.Page.Map, GlassDisplay.Page.Stores), ("MFD_Right_Screen", GlassDisplay.Page.Systems, GlassDisplay.Page.Damage),
             } : new[]
             {
-                ("PMFD_Screen", GlassDisplay.Page.Map, GlassDisplay.Page.Map), ("SMFD_L_Screen", GlassDisplay.Page.Engines, GlassDisplay.Page.Engines), ("SMFD_R_Screen", GlassDisplay.Page.Terrain, GlassDisplay.Page.Terrain),
+                ("PMFD_Screen", GlassDisplay.Page.Map, GlassDisplay.Page.Map), ("SMFD_L_Screen", GlassDisplay.Page.Engines, GlassDisplay.Page.Defence), ("SMFD_R_Screen", GlassDisplay.Page.Terrain, GlassDisplay.Page.Stores),
                 ("SMFD_C_Screen", GlassDisplay.Page.Systems, GlassDisplay.Page.Damage), ("UFD_L_Screen", GlassDisplay.Page.Cautions, GlassDisplay.Page.Cautions), ("UFD_R_Screen", GlassDisplay.Page.Standby, GlassDisplay.Page.Standby),
                 ("Readout_Screen", GlassDisplay.Page.Readout, GlassDisplay.Page.Readout),
             })
@@ -228,14 +221,14 @@ namespace AeroSimVR.Editor
                 var vs = sc.GetComponent<MeshFilter>().sharedMesh.vertices.Select(v => rt.InverseTransformPoint(sc.TransformPoint(v))).ToArray();
                 Vector2 half = new((vs.Max(v => Vector3.Dot(v, f.U)) - vs.Min(v => Vector3.Dot(v, f.U))) * 0.5f, (vs.Max(v => Vector3.Dot(v, f.V)) - vs.Min(v => Vector3.Dot(v, f.V))) * 0.5f);
                 var go = Child(ct, screen.Replace("_Screen", "_Display"), rt.InverseTransformPoint(PartCentre(sc)) + n * 0.0012f, OnFace(n, f.V)).gameObject;
-                go.AddComponent<MeshFilter>(); var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = JetAssets.DisplayMaterial();
+                go.AddComponent<MeshFilter>(); var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = GameContent.DisplayMaterial();
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false;
                 var g = go.AddComponent<GlassDisplay>(); g.page = page; g.alternate = alternate; g.flight = flight; g.systems = systems; g.aircraftFrame = rt; g.halfSize = half * 0.97f; g.pressRadius = half.y * 0.75f;
                 bool readout = page == GlassDisplay.Page.Readout, small = screen.StartsWith("UFD") || readout; bool big = page == GlassDisplay.Page.Map && spec.glassCockpit;
                 var green = new Color(0.62f, 1f, 0.68f);
                 float line = half.y * (small ? 0.24f : big ? 0.10f : 0.12f);
                 g.title = Text(go.transform, "Title", new Vector3(0f, half.y * (small ? 0.84f : 0.92f), -0.0012f), Quaternion.identity, line * 9f, TMPro.TextAlignmentOptions.Center, new Color(0.9f, 0.95f, 1f), new Vector2(half.x * 1.9f, line));
-                bool top = page is GlassDisplay.Page.Readout or GlassDisplay.Page.Systems or GlassDisplay.Page.Cautions;
+                bool top = page is GlassDisplay.Page.Readout or GlassDisplay.Page.Stores or GlassDisplay.Page.Systems or GlassDisplay.Page.Cautions;
                 var box = new Vector2(half.x * 1.84f, half.y * (readout ? 1.96f : small ? 1.35f : 1.78f));
                 var b = Text(go.transform, "Body", new Vector3(0f, half.y * (readout ? 0f : !small ? -0.06f : top ? -0.02f : -0.18f), -0.0012f), Quaternion.identity, line * 8f, top ? TMPro.TextAlignmentOptions.TopLeft : TMPro.TextAlignmentOptions.BottomLeft, green, box);
                 b.enableAutoSizing = true; b.fontSizeMax = line * 8.5f; b.fontSizeMin = b.fontSizeMax * 0.45f; b.overflowMode = TMPro.TextOverflowModes.Truncate;
@@ -244,46 +237,49 @@ namespace AeroSimVR.Editor
             }
         }
 
-        /// <summary>Contextual controls, visor, outside camera, pause, bay doors, vectoring nozzles, exhaust and crash effects.</summary>
-        static void AddEquipment(GameObject root)
+        /// <summary>Weapons, target identity, combat HUD, tactical page, bay doors, vectoring nozzles and exhaust effects.</summary>
+        static void AddCombat(GameObject root)
         {
             var rt = root.transform;
             var flight = root.GetComponent<FlightModel>(); var systems = root.GetComponent<AircraftSystems>();
-            root.AddComponent<ContextControls>();
+            var self = root.AddComponent<CombatTarget>();
+            self.displayName = "PLAYER"; self.team = Team.Friendly; self.maxHealth = 160f; self.hitRadius = 5f; self.explosionSize = 30f;
+            var w = root.AddComponent<WeaponSystem>();
+            w.gunMuzzle = spec.gunMuzzle; w.missileMounts = spec.missileMounts;
+            w.missileVisual = GameContent.MissilePrefab(); w.missileTrail = GameContent.TrailMaterial();
+            w.gunLoop = Clip("fx_gun_loop"); w.lockTone = Clip("fx_lock_loop"); w.seekTone = Clip("fx_seek_loop"); w.launchWarning = Clip("fx_missile_warning_loop"); w.flareClip = Clip("fx_flare");
+            root.AddComponent<ContextControls>().weapons = w;
             root.AddComponent<ControlHints>().textMaterial = HudTextMaterial();
-            // this version of the jets flies clean: the stores of the model come off, the pylons stay
-            foreach (var t in rt.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("Store_")).ToArray()) UnityEngine.Object.DestroyImmediate(t.gameObject);
 
             Transform Part(string n) => rt.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == n);
-            if (spec.bayDoors)
+            if (spec.weaponBay)
             {
-                var bay = root.AddComponent<BayDoorAnimator>(); bay.systems = systems;
+                var bay = root.AddComponent<WeaponBayAnimator>(); bay.weapons = w;
                 bay.doors = new[] { "BayDoor_LO", "BayDoor_LI", "BayDoor_RO", "BayDoor_RI", "SideBayDoor_L", "SideBayDoor_R" }.Select(n => Find(rt, n)).Select(d =>
                 {
                     var axis = new[] { Vector3.right, Vector3.up, Vector3.forward }.OrderByDescending(l => Mathf.Abs(Vector3.Dot(d.TransformDirection(l), rt.forward))).First();
-                    return new BayDoorAnimator.Door { door = d, localAxis = axis * SwingSign(d, rt, rt.InverseTransformDirection(d.TransformDirection(axis)), d.name.StartsWith("Side") ? Mathf.Sign(rt.InverseTransformPoint(PartCentre(d)).x) * Vector3.right : Vector3.down), openDegrees = d.name.StartsWith("Side") ? 80f : 92f };
+                    return new WeaponBayAnimator.Door { door = d, localAxis = axis * SwingSign(d, rt, rt.InverseTransformDirection(d.TransformDirection(axis)), d.name.StartsWith("Side") ? Mathf.Sign(rt.InverseTransformPoint(PartCentre(d)).x) * Vector3.right : Vector3.down), openDegrees = d.name.StartsWith("Side") ? 80f : 92f };
                 }).ToArray();
             }
             var nozzles = new[] { Part("Nozzle_L"), Part("Nozzle_R") }.Where(t => t != null).ToArray();
-            if (spec.bayDoors) flight.nozzleVisuals = nozzles;
+            if (spec.weaponBay) flight.nozzleVisuals = nozzles;
 
             var hud = root.GetComponentInChildren<HudRenderer>(true);
-            var helmet = root.AddComponent<HelmetDisplay>(); helmet.flight = flight; helmet.systems = systems; helmet.hud = hud;
-            helmet.lineMaterial = JetAssets.VisorMaterial(); helmet.textMaterial = HudTextMaterial();
+            var ch = root.AddComponent<CombatHud>(); ch.weapons = w; ch.hud = hud;
+            AddStations(root, w); AddArmPanel(root, w);
+            var helmet = root.AddComponent<HelmetDisplay>(); helmet.flight = flight; helmet.systems = systems; helmet.weapons = w; helmet.hud = hud; helmet.combatHud = ch;
+            helmet.lineMaterial = GameContent.VisorMaterial(); helmet.textMaterial = HudTextMaterial();
             root.AddComponent<OutsideView>().flight = flight;
-            var session = root.AddComponent<SessionControls>(); session.boardMaterial = JetAssets.BoardMaterial(); session.textMaterial = HudTextMaterial(); session.click = Clip("ui_click");
+            var session = root.AddComponent<AeroSimVR.Mission.SessionControls>(); session.boardMaterial = GameContent.BoardMaterial(); session.textMaterial = HudTextMaterial(); session.click = Clip("ui_click");
 
-            foreach (var g in root.GetComponentsInChildren<GlassDisplay>(true)) { g.damage = root.GetComponent<AircraftDamage>(); }
+            foreach (var g in root.GetComponentsInChildren<GlassDisplay>(true)) { g.weapons = w; g.combatHud = ch; g.damage = root.GetComponent<AircraftDamage>(); }
 
             var fx = root.AddComponent<JetEffects>(); fx.flight = flight;
             var holder = Child(rt, "Effects", Vector3.zero, Quaternion.identity);
-            fx.plumes = JetAssets.AddPlumes(holder, spec);
+            fx.plumes = GameContent.AddPlumes(holder, spec);
             for (int i = 0; i < fx.plumes.Length && i < flight.nozzleVisuals.Length; i++)      // the flame swings with its nozzle
                 if (flight.nozzleVisuals[i] != null) fx.plumes[i].SetParent(flight.nozzleVisuals[i], true);
-            (fx.tipTrails, fx.contrails) = JetAssets.AddTrails(holder, spec);
-            var crash = Child(holder, "Crash Effects", Vector3.zero, Quaternion.identity).gameObject.AddComponent<CrashEffects>();
-            crash.glowMaterial = JetAssets.GlowMaterial(); crash.smokeMaterial = JetAssets.SmokeMaterial(); crash.explosionNear = Clip("fx_explosion_near"); crash.explosionFar = Clip("fx_explosion_far");
-            AddLiveries(root);
+            (fx.tipTrails, fx.contrails) = GameContent.AddTrails(holder, spec);
         }
     }
 }

@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6eb1cea8568b93041a30be52a42ae4f7, type: 3}
+  m_Name: CombatKit
+  m_EditorClassIdentifier: AeroSimVR.Runtime::AeroSimVR.Combat.CombatKit
+  glow: {fileID: 2100000, guid: 5e53a9fbca1c7134399752a5ce9e4612, type: 2}
+  smoke: {fileID: 2100000, guid: b3bf5a62f3fadd340bebe242f87dc7a0, type: 2}
+  explosionNear: {fileID: 8300000, guid: 294ed3f4dcd2d544296a63ef674334ad, type: 3}
+  explosionFar: {fileID: 8300000, guid: ae0c2f249ac7c474b8f0df004bee66dd, type: 3}
+  missileLaunch: {fileID: 8300000, guid: a58a46ddf7612bc4392396f286934ac3, type: 3}
+  thunder: {fileID: 8300000, guid: 80ce768ad1a1eb841aba0ca33c810bb3, type: 3}
+  range: {fileID: 2593327058093066129, guid: f3a30c3b1b1cd8b49906bb7930f82084, type: 3}
