@@ -20,6 +20,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_Project/Scenes/Terrain.unity
     guid: fef15e67d542d164fb60cd62595f59d4
+  - enabled: 1
+    path: Assets/AeroSimVR/Scenes/Sortie.unity
+    guid: 2d12b556b8edd474b9f3b22dd297e785
   m_configObjects:
     com.unity.xr.arfoundation.simulation_settings: {fileID: 11400000, guid: 6c665199dc70dd441a3ee5dfeb5bd215, type: 2}
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 804c90a8a57cc334daea57b329098578, type: 2}

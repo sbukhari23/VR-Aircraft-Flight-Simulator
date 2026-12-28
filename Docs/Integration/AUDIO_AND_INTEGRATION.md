@@ -81,15 +81,15 @@ The pause board's way out leads to the main menu (`SessionControls.Exit`), unles
 
 ### Failure to practise (`failure` + `FailureScenario`)
 
-Chosen in the Selection Menu ("Failure", default None). It strikes once per flight, after 30 seconds in the air; touching the
-ground starts the count again. The jet stays flyable in every case.
+Chosen in the Selection Menu ("Failure", default None) with a level in the row below ("How bad", `failureSeverity`, default Medium). It
+strikes once per flight, after 30 seconds in the air; touching the ground starts the count again. The jet can be flown in every case.
 
-| `FailureType` | What happens |
-|---|---|
-| `EngineFailure` | One engine (left or right by chance) stops: half the thrust, the jet yaws |
-| `HydraulicFailure` | One of the two circuits loses its pressure: the control surfaces move slower |
-| `ElectricalFailure` | The generator fails: the displays drop out in bursts |
-| `ControlSurfaceJam` | One aileron stays where it is: the jet wants to roll |
+| `FailureType` | Low | Medium | High |
+|---|---|---|---|
+| `EngineFailure` | One engine (left or right by chance) stops | The other one loses power and its afterburner | The other one catches fire: expect to glide |
+| `HydraulicFailure` | One circuit lost, slower controls | The other circuit is weak: slow controls | The pressure drains away until the controls hardly move |
+| `ElectricalFailure` | The displays flicker | Displays dark most of the time, no radar | All displays dark, no radar, slow controls |
+| `ControlSurfaceJam` | One aileron sticks where it is | One aileron runs to half: the jet rolls | One aileron runs to its stop, a rudder jams |
 
 The HUD names it for ten seconds (ENGINE, HYD, GEN, JAM) and the damage and caution pages keep it.
 
@@ -165,7 +165,7 @@ Scenes: `MainMenu.unity` -> `SelectionMenu.unity` -> Airport (through `SceneFlow
 
 - `MenuKit.cs`: builds world-space XR canvases in code (page, text, button, segmented choice, stepper). Ray + trigger via `TrackedDeviceGraphicRaycaster` and `XRUIInputModule`. Panel is world-locked 2 m in front of the player; buttons are 84 px tall (large targets); the selected option is amber.
 - `MainMenuScreen.cs`: Start flight, Settings, Quit. Settings: Turning (Snap/Smooth), Snap angle (15-90 deg), Walk with stick (Off = teleport only), Volume (0-100%), Vibration, Reset seat position. Every change is written to `SessionState` and saved at once; `SessionBindings` applies it in the next scene.
-- `SelectionMenuScreen.cs`: Aircraft (from `AircraftCatalog`), Time of day (Day/Dusk), Mode (Guided start / Free flight). Fly saves and calls `SceneFlow.EnterEnvironment(Airport)`. Free flight sets `scenarioId = "free"` and `WalkthroughGuide` does not start.
+- `SelectionMenuScreen.cs`: Aircraft (from `AircraftCatalog`), Time of day (Day/Dusk), Mode (Guided start / Free flight), Weapons, Failure and How bad. Fly saves and calls `SceneFlow.EnterEnvironment(Airport)`. Free flight sets `scenarioId = "free"` and `WalkthroughGuide` does not start.
 - Both menu scenes use the XR Origin with locomotion turned off, so the player stands still while choosing.
 
 ## 7. Integration history

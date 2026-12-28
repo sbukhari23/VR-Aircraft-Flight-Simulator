@@ -1,7 +1,7 @@
 """F-22A airframe: paints base colour and normal map in 3D from f22_maps.npz (2026-12-25, airframe v3).
 
     python f22_paint.py [starscream|void|grey]
-starscream: non-commercial fan paint, warm grey with black markings from f22_starscream.py (default since 2026-12-25).
+starscream: fan livery, warm grey with black markings from f22_starscream.py (default since 2026-12-25, private use).
 void: "Void Shard", our own scheme: violet-black crystal facets, growing smaller towards nose, wing tips and fins, with thin
 cyan fracture lines. grey: two-tone grey of the type. No insignia, serials or unit markings on either.
 Blender coordinates: nose -Y (tip -8.45), up +Z, pilot's left +X.
@@ -115,10 +115,12 @@ if SCHEME == "starscream":
     col = bare * (1 + .055 * tone)[..., None]
     under = smooth(-.2, -.6, n[..., 2])[..., None]; col = col * (1 - .10 * under)
     trim = np.where(wing & (d > wte - .22), 1, 0) + np.where(fin & (d > fte - .16), 1, 0); col = col * (1 - .10 * np.clip(trim, 0, 1))[..., None]
-    k = np.where((wing | body) & (d > 4.2), S.plan(x, d) * smooth(.12, .34, n[..., 2]), 0)
-    outer = n[..., 0] * np.sign(x) > .2                                  # the fins carry their lines on the outer faces
-    k = np.where(fin & outer, S.fin(np.clip(h, 0, 1), d - fle, fte - fle), k)
-    k = np.where(tail & (n[..., 2] > .3) & (np.abs(d - sle - .55) < .05) & (ax > 2.6) & (ax < 3.9), 1, k)
+    # 2026-12-27: the whole jet carries the marks, not only what is seen from above
+    up_, down = smooth(.12, .34, n[..., 2]), smooth(.12, .34, -n[..., 2])
+    k = np.where((wing | body) & (d > 4.2), S.plan(x, d) * up_ + S.belly(x, d) * down, 0)
+    flank = body & (d > 4.2) & (d < 14.75); k = np.where(flank, np.maximum(k, np.where(x > 0, S.side(z, d, True), S.side(z, d, False)) * (1 - up_) * (1 - down)), k)
+    k = np.where(fin & (np.abs(n[..., 0]) > .2), S.fin(np.clip(h, 0, 1), d - fle, fte - fle), k)
+    k = np.where(tail & (np.abs(n[..., 2]) > .3) & (np.abs(d - sle - .55) < .05) & (ax > 2.6) & (ax < 3.9), 1, k)
     # worn paint: chips and scratches along the airflow let the metal through
     chips = smooth(.62, .74, noise(9.0, 31) * .6 + noise(23.0, 32) * .5 + .35 * noise(1.3, 33)); k = k * (1 - .8 * chips)
     col = col * (1 - k[..., None]) + ink * k[..., None]

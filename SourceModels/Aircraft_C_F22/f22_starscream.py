@@ -55,9 +55,10 @@ def emblem(img, cx, cy, r, which):
             M([(.06, .04), (.14, .04), (.14, .44), (.38, .66), (.24, .70), (.06, .52)])
 
 
-def build_plan():
+def build_plan(under=False):
+    """Top view, or the underside: the same marks with other cuts, and the emblems on the other wings so they sit back to back."""
     X, D = grid(); mid = X.shape[1] // 2; black = np.zeros(X.shape, bool); cx, cy, R = 3.62, 12.20, .60
-    for sg, seed in ((1, 11), (-1, 29)):
+    for sg, seed in ((1, 11), (-1, 29)) if not under else ((1, 67), (-1, 83)):
         cut = np.s_[:, :mid] if sg > 0 else np.s_[:, mid:]
         ax, d = np.abs(X[cut]), D[cut]; wle, wte = 8.49 + (ax - 2.15) * T42, 15.70 - (ax - 2.15) * T17
         c = (d - wle) * np.cos(np.radians(42)); along = (ax - 2.15) / np.cos(np.radians(42))
@@ -91,7 +92,7 @@ def build_plan():
         k |= (ax < 2.10) & (d > 5.0) & (d < 14.75) & np.where(d < seam, chev, deck & (d > seam + .10))
         black[cut] = k & ~(r < R)
     img = Image.fromarray((black * 255).astype(np.uint8))
-    emblem(img, cx, cy, R * .98, "mask"); emblem(img, -cx, cy, R * .98, "glyph")
+    m = -1 if under else 1; emblem(img, m * cx, cy, R * .98, "mask"); emblem(img, -m * cx, cy, R * .98, "glyph")
     return np.asarray(img.resize((img.width // 2, img.height // 2), Image.LANCZOS), np.float32) / 255
 
 
@@ -103,6 +104,15 @@ def sample(a, u, v):
 def plan(x, d): return sample(PLAN, (X0 - x) * PPM / 2 - .5, d * PPM / 2 - .5)
 
 
+def belly(x, d): return sample(BELLY, (X0 - x) * PPM / 2 - .5, d * PPM / 2 - .5)
+
+
+def side(z, d, left):
+    """Flanks of the body: slanted blocks that link the back to the belly. z = metres above the reference line."""
+    a = bands(z + .16 * np.clip(d - 9.0, -3, 3) * .25, d, [(-.62, -.36, 4.4, 14.4, .8), (-.28, -.23, 5.2, 13.8, .8), (-.12, .16, 4.8, 14.2, -.8), (.24, .29, 6.0, 13.5, -.8), (.38, .62, 6.4, 13.8, .8)], 97 if left else 101, .9, 1.2)
+    return a.astype(np.float32)
+
+
 def fin(h, c, chord):
     """h = 0..1 up the fin, c = metres aft of its leading edge. Thin hooked lines, as sparse as on the film's jet."""
     q = c - .10 * np.abs(((h * 3) % 1) - .5)
@@ -111,7 +121,7 @@ def fin(h, c, chord):
     return ((a | b) & (c < chord - 1.05)).astype(np.float32)
 
 
-PLAN = build_plan()
+PLAN, BELLY = build_plan(), build_plan(True)
 if __name__ == "__main__":
     x, d = grid(); x, d = x[::3, ::3], d[::3, ::3]; ax = np.abs(x); k = plan(x, d)
     w = (ax > 2.15) & (ax < 6.78) & (d > 8.49 + (ax - 2.15) * T42) & (d < 15.70 - (ax - 2.15) * T17); b = (ax < np.clip(.33 * d, 0, 2.15)) & (d < 16)

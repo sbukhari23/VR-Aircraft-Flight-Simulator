@@ -23,6 +23,7 @@ A standalone VR jet simulator for Meta Quest 3: walk around the aircraft on the 
 | Cockpit | Persistent interaction space, loaded additively |
 | Airport | Apron walk-around (teleport), taxi, takeoff, landing |
 | Terrain | Cruise and navigation |
+| Sortie (`Assets/AeroSimVR/Scenes`) | Missions: island base, briefing, enemies |
 
 ## Folder layout (Assets/_Project)
 
@@ -42,7 +43,7 @@ Keep third-party packages and Asset Store imports outside _Project.
 ### Flight systems module: Assets/AeroSimVR
 
 Two flyable jets, an F/A-18E-inspired one and an F-22A (flight model, fly-by-wire, damage and break-up, VR cockpit, HUD/displays, Quest build
-tools, 163 EditMode tests) live in `Assets/AeroSimVR` as one self-contained module, with their Blender sources in
+tools, EditMode tests), with weapons, enemies, missions and an island base, live in `Assets/AeroSimVR` as one self-contained module, with their Blender sources in
 `SourceModels/` and its documentation in `Docs/AeroSimVR/`. To use a jet, start with `Assets/AeroSimVR/README.md`. It keeps its own
 folder so its editor tools, tests and exporters use the same paths as the module's development workspace; scripts can
 move into `_Project/Scripts/Flight` later without changing behaviour.

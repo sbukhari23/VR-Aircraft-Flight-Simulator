@@ -95,7 +95,7 @@ Run in order. **E** = verified in the Editor (27 Dec 2026), **Q** = must be chec
 | M2 Settings saved | Smooth, angle -, Walk On, Volume -2, Vibration Off | Session: smooth, 30 deg, smoothMove, 0.8, haptics off; written to session.json; panel shows 30 deg / 80% | Pass |
 | M3 Back and Start | Back -> Start flight | Selection menu loads | Pass |
 | M4 Selection -> Fly | F-22, Dusk, Free flight -> Fly | Airport + Cockpit loaded, F-22 spawned, dusk sun, no walkthrough, 0 errors | Pass |
-| M6 Failure choice | Selection menu → Failure → Engine failure → Fly, take off | One engine stops after 30 s in the air, HUD shows ENGINE, jet stays flyable | See `FailureAndRigTests`; to do on Quest |
+| M6 Failure choice | Selection menu → Failure → Engine failure → Fly, take off | 30 s in the air: Low stops one engine, Medium also weakens the other, High sets the other on fire; HUD shows ENGINE, jet can be flown | See `FailureAndRigTests`; to do on Quest |
 | M5 Headset | Point and pull trigger on every button | Ray hits, click sound, readable at arm's length | To do on Quest |
 
 ## 4. Real-user validation (XR guideline: validate with the user)
