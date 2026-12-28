@@ -143,14 +143,14 @@ namespace FlightSim.Walkthrough
             if (fader != null) yield return fader.Fade(1f, fadeSeconds);
             var rig = FindFirstObjectByType<CockpitPilotRig>();
             var player = rig != null ? rig.SeatedOrigin : null;
-            if (player != null) GatherAround(rig.transform);
+            if (player != null) { ServicePoint.TurnOut(rig.gameObject); GatherAround(rig.transform); }
             Quaternion facing = ground.rotation * Quaternion.Euler(0f, 90f, 0f);
             if (player != null && rig.LeaveSeat(transform.position, facing))
             {
                 IsSeated = false;
                 SessionControls.ClimbOut = null;
                 ShowGround(true);
-                yield return null;                              // the head pose for standing arrives first
+                yield return null; yield return null; yield return null;        // the head pose for standing arrives first
                 CockpitPilotRig.StandAt(player, transform.position, facing);
                 var session = SessionState.Instance;
                 if (session != null) session.Data.view = ViewPoint.AirportLeft;

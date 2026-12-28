@@ -33,7 +33,7 @@ namespace FlightSim.Environments
         HangarWalk walk;
         EnvironmentSwitch world;
         InputAction back;
-        float held, seconds, visitorHeight; bool changingSeat;
+        float held, seconds, visitorHeight; bool changingSeat; XROrigin.TrackingOriginMode standing = XROrigin.TrackingOriginMode.Floor;
 
         public static AirportSortie Current { get; private set; }
         public FlightModel Flight => flight;
@@ -193,11 +193,13 @@ namespace FlightSim.Environments
             changingSeat = true;
             var fader = SceneFlow.Instance.GetComponent<ScreenFader>();
             yield return fader.Fade(1f, 0.3f);
+            ServicePoint.TurnOut(cockpit.gameObject);
             HangarWalk.AtLadder(cockpit.gameObject, visitorHeight, out Vector3 at, out Quaternion facing);
             if (cockpit.LeaveSeat(at, facing))
             {
                 visitor.SetActive(true);
-                yield return null; yield return null;           // the head pose for standing arrives first
+                visitor.GetComponent<XROrigin>().RequestedTrackingOriginMode = standing;      // the seat had switched the headset to "seated"
+                yield return null; yield return null; yield return null;           // the head pose for standing arrives first
                 walk = HangarWalk.AroundJet(visitor.GetComponent<XROrigin>(), cockpit.gameObject, visitorHeight, ladder, props, s => StartCoroutine(BoardAgain()));
                 OpenService();
             }
@@ -263,6 +265,7 @@ namespace FlightSim.Environments
 
         void Sit()
         {
+            if (visitor != null && visitor.activeSelf) standing = CockpitPilotRig.StandingMode(visitor.GetComponent<XROrigin>());
             if (visitor != null) visitor.SetActive(false);          // the jet brings its own seated rig
             cockpit.SeatPilot();
             StartCoroutine(Recentre());

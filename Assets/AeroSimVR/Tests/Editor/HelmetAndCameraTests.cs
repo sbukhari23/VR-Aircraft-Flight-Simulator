@@ -104,16 +104,6 @@ namespace AeroSimVR.Tests
             HelmetDisplay.Shown = false; helmet.Render(); hud.Render(); Assert.That(Mathf.Abs(hud.LastFlightPathMarker.y), Is.LessThanOrEqualTo(hud.halfExtents.y * 0.9f + 1e-4f), "without the visor it stays in view at the edge");
         }
 
-        [Test]
-        public void TheHudLayoutStandsStillInFlight()
-        {
-            Spawn("F22Inspired"); var hud = jet.GetComponentInChildren<HudRenderer>(); hud.Settle(Vector3.zero, 0.02f);
-            for (int i = 0; i < 1000; i++) hud.Settle(new Vector3(0.04f, 0f, 0f), 0.02f);
-            Assert.That(hud.Settled.x, Is.GreaterThan(0.03f)); hud.Centred(); Assert.That(hud.Settled, Is.EqualTo(Vector3.zero)); Assert.That(hud.MaySettle, Is.True, "just after centring the view");
-            typeof(HudRenderer).GetField("settleUntil", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(hud, -1f);
-            jet.GetComponent<FlightModel>().Step(0.02f); Assert.That(jet.GetComponent<FlightModel>().State.onGround, Is.False); Assert.That(hud.MaySettle, Is.False, "in the air nothing drags the numbers along");
-        }
-
         /// <summary>User, 2026-12-28: "now it just snaps and vanishes and reappears". The visor's numbers are there at once and stay through small glances down.</summary>
         [Test]
         public void VisorNumbersStayWhileThePilotLooksAround()

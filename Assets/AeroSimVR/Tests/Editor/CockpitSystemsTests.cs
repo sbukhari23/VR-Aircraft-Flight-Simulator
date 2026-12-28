@@ -233,7 +233,6 @@ namespace AeroSimVR.Tests
             stick.SetHovered(false);
             Assert.That(stick.Hovered, Is.False);
             var hud = aircraft.GetComponentInChildren<HudRenderer>();
-            Assert.That(hud.projectFromSeatEye, Is.True, "symbology laid out from the fixed seat eye, so head motion never slides it (2026-12-10b)");
             Assert.That(hud.collimationDistance, Is.GreaterThanOrEqualTo(20f), "collimated: drawn far out, floating over the world");
             Assert.That(hud.GetComponent<MeshRenderer>().sharedMaterial.shader.name, Is.EqualTo("AeroSim/HudOverlay"), "drawn on top of terrain");
             sys.SetSwitch(SwitchFunction.Battery, 1); sys.SetSwitch(SwitchFunction.HudPower, 1);
@@ -366,20 +365,25 @@ namespace AeroSimVR.Tests
             {
                 // 2026-12-10b: the design eye is the seat eye by default (it used to follow the head over 2 s, so the
                 // text and boxes slid after a lean or a forward/back move).
-                Assert.That(hud.projectFromSeatEye, Is.True, "layout fixed to the seat eye by default");
                 hud.eye = head;
                 head.position = hud.eyeFallback.position;
                 hud.Render();
-                Vector3 dir0 = (hud.speedText.transform.position - head.position).normalized;
-                Vector3 alt0 = (hud.altitudeText.transform.position - head.position).normalized;
-                foreach (var move in new[] { aircraft.transform.right * 0.06f + aircraft.transform.up * 0.04f, aircraft.transform.forward * 0.08f, -aircraft.transform.forward * 0.05f - aircraft.transform.right * 0.05f })
+                var gun = aircraft.transform.forward;
+                foreach (var move in new[] { Vector3.zero, new Vector3(0.06f, 0.04f, 0f), new Vector3(0f, 0f, 0.08f), new Vector3(-0.05f, 0f, -0.05f) })
                 {
-                    head.position = hud.eyeFallback.position + move;
-                    for (int k = 0; k < 3; k++) hud.Render();
-                    Vector3 dir1 = (hud.speedText.transform.position - head.position).normalized;
-                    Vector3 alt1 = (hud.altitudeText.transform.position - head.position).normalized;
-                    Assert.That(Vector3.Angle(dir0, dir1), Is.LessThan(0.05f), "airspeed readout keeps its direction (at infinity) as the head moves " + move);
-                    Assert.That(Vector3.Angle(alt0, alt1), Is.LessThan(0.05f), "altitude readout keeps its direction as the head moves " + move);
+                    head.position = hud.eyeFallback.position + aircraft.transform.TransformVector(move); hud.Render();
+                    // things outside keep their direction ...
+                    var mesh = hud.GetComponent<MeshFilter>().sharedMesh; var far = mesh.vertices.Select(v => hud.transform.TransformPoint(v) - head.position).Where(d => d.magnitude > 20f).ToArray();
+                    Assert.That(far.Count(d => Vector3.Angle(d, gun) < 0.8f), Is.GreaterThanOrEqualTo(12), "the gun cross lies on the nose from everywhere " + move);
+                    // ... and what belongs to the glass stays where it is on the glass, so both eyes see it at the same place (user, 2026-12-28)
+                    foreach (var t in new TMPro.TMP_Text[] { hud.speedText, hud.altitudeText, hud.headingText, hud.infoText, hud.weaponText })
+                        Assert.That(Mathf.Abs(t.transform.localPosition.z), Is.LessThan(0.01f), t.name + " on the glass");
+                    foreach (float eye in new[] { -0.032f, 0.032f })
+                    {
+                        Vector3 middle = head.position; head.position = middle + aircraft.transform.right * eye; hud.Render();
+                        foreach (var t in new TMPro.TMP_Text[] { hud.speedText, hud.altitudeText, hud.headingText, hud.infoText }) Assert.That(hud.InsideWindow(t), Is.True, t.name + $" whole for the eye at {eye}, head moved {move}");
+                        head.position = middle;
+                    }
                 }
             }
             finally { hud.eye = null; Object.DestroyImmediate(head.gameObject); }
@@ -402,7 +406,7 @@ namespace AeroSimVR.Tests
                 {
                     t.text = longest; t.enabled = true; t.ForceMeshUpdate();
                     Assert.That(hud.InsideWindow(t), Is.True, t.name + " fits the glass");
-                    float letter = t.fontSize * 0.1f * 0.69f * t.transform.localScale.y, degrees = Mathf.Atan2(letter, hud.collimationDistance) * Mathf.Rad2Deg;
+                    float letter = t.fontSize * 0.1f * 0.69f * t.transform.localScale.y, degrees = Mathf.Atan2(letter, hud.SeatDistance) * Mathf.Rad2Deg;
                     Assert.That(degrees, Is.GreaterThan(0.5f), t.name + " letter height");
                     Bounds b = t.textBounds; Vector3 k = t.transform.localScale, at = t.transform.localPosition;
                     var r = new Rect(at.x + b.min.x * k.x, at.y + b.min.y * k.y, b.size.x * k.x, b.size.y * k.y);
@@ -411,22 +415,6 @@ namespace AeroSimVR.Tests
                 }
             }
             finally { Object.DestroyImmediate(jet); }
-        }
-
-        /// <summary>User, 2026-12-27: "misaligned a bit". The layout settles to where the pilot sits, but never follows a glance.</summary>
-        [Test]
-        public void HudSettlesToTheSeatedHeadButDoesNotFollowIt()
-        {
-            var hud = aircraft.GetComponentInChildren<HudRenderer>(); var sits = new Vector3(0.03f, -0.02f, 0.01f); const float dt = 1f / 72f;
-            for (float t = 0f; t < 1f; t += dt) hud.Settle(sits, dt);
-            Assert.That(hud.Settled.magnitude, Is.LessThan(0.005f), "a short lean moves nothing");
-            for (float t = 0f; t < 20f; t += dt) hud.Settle(sits, dt);
-            Assert.That((hud.Settled - sits).magnitude, Is.LessThan(0.004f), "centred for the way this pilot sits");
-            Vector3 before = hud.Settled;
-            for (float t = 0f; t < 20f; t += dt) hud.Settle(sits + new Vector3(Mathf.Sin(t * 1.5f) * 0.06f, 0f, 0f), dt);
-            Assert.That((hud.Settled - before).magnitude, Is.LessThan(0.015f), "a moving head does not drag the numbers along");
-            for (float t = 0f; t < 20f; t += dt) hud.Settle(new Vector3(0.3f, 0f, 0f), dt);
-            Assert.That((hud.Settled - before).magnitude, Is.LessThan(0.015f), "leaning out to look around does not count");
         }
 
         [Test]
@@ -446,7 +434,6 @@ namespace AeroSimVR.Tests
             try
             {
                 hud.eye = head;
-                hud.projectFromSeatEye = true;
                 head.position = hud.eyeFallback.position;
                 hud.Render();
                 Assert.That(Shader.GetGlobalVector("_AeroHudWinCentre").w, Is.EqualTo(1f), "window published to the overlay shader");
@@ -459,12 +446,11 @@ namespace AeroSimVR.Tests
                             "a sight line through the glass centre");
                 Assert.That(hud.ThroughWindow(head.position, head.position + (hud.transform.position + hud.transform.up * 0.15f - head.position) * 60f), Is.False,
                             "a sight line above the glass misses the window");
-                // Leaning 6 cm right slides the (near) glass left across the (far) symbology: the altitude readout at the right edge is
-                // cropped by the frame. It must not switch off whole (user, 2026-12-27): the shader cuts it, so it stays enabled.
+                // Leaning aside: the numbers are on the glass, so they stay whole and at their place (they used to slide behind the frame).
                 head.position += hud.transform.right * 0.06f;
                 hud.Render();
-                Assert.That(hud.InsideWindow(hud.altitudeText), Is.False, "altitude partly behind the right frame when leaning right");
-                Assert.That(hud.altitudeText.enabled && hud.speedText.enabled, Is.True, "a half covered number is cut, not switched off");
+                Assert.That(hud.InsideWindow(hud.altitudeText) && hud.InsideWindow(hud.speedText), Is.True, "numbers whole when leaning right");
+                Assert.That(hud.altitudeText.enabled && hud.speedText.enabled, Is.True);
             }
             finally { hud.eye = null; Object.DestroyImmediate(head.gameObject); }
         }

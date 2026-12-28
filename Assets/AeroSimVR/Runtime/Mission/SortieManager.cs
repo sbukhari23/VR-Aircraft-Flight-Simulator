@@ -165,10 +165,11 @@ namespace AeroSimVR.Mission
         {
             changingSeat = true; var light = Darken();
             yield return new WaitForSecondsRealtime(0.25f);
+            ServicePoint.TurnOut(Aircraft);
             HangarWalk.AtLadder(Aircraft, 0.5f, out Vector3 at, out Quaternion facing);
             if (Aircraft.GetComponent<CockpitPilotRig>().LeaveSeat(at, facing))
             {
-                yield return null;
+                yield return null; yield return null; yield return null;          // the head pose for standing arrives first
                 Walk = HangarWalk.AroundJet(origin, Aircraft, 0.5f, ladder, propMaterial, s => StartCoroutine(BoardAgain()));
                 OpenService();
             }
@@ -253,7 +254,7 @@ namespace AeroSimVR.Mission
             if (hangarStands.Length > 0 && FindAnyObjectByType<ServicePoint>() == null)
             {
                 Vector3 middle = Vector3.zero; foreach (var s in hangarStands) middle += s.position / hangarStands.Length;
-                ServicePoint.Put(hangarStands[0].parent, middle, 60f).gameObject.name = "Hangar Service";
+                ServicePoint.Put(hangarStands[0].parent, middle, 60f).Hangar(hangarStands[0].rotation, new Vector2(30f, 26f), System.Array.ConvertAll(hangarStands, s => s.position)).name = "Hangar Service";
             }
             director.Begin(a, SortieSettings.Mission);
             Debug.Log($"[AeroSim] Sortie {SortieSettings.Mission} in {SortieSettings.AircraftId}, {SortieSettings.Weather}{(SortieSettings.Night ? " at night" : "")}, {mode}.");

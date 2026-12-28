@@ -16,7 +16,8 @@ namespace FlightSim.Environments
             for (int i = 1; i <= 4; i++)
             {
                 GameObject hangar = GameObject.Find("Hangar_" + i);
-                if (hangar != null && hangar.GetComponentInChildren<ServicePoint>() == null) ServicePoint.Put(hangar.transform, hangar.transform.TransformPoint(new Vector3(0f, 0f, -18f)), Reach);
+                if (hangar != null && hangar.GetComponentInChildren<ServicePoint>() == null) ServicePoint.Put(hangar.transform, hangar.transform.TransformPoint(new Vector3(0f, 0f, -18f)), Reach)
+                    .Hangar(hangar.transform.rotation, new Vector2(21f, 18f), hangar.transform.TransformPoint(new Vector3(0f, 0f, -11f)));      // where the jets of the start on foot stand
             }
         }
 

@@ -27,6 +27,6 @@ void AeroHudClip(float3 positionWS)
         inside = 1.0;
         for (int e = 0; e < 16; e++) inside = min(inside, _AeroHudWinEdge[e].z - dot(q, _AeroHudWinEdge[e].xy));
     }
-    clip(t > 0.0 && t < 1.0 ? inside : -1.0);
+    clip(t > 0.0 ? inside : -1.0);        // numbers lie on the glass (t = 1), symbols of things outside far behind it
 }
 #endif

@@ -130,6 +130,13 @@ namespace AeroSimVR.XR
             if (solid) body.enabled = true;
         }
 
+        /// <summary>The height reference a walking player's rig works with. The seat switches the headset to "seated" (zero = the eyes at the
+        /// start); a rig that asks for nothing in particular never switched it back, so the pilot stood a metre too low after climbing out
+        /// (2026-12-28). Unknown (no headset yet) = the floor.</summary>
+        public static XROrigin.TrackingOriginMode StandingMode(XROrigin o) =>
+            o.RequestedTrackingOriginMode != XROrigin.TrackingOriginMode.NotSpecified ? o.RequestedTrackingOriginMode :
+            o.CurrentTrackingOriginMode == UnityEngine.XR.TrackingOriginModeFlags.Device ? XROrigin.TrackingOriginMode.Device : XROrigin.TrackingOriginMode.Floor;
+
         /// <summary>What a rig looked like before it was seated. Only what the seating itself changed is put back, because other
         /// systems (controllers coming and going) keep working on the rig in the meantime.</summary>
         sealed class RigMemory
@@ -139,7 +146,7 @@ namespace AeroSimVR.XR
 
             public RigMemory(XROrigin o)
             {
-                origin = o; parent = o.transform.parent; mode = o.RequestedTrackingOriginMode; yOffset = o.CameraYOffset;
+                origin = o; parent = o.transform.parent; mode = StandingMode(o); yOffset = o.CameraYOffset;
                 if (o.CameraFloorOffsetObject != null) floor = o.CameraFloorOffsetObject.transform.localPosition;
                 hands = new HashSet<CockpitHand>(o.GetComponentsInChildren<CockpitHand>(true)); on = States();
             }

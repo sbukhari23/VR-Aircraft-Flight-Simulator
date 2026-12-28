@@ -1052,7 +1052,6 @@ namespace AeroSimVR.Editor
             hudRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; hudRenderer.receiveShadows = false;
             var hud = hudGo.AddComponent<AeroSimVR.Avionics.HudRenderer>();
             hud.flight = flight; hud.systems = systems; hud.eyeFallback = seatEye;
-            hud.projectFromSeatEye = true;   // 2026-12-10b: symbol directions fixed in the aircraft (no head-following layout)
             // 2026-12-10: the window is the measured glass (0.25 x 0.19 m); the glass-fixed layout sits inside it. The old
             // 0.22 x 0.21 m layout was taller than the glass, so the heading tape and its labels stood above the frame.
             // Horizontally the layout stays within the part of the glass both eyes see (each eye's view of the far

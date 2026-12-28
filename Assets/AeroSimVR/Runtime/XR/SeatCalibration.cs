@@ -34,7 +34,6 @@ namespace AeroSimVR.XR
             origin.MatchOriginUpCameraForward(eyeAnchor.up, eyeAnchor.forward);
             origin.MoveCameraToWorldLocation(eyeAnchor.position + eyeAnchor.up * heightAdjustment);
             RecenterCount++;
-            var hud = GetComponentInChildren<Avionics.HudRenderer>(); if (hud != null) hud.Centred();
         }
     }
 }

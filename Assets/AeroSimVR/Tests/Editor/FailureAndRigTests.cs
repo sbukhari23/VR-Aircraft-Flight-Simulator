@@ -1,5 +1,6 @@
 using System.Linq;
 using AeroSimVR.Flight;
+using AeroSimVR.Mission;
 using AeroSimVR.XR;
 using NUnit.Framework;
 using Unity.XR.CoreUtils;
@@ -67,7 +68,8 @@ namespace AeroSimVR.Tests
             rig = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(path)); var origin = rig.GetComponent<XROrigin>();
             string State() => string.Join("\n", rig.GetComponentsInChildren<Transform>(true).Select(t => t.name + t.gameObject.activeSelf + string.Join(",", t.GetComponents<Component>()
                 .Where(c => c != null).Select(c => c.GetType().Name + (c is Behaviour b ? b.enabled : c is Renderer r ? r.enabled : c is Collider k && k.enabled)))));
-            string before = State(); var mode = origin.RequestedTrackingOriginMode;
+            string before = State(); var mode = CockpitPilotRig.StandingMode(origin);
+            Assert.That(mode, Is.EqualTo(XROrigin.TrackingOriginMode.Floor), "a walking player stands on the real floor");
             var seat = Jet(name).GetComponent<CockpitPilotRig>(); var commands = jet.GetComponent<AircraftCommandBuffer>(); var systems = jet.GetComponent<AircraftSystems>(); systems.Initialise();
             Assert.That(seat.LeaveSeat(Vector3.zero, Quaternion.identity), Is.False, "nobody sits there yet");
             SeatCalibration made = null;
@@ -89,6 +91,24 @@ namespace AeroSimVR.Tests
             CockpitPilotRig.StandAt(origin, new Vector3(5f, 1f, -7f), Quaternion.Euler(0f, 90f, 0f));
             Vector3 head = origin.Camera.transform.position; Assert.That(head.x, Is.EqualTo(5f).Within(.01f)); Assert.That(head.z, Is.EqualTo(-7f).Within(.01f)); Assert.That(rig.transform.position.y, Is.EqualTo(1f).Within(.01f));
             AeroSimVR.Audio.CabinAcoustics.External = false; if (made != null) Object.DestroyImmediate(made.gameObject);
+        }
+
+        /// <summary>User, 2026-12-28: "if im in hanger, i cant reverse out". x, z = where the jet stands from the middle of the hangar, doors to +z.</summary>
+        [TestCase("FA18Inspired", 3f, 2f, 180f, true), TestCase("F22Inspired", -4f, 20f, 200f, true), TestCase("F22Inspired", 2f, 5f, 90f, true), TestCase("F22Inspired", 1f, 7f, 10f, false), TestCase("F22Inspired", 0f, 45f, 180f, true), TestCase("F22Inspired", 0f, 45f, 90f, false), TestCase("F22Inspired", 0f, 80f, 180f, false)]
+        public void AJetInAHangarIsTurnedToTheDoorsWhenThePilotGetsOut(string name, float x, float z, float heading, bool turned)
+        {
+            var hangar = new GameObject("Hangar"); hangar.transform.SetPositionAndRotation(new Vector3(500f, 0f, -300f), Quaternion.Euler(0f, 270f, 0f));
+            try
+            {
+                Quaternion outward = hangar.transform.rotation; Vector3 stand = hangar.transform.TransformPoint(new Vector3(0f, 0f, 7f));
+                ServicePoint.Put(hangar.transform, hangar.transform.position, 60f).Hangar(outward, new Vector2(21f, 18f), stand);
+                var j = Jet(name); Vector3 at = hangar.transform.TransformPoint(new Vector3(x, 1.9f, z)); Quaternion was = outward * Quaternion.Euler(0f, heading, 0f); j.transform.SetPositionAndRotation(at, was); Physics.SyncTransforms();
+                Assert.That(ServicePoint.TurnOut(j), Is.EqualTo(turned));
+                Assert.That(Vector3.Angle(j.transform.forward, turned ? outward * Vector3.forward : was * Vector3.forward), Is.LessThan(0.5f)); Assert.That(j.transform.position.y, Is.EqualTo(at.y).Within(0.01f));
+                Vector3 to = turned && z < 26f ? new Vector3(stand.x, at.y, stand.z) : at; Assert.That((j.transform.position - to).magnitude, Is.LessThan(0.01f));
+                Assert.That(ServicePoint.TurnOut(j), Is.False, "once is enough");
+            }
+            finally { Object.DestroyImmediate(hangar); }
         }
 
         [Test]

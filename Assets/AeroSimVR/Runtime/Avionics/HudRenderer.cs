@@ -28,10 +28,6 @@ namespace AeroSimVR.Avionics
         [Tooltip("Eye used for projection (the XR camera). Falls back to Camera.main, then eyeFallback.")]
         public Transform eye;
         public Transform eyeFallback;
-        [Tooltip("Lay the symbology out from eyeFallback (the seat's design eye, fixed in the aircraft) instead of a design " +
-                 "eye that follows the head. With collimation every symbol then keeps a fixed direction in the aircraft " +
-                 "frame, like a real HUD: moving the head never moves the boxes, tapes or text against the outside world.")]
-        public bool projectFromSeatEye = true;    // 2026-12-10b (user: the HUD text "moves left right, forward back" with the head)
         [Tooltip("Half size (m) of the area the glass-fixed symbology (tape, boxes, text) is laid out in. Keep it inside windowHalfExtents.")]
         public Vector2 halfExtents = new(0.085f, 0.07f);
         [Tooltip("Half size (m) of the combiner glass (this transform's local XY). The symbology is only visible through " +
@@ -43,14 +39,10 @@ namespace AeroSimVR.Avionics
         public Transform windowFrame;
         [Tooltip("Optional: right half of the glass outline in windowFrame's XY, from the foot up to the top centre (convex, at most 16 points). Empty = rectangle.")]
         public Vector2[] windowOutline = System.Array.Empty<Vector2>();
-        [Tooltip("Collimation: symbology is laid out on the glass as seen from the seat eye, then pushed out along the " +
-                 "same sight lines to this distance (m), so both eyes see it at distance, floating over the world like " +
-                 "a real HUD. 0 draws on the glass plane.")]
+        [Tooltip("Collimation: symbols that lie on something outside (horizon, ladder, flight path, gun cross, targets) are placed at this " +
+                 "distance (m) from the head in their true direction. Numbers, boxes and the heading tape are drawn on the glass itself: " +
+                 "at a distance the two eyes see them at different places of the near glass. 0 draws everything on the glass plane.")]
         [Min(0)] public float collimationDistance = 40f;
-        [Tooltip("Only when projectFromSeatEye is off: the layout is projected from a design eye that follows the live head " +
-                 "with this time constant (s). A lasting change of head position then slides the layout after the head, " +
-                 "which the user found wrong (2026-12-10b); the seat eye is the default.")]
-        [Min(0)] public float designEyeFollowSeconds = 2f;
         [Min(0.0001f)] public float lineWidth = 0.0007f;
         [Tooltip("Size of the symbols (not of the layout): 1 = the size made for the first, 25 cm wide glass.")] [Range(0.5f, 2f)] public float symbolScale = 1f;
         [Tooltip("Extra size of the text against the symbols (set with the font sizes by the import); boxes and label offsets follow it.")] [Range(0.5f, 2.5f)] public float textScale = 1f;
@@ -80,15 +72,14 @@ namespace AeroSimVR.Avionics
         readonly List<int> tris = new(1536);
         float nextText;
         int ladderUsed, headingUsed;
+        readonly List<bool> onGlass = new(1024); bool painting;      // drawn on the glass, not at a distance
         TMP_Text[] fixedTexts;
-        Vector3[] fixedGlassPos, fixedGlassScale;
-        Vector3 eyeNow;          // live head: origin the collimated symbology is placed from
-        Vector3 layoutEye;       // design eye: origin the symbology directions are laid out from
-        Vector3 layoutEyeLocal;  // design eye in the aircraft frame (smoothed there, so the jet's own motion does not lag)
-        bool hasLayoutEye;
+        Vector3 eyeNow;          // live head: the symbols that lie on something outside are placed from here
         AircraftDamage damage;
 
-        public Vector3 LayoutEye => layoutEye;
+        public Vector3 LayoutEye => eyeNow;
+        /// <summary>From the seat's eye point to the glass (m); does not change with the head.</summary>
+        public float SeatDistance => Vector3.Distance(eyeFallback != null ? eyeFallback.position : eyeNow, transform.position);
         public bool WindowActive => windowHalfExtents.x > 0f && windowHalfExtents.y > 0f && collimationDistance > 0f;
 
         static readonly int WinCentreId = Shader.PropertyToID("_AeroHudWinCentre");
@@ -137,7 +128,7 @@ namespace AeroSimVR.Avionics
             float denom = Vector3.Dot(d, n);
             if (Mathf.Abs(denom) < 1e-6f) return false;
             float t = Vector3.Dot(Glass.position - eyePos, n) / denom;
-            if (t <= 0f || t >= 1f) return false;
+            if (t <= 0f) return false;            // letters on the glass itself count too
             Vector3 l = Glass.InverseTransformPoint(eyePos + d * t);
             if (HasOutline)
             {
@@ -172,64 +163,8 @@ namespace AeroSimVR.Avionics
 
         static void Show(TMP_Text t, bool on) { if (t != null && t.enabled != on) t.enabled = on; }
 
-        Transform Frame => flight != null ? flight.transform : transform.root;
-
-        Vector3 LayoutEyePosition(Vector3 live)
-        {
-            if (projectFromSeatEye && eyeFallback != null) return SeatEye(live);
-            var f = Frame;
-            Vector3 local = f.InverseTransformPoint(live);
-            if (!hasLayoutEye || !Application.isPlaying || designEyeFollowSeconds <= 0f || collimationDistance <= 0f)
-                layoutEyeLocal = local;
-            else
-                layoutEyeLocal = Vector3.Lerp(layoutEyeLocal, local, 1f - Mathf.Exp(-Time.deltaTime / designEyeFollowSeconds));
-            hasLayoutEye = true;
-            return f.TransformPoint(layoutEyeLocal);
-        }
-
-        Vector3 settled, resting, lastHead; bool gliding;
-        /// <summary>How far the layout has moved from the seat's reference point to where the pilot really sits (aircraft axes, metres).</summary>
-        public Vector3 Settled => settled;
-
-        /// <summary>
-        /// The seat's eye point, corrected for how this pilot sits (2026-12-27; user: "misaligned a bit"). The calibration on
-        /// boarding catches one instant; whoever sits down or leans back afterwards sees the numbers beside the middle of the
-        /// glass. Only a head that rests somewhere else for a few seconds moves the layout, slowly, so that nothing follows a glance.
-        /// </summary>
-        Vector3 SeatEye(Vector3 live)
-        {
-            var f = Frame; Vector3 seat = f.InverseTransformPoint(eyeFallback.position);
-            if (Application.isPlaying && MaySettle) Settle(f.InverseTransformPoint(live) - seat, Time.deltaTime);
-            return f.TransformPoint(seat + settled);
-        }
-
-        /// <summary>
-        /// Only while parked or taxiing, or in the first seconds after sitting down or centring the view (2026-12-28; user: "the hud
-        /// symbology moving"). In flight the layout stands still in the aircraft, as in a real HUD.
-        /// </summary>
-        public bool MaySettle => Time.time < settleUntil || flight != null && flight.State.onGround && flight.State.groundSpeed < 20f;
-        float settleUntil;
-
         /// <summary>The helmet display is on and takes over what leaves the glass.</summary>
         public bool VisorOn { get; set; }
-
-        /// <summary>The view was centred: the head is at the seat's eye point now.</summary>
-        public void Centred() { settled = resting = lastHead = Vector3.zero; gliding = false; settleUntil = Time.time + 8f; }
-
-        void OnEnable() => settleUntil = Time.time + 8f;
-
-        /// <summary>Public so edit-mode tests can run it.</summary>
-        public void Settle(Vector3 head, float dt)
-        {
-            if (dt <= 0f || head.magnitude > 0.16f) { gliding = false; return; }          // looking around the canopy, or no head pose yet
-            float speed = (head - lastHead).magnitude / dt; lastHead = head;
-            resting = Vector3.Lerp(resting, head, 1f - Mathf.Exp(-dt / 2.5f));
-            bool still = speed < 0.05f && (head - resting).magnitude < 0.015f;
-            if (!still) return;
-            float off = (resting - settled).magnitude;
-            if (off > 0.012f) gliding = true; else if (off < 0.002f && (head - resting).magnitude < 0.003f) gliding = false;   // the average has caught up too
-            if (gliding) settled = Vector3.MoveTowards(settled, resting, 0.012f * dt);
-        }
 
         void EnsureMesh()
         {
@@ -241,8 +176,6 @@ namespace AeroSimVR.Avionics
 
         Vector3 EyePosition()
         {
-            // The live head: collimated symbology is placed from here. Where it is laid out from is LayoutEyePosition
-            // (the seat eye when projectFromSeatEye, else a slowly-following design eye).
             if (eye != null) return eye.position;
             if (Camera.main != null && Application.isPlaying) return Camera.main.transform.position;
             return eyeFallback != null ? eyeFallback.position : transform.position - transform.forward * 0.7f;
@@ -266,24 +199,18 @@ namespace AeroSimVR.Avionics
         public void Render()
         {
             EnsureMesh();
-            verts.Clear(); tris.Clear();
+            verts.Clear(); tris.Clear(); onGlass.Clear(); painting = false;
             bool on = Seen && flight != null;
             if (!on) SetTextVisible(false);
             eyeNow = EyePosition();
-            layoutEye = LayoutEyePosition(eyeNow);
             PublishWindow();
-            CacheFixedTexts();
+            fixedTexts ??= new[] { speedText, altitudeText, headingText, infoText, configText, warningText, weaponText, cueText };
             if (on)
             {
-                Draw(flight.State, layoutEye);
-                foreach (var s in symbology) if (s != null) s.DrawHud(this, layoutEye);
+                Draw(flight.State, eyeNow);
+                foreach (var s in symbology) if (s != null) s.DrawHud(this, eyeNow);
             }
-            if (collimationDistance > 0f)
-            {
-                for (int i = 0; i < verts.Count; i++) verts[i] = Far(verts[i], out _);
-                for (int i = 0; i < fixedTexts.Length; i++)
-                    if (fixedTexts[i] != null) PlaceFar(fixedTexts[i].transform, fixedGlassPos[i], fixedGlassScale[i]);
-            }
+            if (collimationDistance > 0f) for (int i = 0; i < verts.Count; i++) if (!onGlass[i]) verts[i] = Far(verts[i], out _);
             if (on) foreach (var t in fixedTexts) Show(t, true);        // the shader cuts them at the edge of the glass
             mesh.Clear();
             mesh.SetVertices(verts);
@@ -353,7 +280,7 @@ namespace AeroSimVR.Avionics
 
             // Heading tape (non-conformal), top of the glass.
             float yTop = halfExtents.y * headingTapeHeight, perDeg = 0.0028f * k1;
-            headingUsed = 0;
+            headingUsed = 0; painting = true;
             float hdg = s.headingDegrees;
             for (int k = -15; k <= 15; k++)
             {
@@ -372,6 +299,7 @@ namespace AeroSimVR.Avionics
             float wide = k1 * Mathf.Lerp(1f, textScale, 0.5f), high = k1 * Mathf.Lerp(1f, textScale, 0.8f);     // the first boxes had room to spare
             Box(BoxCentre(speedText, -1f), new Vector2(0.0125f * wide, 0.0045f * high));
             Box(BoxCentre(altitudeText, 1f), new Vector2(0.0145f * wide, 0.0045f * high));
+            painting = false;
 
             if (Time.unscaledTime >= nextText || !Application.isPlaying)
             {
@@ -396,39 +324,17 @@ namespace AeroSimVR.Avionics
             }
         }
 
-        /// <summary>Glass-plane local point → the direction it has from the design eye, placed collimationDistance from the
-        /// live head. Head translation therefore does not move any symbol against the outside world (true collimation).</summary>
+        /// <summary>Point on the glass, as the head sees it → the same direction at collimationDistance from the head.</summary>
         public Vector3 Far(Vector3 glassLocal, out float scale)
         {
-            Vector3 w = transform.TransformPoint(glassLocal);
-            Vector3 d = w - layoutEye;
+            Vector3 d = transform.TransformPoint(glassLocal) - eyeNow;
             float len = Mathf.Max(d.magnitude, 1e-3f);
             scale = collimationDistance / len;
             return transform.InverseTransformPoint(eyeNow + d / len * collimationDistance);
         }
 
-        void PlaceFar(Transform t, Vector3 glassLocal, Vector3 glassScale)
-        {
-            t.localPosition = Far(glassLocal, out float k);
-            t.localScale = glassScale * k;
-        }
-
-        /// <summary>Remembers where the fixed texts sit on the glass (as authored) so they can be pushed out each frame.</summary>
-        void CacheFixedTexts()
-        {
-            if (fixedTexts != null) return;
-            fixedTexts = new[] { speedText, altitudeText, headingText, infoText, configText, warningText, weaponText, cueText };
-            fixedGlassPos = new Vector3[fixedTexts.Length]; fixedGlassScale = new Vector3[fixedTexts.Length];
-            for (int i = 0; i < fixedTexts.Length; i++)
-                if (fixedTexts[i] != null) { fixedGlassPos[i] = fixedTexts[i].transform.localPosition; fixedGlassScale[i] = fixedTexts[i].transform.localScale; }
-        }
-
-        /// <summary>Where a boxed number stands on the glass (as authored, before it is pushed out to the collimation distance).</summary>
-        Vector2 BoxCentre(TMP_Text t, float side)
-        {
-            if (t != null && fixedTexts != null) for (int i = 0; i < fixedTexts.Length; i++) if (fixedTexts[i] == t) return fixedGlassPos[i];
-            return t != null ? (Vector2)t.transform.localPosition : new Vector2(side * halfExtents.x * 0.78f, 0f);
-        }
+        /// <summary>Where a boxed number stands on the glass.</summary>
+        Vector2 BoxCentre(TMP_Text t, float side) => t != null ? (Vector2)t.transform.localPosition : new Vector2(side * halfExtents.x * 0.78f, 0f);
 
         static Vector2 Perp(Vector2 d) { d.Normalize(); return new Vector2(-d.y, d.x); }
 
@@ -442,8 +348,8 @@ namespace AeroSimVR.Avionics
             if (Mathf.Abs(pos.x) > lim.x || Mathf.Abs(pos.y) > lim.y) return;
             var l = pool[used++];
             var glassPos = new Vector3(pos.x, pos.y, -0.0005f);
-            if (collimationDistance > 0f) { l.rectTransform.localPosition = Far(glassPos, out float k); l.rectTransform.localScale = Vector3.one * k; }
-            else l.rectTransform.localPosition = glassPos;
+            if (collimationDistance > 0f && !painting) { l.rectTransform.localPosition = Far(glassPos, out float k); l.rectTransform.localScale = Vector3.one * k; }
+            else { l.rectTransform.localPosition = glassPos; l.rectTransform.localScale = Vector3.one; }
             if (l.text != text) l.text = text;
             Show(l, true);
         }
@@ -502,6 +408,7 @@ namespace AeroSimVR.Avionics
             verts.Add(new Vector3(a.x + n.x, a.y + n.y, z));
             verts.Add(new Vector3(b.x + n.x, b.y + n.y, z));
             verts.Add(new Vector3(b.x - n.x, b.y - n.y, z));
+            for (int k = 0; k < 4; k++) onGlass.Add(painting);
             tris.Add(i); tris.Add(i + 1); tris.Add(i + 2);
             tris.Add(i); tris.Add(i + 2); tris.Add(i + 3);
         }

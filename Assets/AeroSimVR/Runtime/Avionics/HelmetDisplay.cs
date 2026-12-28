@@ -40,7 +40,7 @@ namespace AeroSimVR.Avionics
         sealed class SkyPen : Symbology.IPen { public HelmetDisplay o; public Vector3 d; public Color c; public void Line(Vector2 a, Vector2 b) => o.Line(o.Offset(d, a.x * o.degrees, a.y * o.degrees), o.Offset(d, b.x * o.degrees, b.y * o.degrees), c); }
         SkyPen pen;
         SkyPen At(Vector3 d, Color c) { pen ??= new SkyPen { o = this }; pen.d = d; pen.c = c; return pen; }
-        float Glass => hud != null ? Mathf.Clamp(Vector3.Distance(hud.LayoutEye, hud.transform.position), 0.3f, 1.2f) : 0.65f;
+        float Glass => hud != null ? Mathf.Clamp(hud.SeatDistance, 0.3f, 1.2f) : 0.65f;
         float ScaleOf => hud != null ? hud.symbolScale : 1.25f;
 
         /// <summary>Drawn in the last frame (tests and tools).</summary>
