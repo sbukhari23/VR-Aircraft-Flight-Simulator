@@ -81,8 +81,9 @@ The buttons depend on what the hand holds. Labels at the hands show the current 
 | Either | Trigger on PAUSE or VIEW (behind the seat switches) | Pause, or next outside camera |
 | Outside camera, empty hand | Thumbstick; B / Y | Turn around the jet and zoom; next camera |
 
-**Release rings (bombs):** the diamond shows on which side the aim lies (top = straight ahead) and runs toward the middle. GPS bombs: inside the outer ring they reach the aim, inside the middle ring with a margin, inside the inner ring you are too close.
-Plain bombs: release when the diamond is in the inner ring. `REL 12` = seconds to go, `DROP` = now; the diamond is then double.
+**Release rings (bombs):** fly so that the diamond moves into the dotted middle circle. Only there the bomb leaves; anywhere else the trigger does nothing. In the circle it turns solid, the diamond is double and the HUD says `DROP`.
+The diamond shows on which side the aim lies (top = straight ahead); when you are too late it leaves at the bottom (`CLOSE` or `NO LOCK`). `REL 12` = seconds to go. You can also hold the trigger early: the bomb leaves by itself when the diamond gets there.
+A plain bomb without a target has no rings and falls where the pipper is.
 **AIM-9X:** the diamond is where the seeker looks. It runs to the target while the circle fills; locked, a small ring shows the lead.
 | On foot | Left stick, trigger, right stick, A / X | Walk, run, turn, board the jet you stand at |
 
@@ -108,7 +109,7 @@ MASTER ARM and the A/A, A/G keys: under the up-front panel (F/A-18), at the foot
 | Cue | Meaning |
 |---|---|
 | Bar right of the seeker circle | Top = longest shot, thick part = target cannot run away, pointer = target |
-| FAR, CLOSE, IN RNG, SHOOT, DROP | Outside the zone, too close, hits if it flies on, hits even if it runs, release the bomb |
+| FAR, CLOSE, IN RNG, SHOOT, DROP | Outside the zone, too close, hits if it flies on, hits even if it runs, release the bomb (diamond in the middle circle); NO LOCK = turn the nose toward the aim |
 | A12 / T5 | Seconds until the AIM-120 uses its own radar / until impact |
 | MSL RDR | Radar missile: fly across its path (90 degrees), go down, chaff. Flares do nothing |
 | MSL IR | Heat seeker: flares, throttle back, turn hard. Chaff does nothing |

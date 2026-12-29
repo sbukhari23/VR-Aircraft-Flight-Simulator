@@ -75,31 +75,43 @@ namespace AeroSimVR.Avionics
             var c = foot + new Vector2(-0.0008f, Y(w.TargetRange)); p.Line(c, c + new Vector2(-0.004f, 0.002f)); p.Line(c, c + new Vector2(-0.004f, -0.002f));
         }
 
-        // ---- release cue of the bombs (2026-12-29): three rings and a diamond, the aim. The diamond comes in from the side on which the aim lies
-        // (up = straight ahead) and runs to the middle. GPS bombs: outer ring = longest drop that arrives, middle = sure, inner = too close.
-        // Plain bombs: how far the point of impact is from the aim, so the diamond has to be in the inner ring.
+        // ---- release cue of the bombs (2026-12-29): three rings and a diamond, the aim. One rule for every bomb: the diamond in the middle circle = the bomb may
+        // go, anywhere else = the trigger does nothing (WeaponSystem.InBasket). It comes in from the side on which the aim lies (up = straight ahead), runs
+        // through the middle and leaves on the other side when it is too late. The middle circle is dotted until the diamond is in it.
         public const float Ring1 = 0.010f, Ring2 = 0.020f, Ring3 = 0.030f;
+        const float Parked = Ring3 + 0.012f, Outside = Ring1 + 0.0035f;
 
-        public static bool HasRelease(WeaponSystem w) => w.Ready && w.HasAim && (w.Selected == Weapon.Bomb ? w.ImpactPoint.HasValue : w.Selected is Weapon.GuidedBomb or Weapon.SmallBomb && w.Zone.Max > 0f);
+        public static bool HasRelease(WeaponSystem w) => w.Ready && w.HasAim && WeaponSystem.IsBomb(w.Selected) && (w.Selected != Weapon.Bomb || w.ImpactPoint.HasValue);
 
         public static void Release(IPen p, WeaponSystem w)
         {
-            Vector2 at = ReleasePlace(w); float r = at.magnitude; bool plain = w.Selected == Weapon.Bomb, good = w.InRange && (plain || w.Locked);
-            Hoop(p, Ring3, r <= Ring3); Hoop(p, Ring2, r <= Ring2); Hoop(p, Ring1, plain && r <= Ring1);
+            Vector2 at = ReleasePlace(w); float r = at.magnitude; bool good = w.InBasket;
+            Hoop(p, Ring3, true); Hoop(p, Ring2, true); Hoop(p, Ring1, good);
             Diamond(p, at, 0.0045f); if (good) Diamond(p, at, 0.0028f);
             if (r > 0.006f) { Vector2 d = at / r; p.Line(at - d * 0.0045f, d * 0.0015f); }      // the way it still has to go
         }
 
-        /// <summary>Middle of the diamond, in metres on the glass from the middle of the rings.</summary>
+        /// <summary>Middle of the diamond, in metres on the glass from the middle of the rings: inside the middle circle exactly when the bomb may go.</summary>
         public static Vector2 ReleasePlace(WeaponSystem w)
         {
             Vector3 track = w.Self != null && w.Self.Velocity.sqrMagnitude > 100f ? w.Self.Velocity : w.transform.forward; track.y = 0f; track.Normalize();
             bool plain = w.Selected == Weapon.Bomb; Vector3 from = plain && w.ImpactPoint.HasValue ? w.ImpactPoint.Value : w.transform.position, to = w.AimPoint - from; to.y = 0f;
-            float far = to.magnitude; if (far < 0.5f || track.sqrMagnitude < 0.5f) return Vector2.zero;
-            Vector2 side = new Vector2(Vector3.Dot(to, new Vector3(track.z, 0f, -track.x)), Vector3.Dot(to, track)) / far;
-            float a = plain ? (w.Target != null ? w.Target.hitRadius : 0f) + 22f : w.Zone.Min, b = plain ? 250f : Mathf.Max(w.Zone.NoEscape, a + 1f), c = plain ? 1500f : Mathf.Max(w.Zone.Max, b + 1f);
-            float r = far <= a ? Ring1 * far / a : far <= b ? Mathf.Lerp(Ring1, Ring2, (far - a) / (b - a)) : far <= c ? Mathf.Lerp(Ring2, Ring3, (far - b) / (c - b)) : Ring3 + 0.012f * Mathf.Clamp01((far - c) / c);
-            return side * r;
+            float far = to.magnitude; Vector2 side = far < 0.5f || track.sqrMagnitude < 0.5f ? Vector2.up : new Vector2(Vector3.Dot(to, new Vector3(track.z, 0f, -track.x)), Vector3.Dot(to, track)) / far;
+            float r;
+            if (plain)
+            {
+                float a = (w.Target != null ? w.Target.hitRadius : 0f) + 22f;      // how far the point of impact may be off
+                r = far <= a ? Ring1 * far / a : far <= 250f ? Mathf.Lerp(Ring1, Ring2, Mathf.InverseLerp(a, 250f, far)) : far <= 1500f ? Mathf.Lerp(Ring2, Ring3, (far - 250f) / 1250f) : Mathf.Lerp(Ring3, Parked, (far - 1500f) / 1500f);
+            }
+            else if (w.Zone.Max <= 0f) r = Parked;      // out of reach from here
+            else
+            {
+                float near = w.Zone.Min, max = Mathf.Max(w.Zone.Max, near + 1f), sure = Mathf.Clamp(w.Zone.NoEscape, Mathf.Lerp(near, max, 0.2f), Mathf.Lerp(near, max, 0.8f));
+                r = far >= max ? Mathf.Lerp(Ring1, Parked, (far - max) / max) : far >= sure ? Ring1 * (far - sure) / (max - sure) : far >= near ? -Ring1 * (sure - far) / (sure - near) : -Mathf.Lerp(Ring1, Ring2, (near - far) / Mathf.Max(near, 1f));
+            }
+            // never a picture that says something else than the trigger does
+            float size = Mathf.Abs(r); if (w.InBasket) size = Mathf.Min(size, Ring1 * 0.97f); else size = Mathf.Max(size, Outside);
+            return side * (r < 0f && side.y > 0.5f ? -size : size);      // too late only counts for an aim that lies ahead; one abeam stays on its own side
         }
 
         /// <summary>Seconds until the bomb may go, along the present track; negative = now, too late or not flying toward it.</summary>
@@ -108,7 +120,7 @@ namespace AeroSimVR.Avionics
             if (!HasRelease(w) || w.Self == null) return -1f;
             Vector3 v = w.Self.Velocity; v.y = 0f; float speed = v.magnitude; if (speed < 30f) return -1f;
             bool plain = w.Selected == Weapon.Bomb; Vector3 to = w.AimPoint - (plain ? w.ImpactPoint.Value : w.transform.position); to.y = 0f;
-            float along = Vector3.Dot(to, v / speed); if (along <= 0f || w.InRange) return -1f;
+            float along = Vector3.Dot(to, v / speed); if (along <= 0f || w.InRange || (!plain && (w.Zone.Max <= 0f || to.magnitude <= w.Zone.Max))) return -1f;
             return plain ? along / speed : (to.magnitude - w.Zone.Max) / Mathf.Max(30f, speed * along / Mathf.Max(to.magnitude, 1f));
         }
 

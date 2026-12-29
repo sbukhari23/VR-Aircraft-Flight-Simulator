@@ -151,19 +151,46 @@ namespace AeroSimVR.Tests
         }
 
         [Test]
-        public void TheReleaseDiamondRunsIntoTheRings()
+        public void ABombLeavesOnlyWithTheDiamondInTheMiddleCircle()
         {
-            Spawn("FA18Inspired"); Eye(); var w = jet.GetComponent<WeaponSystem>(); w.stations = null; w.guidedBombs = 2; w.SetMode(MasterMode.Ground); w.Select(Weapon.GuidedBomb); Assert.That(w.Selected, Is.EqualTo(Weapon.GuidedBomb)); w.Self.SetVelocity(Vector3.forward * 200f);
-            float last = 99f; int inside = 0;
-            for (float z = 30000f; z >= 1000f; z -= 1000f)
+            Spawn("FA18Inspired"); Eye(); var w = jet.GetComponent<WeaponSystem>(); jet.GetComponent<AircraftSystems>().SetSwitch(SwitchFunction.MasterArm, 1);
+            w.stations = null; w.guidedBombs = 9; w.SetMode(MasterMode.Ground); w.Select(Weapon.GuidedBomb); Assert.That(w.Selected, Is.EqualTo(Weapon.GuidedBomb)); w.Self.SetVelocity(Vector3.forward * 200f);
+            float last = 99f; int inside = 0, outside = 0;
+            for (float z = 30000f; z >= 500f; z -= 500f)
             {
-                w.SetSpot(new Vector3(0f, 0f, z)); for (int i = 0; i < 3; i++) w.Step(Dt); if (!Symbology.HasRelease(w)) continue;
-                var at = Symbology.ReleasePlace(w); Assert.That(at.x, Is.Zero.Within(1e-4f)); Assert.That(at.y, Is.InRange(0f, last + 0.0015f), $"comes in from the top at {z}"); last = at.y;
-                if (w.InRange) { inside++; Assert.That(at.magnitude, Is.LessThanOrEqualTo(Symbology.Ring3 + 1e-4f)); Assert.That(Symbology.ReleaseIn(w), Is.LessThan(0f)); }
-                else if (at.magnitude > Symbology.Ring3 + 1e-4f) { Assert.That(Symbology.ReleaseIn(w), Is.GreaterThan(0f)); Assert.That(CombatHud.Say(w), Does.StartWith("REL ")); }
+                w.SetSpot(new Vector3(0f, 0f, z)); for (int i = 0; i < 60; i++) w.Step(Dt); Assert.That(Symbology.HasRelease(w), Is.True, "the rings are there from the start");
+                var at = Symbology.ReleasePlace(w); Assert.That(at.x, Is.Zero.Within(1e-4f)); Assert.That(at.y, Is.LessThan(last + 0.0015f), $"runs from the top to the bottom at {z}"); last = at.y;
+                Assert.That(at.magnitude < Symbology.Ring1, Is.EqualTo(w.InBasket), $"in the circle = may go, at {z}");
+                if (w.InBasket) { inside++; Assert.That(CombatHud.Say(w), Is.EqualTo("DROP")); } else { outside++; Assert.That(w.FireMissile(), Is.False, $"must stay on the jet at {z}"); }
             }
-            Assert.That(inside, Is.GreaterThan(2));
+            Assert.That(inside, Is.GreaterThan(2)); Assert.That(outside, Is.GreaterThan(2)); Assert.That(w.guidedBombs, Is.EqualTo(9));
             w.SetSpot(new Vector3(8000f, 0f, 0.1f)); for (int i = 0; i < 3; i++) w.Step(Dt); var right = Symbology.ReleasePlace(w); Assert.That(right.x, Is.GreaterThan(0.01f)); Assert.That(Mathf.Abs(right.y), Is.LessThan(0.002f), "the aim is to the right");
+        }
+
+        [Test]
+        public void APlainBombNeedsItsPointOfImpactOnTheTarget()
+        {
+            Spawn("FA18Inspired"); Eye(); var w = jet.GetComponent<WeaponSystem>(); jet.GetComponent<AircraftSystems>().SetSwitch(SwitchFunction.MasterArm, 1);
+            extra = new GameObject("DEPOT"); extra.transform.position = new Vector3(0f, 0f, 14000f); var t = extra.AddComponent<CombatTarget>(); t.airborne = false; t.team = Team.Hostile; t.Initialise();
+            w.stations = null; w.bombs = 2; w.SetMode(MasterMode.Ground); w.Select(Weapon.Bomb); for (int i = 0; i < 20; i++) w.Step(Dt);
+            Assert.That(w.Target, Is.EqualTo(t)); Assert.That(w.ImpactPoint.HasValue, Is.True); Assert.That(w.InBasket, Is.False); Assert.That(Symbology.ReleasePlace(w).magnitude, Is.GreaterThan(Symbology.Ring1)); Assert.That(w.FireMissile(), Is.False);
+            extra.transform.position = w.ImpactPoint.Value; for (int i = 0; i < 5; i++) w.Step(Dt);
+            Assert.That(w.InBasket, Is.True); Assert.That(Symbology.ReleasePlace(w).magnitude, Is.LessThan(Symbology.Ring1)); Assert.That(w.FireMissile(), Is.True);
+        }
+
+        [Test]
+        public void HoldingTheTriggerDropsTheBombWhenTheDiamondGetsThere()
+        {
+            Spawn("FA18Inspired"); Eye(); var w = jet.GetComponent<WeaponSystem>(); jet.GetComponent<AircraftSystems>().SetSwitch(SwitchFunction.MasterArm, 1);
+            w.stations = null; w.guidedBombs = 2; w.SetMode(MasterMode.Ground); w.Select(Weapon.GuidedBomb); w.Self.SetVelocity(Vector3.forward * 200f);
+            int went = 0; bool was = false;
+            for (float z = 30000f; z >= 500f; z -= 500f)
+            {
+                w.SetSpot(new Vector3(0f, 0f, z)); for (int i = 0; i < 60; i++) w.Step(Dt);
+                bool may = w.InBasket, now = w.Trigger(true); if (now) { went++; Assert.That(may && !was, Is.True, "at the moment the diamond comes into the circle"); } was |= may;
+            }
+            Assert.That(went, Is.EqualTo(1), "one pull, one bomb");
+            w.Trigger(false); w.SetSpot(new Vector3(0f, 0f, 30000f)); for (int i = 0; i < 60; i++) w.Step(Dt); Assert.That(w.Trigger(true), Is.False); w.Trigger(false);
         }
 
         [Test]

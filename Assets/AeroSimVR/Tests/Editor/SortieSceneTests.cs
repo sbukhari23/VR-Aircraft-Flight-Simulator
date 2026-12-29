@@ -51,12 +51,12 @@ namespace AeroSimVR.Tests
             try
             {
                 CombatTarget Ground(Vector3 p) { var g = new GameObject("G"); made.Add(g); g.transform.position = p; var t = g.AddComponent<CombatTarget>(); t.team = Team.Hostile; t.airborne = false; t.Initialise(); return t; }
-                var jet = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/AeroSimVR/Prefabs/Aircraft/F22Inspired.prefab"), new Vector3(0, 900, 0), Quaternion.identity); made.Add(jet);
+                var jet = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/AeroSimVR/Prefabs/Aircraft/F22Inspired.prefab"), new Vector3(0, 3000, 0), Quaternion.identity); made.Add(jet);
                 var sys = jet.GetComponent<AircraftSystems>(); sys.hotStart = true; var f = jet.GetComponent<FlightModel>(); f.Initialise(); sys.StartAirborne(); f.Step(0.02f);
                 jet.GetComponent<CombatTarget>().Initialise(); var w = jet.GetComponent<WeaponSystem>(); w.Initialise(); w.Select(Weapon.SmallBomb);
                 var a = Ground(new Vector3(0, 0, 6000)); var b = Ground(new Vector3(500, 0, 6000)); int start = w.smallBombs; Assert.That(start, Is.EqualTo(8), "GBU-39 of the mixed load");
                 void Run(float s) { for (float t = 0; t < s; t += 0.02f) w.Step(0.02f); }
-                Run(5f); Assert.That(w.Locked); Assert.That(w.Target, Is.EqualTo(a)); Assert.That(w.FireMissile()); Run(1f);
+                Run(5f); Assert.That(w.Locked); Assert.That(w.Target, Is.EqualTo(a)); Assert.That(w.InBasket, "a bomb only leaves with the diamond in the middle circle"); Assert.That(w.FireMissile()); Run(1f);
                 Assert.That(w.smallBombs, Is.EqualTo(start - 1)); Assert.That(w.Target, Is.EqualTo(b));
             }
             finally { foreach (var m in Missile.All.ToArray()) if (m != null) Object.DestroyImmediate(m.gameObject); foreach (var g in made) Object.DestroyImmediate(g); CombatTarget.All.Clear(); Missile.All.Clear(); }

@@ -58,6 +58,11 @@ namespace AeroSimVR.Combat
         public Vector3 AimPoint => Target != null ? Target.Position : Spot ?? transform.position + transform.forward * 1000f;
         public static bool TakesSpots(Weapon w) => w is Weapon.Strike or Weapon.GuidedBomb or Weapon.SmallBomb;
         public bool InRange { get; private set; }
+        public static bool IsBomb(Weapon w) => w is Weapon.Bomb or Weapon.GuidedBomb or Weapon.SmallBomb;
+        /// <summary>The bomb may go: the diamond stands in the middle circle of the release rings (<see cref="Avionics.Symbology"/>). Without an aim a plain bomb falls where the pipper is.</summary>
+        public bool InBasket => IsBomb(Selected) && HasAim && InRange && (Selected == Weapon.Bomb || Locked);
+        /// <summary>Way to the aim over the ground, what the reach of a guided bomb is measured by.</summary>
+        public float GroundRange => Vector3.ProjectOnPlane(AimPoint - transform.position, Vector3.up).magnitude;
         public bool Firing { get; private set; }
         /// <summary>0 closed … 1 open; the bay animator follows it.</summary>
         public float BayDemand { get; private set; }
@@ -151,7 +156,7 @@ namespace AeroSimVR.Combat
                 {
                     case Weapon.Gun: return Locked && InRange ? "GUNS" : "";
                     case Weapon.Bomb: return InRange ? "DROP" : "";
-                    case Weapon.GuidedBomb: case Weapon.SmallBomb: return Locked && InRange ? "DROP" : Zone.Max > 0f && !InRange ? "FAR" : "";
+                    case Weapon.GuidedBomb: case Weapon.SmallBomb: return InBasket ? "DROP" : InRange ? "NO LOCK" : Zone.Max > 0f && GroundRange <= Zone.Min ? "CLOSE" : "FAR";
                 }
                 if (TargetRange < Zone.Min) return "CLOSE";
                 if (!InRange) return "FAR";
@@ -336,7 +341,7 @@ namespace AeroSimVR.Combat
                 else if (Selected != Weapon.Bomb)
                 {
                     // the bomb falls behind the line of sight: its reach is measured over the ground
-                    if (Selected is Weapon.GuidedBomb or Weapon.SmallBomb) range = Vector3.ProjectOnPlane(at - transform.position, Vector3.up).magnitude;
+                    if (Selected is Weapon.GuidedBomb or Weapon.SmallBomb) range = GroundRange;
                     if ((zoneTimer -= dt) <= 0f)
                     {
                         // 24 trial flights at once for the first answer, then one at a time; out of reach is looked at again twice a second
@@ -397,11 +402,17 @@ namespace AeroSimVR.Combat
         /// <summary>Seconds from the trigger until the weapon leaves: the doors of a bay have to open first. The bomb sight counts them in.</summary>
         public float ReleaseDelay => internalBay && BayDemand < 1f ? 0.16f : 0.02f;
 
-        /// <summary>Trigger state. Missiles leave on the press edge, the gun fires while held.</summary>
+        Weapon? heldFor;      // trigger held on a bomb that may not go yet
+
+        /// <summary>Trigger state. Missiles leave on the press edge, the gun fires while held. A bomb leaves when the diamond is in the middle circle: at once, or as
+        /// soon as it gets there while the trigger is held.</summary>
         public bool Trigger(bool pressed)
         {
             bool edge = pressed && !Firing;
             Firing = pressed;
+            if (edge) heldFor = IsBomb(Selected) && HasAim && !InBasket ? Selected : null;
+            else if (!pressed || heldFor != Selected) heldFor = null;
+            if (heldFor.HasValue && InBasket) { heldFor = null; return FireMissile(); }
             if (!edge || Selected == Weapon.Gun) return false;
             return FireMissile();
         }
@@ -415,6 +426,7 @@ namespace AeroSimVR.Combat
                 if (World.WorldTerrain.Ray(eye.position, eye.forward, SpotReach, out var place) && OffNose(place) < Cone(Selected)) { SetSpot(place); LockProgress = 1f; }
             }
             if (!Armed || (Selected != Weapon.Bomb && !Locked) || Selected == Weapon.Gun || Rounds(Selected) <= 0 || pendingLaunch >= 0f) return false;
+            if (IsBomb(Selected) && HasAim && !InBasket) return false;      // the diamond is not in the circle
             fired = Selected;
             pendingLaunch = ReleaseDelay; bayTimer = 2.2f;
             return true;
