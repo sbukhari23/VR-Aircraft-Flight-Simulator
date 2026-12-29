@@ -37,7 +37,7 @@ namespace AeroSimVR.XR
         public AircraftSystems systems;
         [Range(0, 1)] public float buffetAmplitude = 0.3f;
 
-        const float Press = 0.6f, ReleaseBelow = 0.35f;
+        const float Press = 0.6f, ReleaseBelow = 0.35f, AutoBrake = 0.5f;
 
         sealed class Side
         {
@@ -135,6 +135,9 @@ namespace AeroSimVR.XR
         public void Finish()
         {
             if (commands == null) return;
+            // The speed brake left open after touchdown brakes the wheels too, as long as the throttle is at idle (2026-12-29).
+            bool open = systems != null && systems.Get(SwitchFunction.SpeedBrake) == 1;
+            if (open && flight != null && flight.State.onGround && flight.State.groundSpeed > 8f && commands.Throttle < 0.08f) brake = Mathf.Max(brake, AutoBrake);
             commands.brake = brake;
             commands.speedBrake = Mathf.Max(airbrake, systems != null ? systems.Get(SwitchFunction.SpeedBrake) : 0f);
         }

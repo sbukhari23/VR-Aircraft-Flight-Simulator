@@ -125,7 +125,7 @@ namespace FlightSim.Walkthrough
                 SessionControls.ClimbOut = GetOut;
                 var session = SessionState.Instance;
                 if (session != null) session.Data.view = ViewPoint.Cockpit;
-                yield return null; yield return null;           // the head pose arrives first
+                yield return RigSettling.Settled(rig.SeatedOrigin);           // the headset switches to seated first
                 var seat = FindFirstObjectByType<SeatCalibration>();
                 if (seat != null) seat.Recenter();
                 Boarded?.Invoke();
@@ -150,7 +150,7 @@ namespace FlightSim.Walkthrough
                 IsSeated = false;
                 SessionControls.ClimbOut = null;
                 ShowGround(true);
-                yield return null; yield return null; yield return null;        // the head pose for standing arrives first
+                yield return RigSettling.Settled(player);        // the headset switches to standing first
                 CockpitPilotRig.StandAt(player, transform.position, facing);
                 var session = SessionState.Instance;
                 if (session != null) session.Data.view = ViewPoint.AirportLeft;

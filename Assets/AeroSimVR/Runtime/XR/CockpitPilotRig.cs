@@ -68,7 +68,11 @@ namespace AeroSimVR.XR
                 foreach (var o in FindObjectsByType<XROrigin>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
                     if (o.GetComponentInParent<CockpitPilotRig>() == null) { origin = o; break; }   // not already in another jet
             if (origin == null) { origin = BuildRig(); BuiltRig = true; }
-            else { before = new RigMemory(origin); PrepareSceneRig(origin); }
+            else
+            {
+                if (origin.TryGetComponent(out StandGuard guard)) DestroyImmediate(guard);      // boarded again within seconds
+                before = new RigMemory(origin); PrepareSceneRig(origin);
+            }
 
             Seat(origin, eye);
             if (seat != null) seat.origin = origin;
@@ -93,7 +97,7 @@ namespace AeroSimVR.XR
         /// <summary>The pilot climbs out: the jet is left with idle throttle and the parking brake set, and the rig gets back everything
         /// that <see cref="SeatPilot"/> changed on it (a rig that was built for the seat goes away). The pilot stands
         /// at the given point next to the jet before the body becomes solid again: inside the cockpit it pushed the nose off the jet.
-        /// A frame later <see cref="StandAt"/> corrects for the head pose; SeatPilot seats the pilot again. False if nobody sat here.</summary>
+        /// After <see cref="RigSettling.Settled"/>, <see cref="StandAt"/> corrects for the head pose; SeatPilot seats the pilot again. False if nobody sat here.</summary>
         public bool LeaveSeat(Vector3 ground, Quaternion facing)
         {
             var origin = SeatedOrigin;
@@ -119,7 +123,8 @@ namespace AeroSimVR.XR
         static void Remove(Object o) { if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }
 
         /// <summary>Puts a standing player with the head above this point of the ground, looking along the given direction.</summary>
-        public static void StandAt(XROrigin origin, Vector3 ground, Quaternion facing)
+        /// <param name="rigHeight">How far the given point lies above the floor.</param>
+        public static void StandAt(XROrigin origin, Vector3 ground, Quaternion facing, float rigHeight = 0f)
         {
             var body = origin.GetComponent<CharacterController>(); bool solid = body != null && body.enabled;
             if (solid) body.enabled = false;            // it would pull the rig back to where it was
@@ -127,15 +132,15 @@ namespace AeroSimVR.XR
             if (origin.Camera != null) origin.MatchOriginUpCameraForward(Vector3.up, facing * Vector3.forward);
             Vector3 head = origin.Camera != null ? origin.Camera.transform.position : origin.transform.position, p = origin.transform.position;
             origin.transform.position = new Vector3(p.x + ground.x - head.x, ground.y, p.z + ground.z - head.z);
+            if (Application.isPlaying && origin.Camera != null) { RigSettling.StandUp(origin, ground.y - rigHeight); StandGuard.Hold(origin, rigHeight); }
             if (solid) body.enabled = true;
         }
 
         /// <summary>The height reference a walking player's rig works with. The seat switches the headset to "seated" (zero = the eyes at the
         /// start); a rig that asks for nothing in particular never switched it back, so the pilot stood a metre too low after climbing out
-        /// (2026-12-28). Unknown (no headset yet) = the floor.</summary>
+        /// (2026-12-28). It means the floor even if the headset is on "seated" just now: that is left over from the last flight.</summary>
         public static XROrigin.TrackingOriginMode StandingMode(XROrigin o) =>
-            o.RequestedTrackingOriginMode != XROrigin.TrackingOriginMode.NotSpecified ? o.RequestedTrackingOriginMode :
-            o.CurrentTrackingOriginMode == UnityEngine.XR.TrackingOriginModeFlags.Device ? XROrigin.TrackingOriginMode.Device : XROrigin.TrackingOriginMode.Floor;
+            o.RequestedTrackingOriginMode != XROrigin.TrackingOriginMode.NotSpecified ? o.RequestedTrackingOriginMode : XROrigin.TrackingOriginMode.Floor;
 
         /// <summary>What a rig looked like before it was seated. Only what the seating itself changed is put back, because other
         /// systems (controllers coming and going) keep working on the rig in the meantime.</summary>

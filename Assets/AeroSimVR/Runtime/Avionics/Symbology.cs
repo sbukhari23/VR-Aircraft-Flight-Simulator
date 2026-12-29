@@ -75,6 +75,68 @@ namespace AeroSimVR.Avionics
             var c = foot + new Vector2(-0.0008f, Y(w.TargetRange)); p.Line(c, c + new Vector2(-0.004f, 0.002f)); p.Line(c, c + new Vector2(-0.004f, -0.002f));
         }
 
+        // ---- release cue of the bombs (2026-12-29): three rings and a diamond, the aim. The diamond comes in from the side on which the aim lies
+        // (up = straight ahead) and runs to the middle. GPS bombs: outer ring = longest drop that arrives, middle = sure, inner = too close.
+        // Plain bombs: how far the point of impact is from the aim, so the diamond has to be in the inner ring.
+        public const float Ring1 = 0.010f, Ring2 = 0.020f, Ring3 = 0.030f;
+
+        public static bool HasRelease(WeaponSystem w) => w.Ready && w.HasAim && (w.Selected == Weapon.Bomb ? w.ImpactPoint.HasValue : w.Selected is Weapon.GuidedBomb or Weapon.SmallBomb && w.Zone.Max > 0f);
+
+        public static void Release(IPen p, WeaponSystem w)
+        {
+            Vector2 at = ReleasePlace(w); float r = at.magnitude; bool plain = w.Selected == Weapon.Bomb, good = w.InRange && (plain || w.Locked);
+            Hoop(p, Ring3, r <= Ring3); Hoop(p, Ring2, r <= Ring2); Hoop(p, Ring1, plain && r <= Ring1);
+            Diamond(p, at, 0.0045f); if (good) Diamond(p, at, 0.0028f);
+            if (r > 0.006f) { Vector2 d = at / r; p.Line(at - d * 0.0045f, d * 0.0015f); }      // the way it still has to go
+        }
+
+        /// <summary>Middle of the diamond, in metres on the glass from the middle of the rings.</summary>
+        public static Vector2 ReleasePlace(WeaponSystem w)
+        {
+            Vector3 track = w.Self != null && w.Self.Velocity.sqrMagnitude > 100f ? w.Self.Velocity : w.transform.forward; track.y = 0f; track.Normalize();
+            bool plain = w.Selected == Weapon.Bomb; Vector3 from = plain && w.ImpactPoint.HasValue ? w.ImpactPoint.Value : w.transform.position, to = w.AimPoint - from; to.y = 0f;
+            float far = to.magnitude; if (far < 0.5f || track.sqrMagnitude < 0.5f) return Vector2.zero;
+            Vector2 side = new Vector2(Vector3.Dot(to, new Vector3(track.z, 0f, -track.x)), Vector3.Dot(to, track)) / far;
+            float a = plain ? (w.Target != null ? w.Target.hitRadius : 0f) + 22f : w.Zone.Min, b = plain ? 250f : Mathf.Max(w.Zone.NoEscape, a + 1f), c = plain ? 1500f : Mathf.Max(w.Zone.Max, b + 1f);
+            float r = far <= a ? Ring1 * far / a : far <= b ? Mathf.Lerp(Ring1, Ring2, (far - a) / (b - a)) : far <= c ? Mathf.Lerp(Ring2, Ring3, (far - b) / (c - b)) : Ring3 + 0.012f * Mathf.Clamp01((far - c) / c);
+            return side * r;
+        }
+
+        /// <summary>Seconds until the bomb may go, along the present track; negative = now, too late or not flying toward it.</summary>
+        public static float ReleaseIn(WeaponSystem w)
+        {
+            if (!HasRelease(w) || w.Self == null) return -1f;
+            Vector3 v = w.Self.Velocity; v.y = 0f; float speed = v.magnitude; if (speed < 30f) return -1f;
+            bool plain = w.Selected == Weapon.Bomb; Vector3 to = w.AimPoint - (plain ? w.ImpactPoint.Value : w.transform.position); to.y = 0f;
+            float along = Vector3.Dot(to, v / speed); if (along <= 0f || w.InRange) return -1f;
+            return plain ? along / speed : (to.magnitude - w.Zone.Max) / Mathf.Max(30f, speed * along / Mathf.Max(to.magnitude, 1f));
+        }
+
+        static void Hoop(IPen p, float r, bool solid)
+        {
+            const int n = 32;
+            for (int i = 0; i < n; i++)
+            {
+                if (!solid && (i & 1) == 1) continue;
+                float a = i * Mathf.PI * 2f / n, b = (i + 1) * Mathf.PI * 2f / n; p.Line(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r, new Vector2(Mathf.Cos(b), Mathf.Sin(b)) * r);
+            }
+        }
+
+        public static void Diamond(IPen p, Vector2 at, float r) { Vector2 n = new(0f, r), e = new(r, 0f); p.Line(at + n, at + e); p.Line(at + e, at - n); p.Line(at - n, at - e); p.Line(at - e, at + n); }
+
+        // ---- seeker head of the AIM-9X (2026-12-29)
+        /// <summary>Where the seeker looks: straight ahead (or where the pilot looks) without a target, and over to the target while it locks on.</summary>
+        public static Vector3 SeekerLook(WeaponSystem w, Vector3 eye, Vector3 rest) => w.Target == null ? rest : Vector3.Slerp(rest, (w.Target.Position - eye).normalized, Mathf.SmoothStep(0f, 1f, w.LockProgress));
+        public static void SeekerHead(IPen p, bool locked) => Diamond(p, Vector2.zero, locked ? 0.0100f : 0.0062f);
+
+        /// <summary>Lead mark of a locked heat seeker: about the place where missile and target meet. For the eye only, the missile does not use it.</summary>
+        public static bool HasLead(WeaponSystem w) => w.Ready && w.Selected == Weapon.HeatSeeker && w.Locked && w.Target != null;
+        public static Vector3 LeadPlace(WeaponSystem w)
+        {
+            float t = Mathf.Min(12f, Vector3.Distance(w.Target.Position, w.transform.position) / 700f); return w.Target.Position + w.Target.Velocity * t;
+        }
+        public static void Lead(IPen p) { Ring(p, Vector2.zero, 0.0028f, 10); Ring(p, Vector2.zero, 0.0007f, 4); }
+
         public static void GunPipper(IPen p) { Ring(p, Vector2.zero, 0.0045f, 12); Ring(p, Vector2.zero, 0.0008f, 4); }
 
         public static void Waypoint(IPen p) { const float s = 0.004f; Vector2 a = new(-s, s), b = new(s, s), c = new(0f, -s); p.Line(a, b); p.Line(b, c); p.Line(c, a); }

@@ -199,7 +199,7 @@ namespace FlightSim.Environments
             {
                 visitor.SetActive(true);
                 visitor.GetComponent<XROrigin>().RequestedTrackingOriginMode = standing;      // the seat had switched the headset to "seated"
-                yield return null; yield return null; yield return null;           // the head pose for standing arrives first
+                yield return RigSettling.Settled(visitor.GetComponent<XROrigin>());           // the headset switches to standing first
                 walk = HangarWalk.AroundJet(visitor.GetComponent<XROrigin>(), cockpit.gameObject, visitorHeight, ladder, props, s => StartCoroutine(BoardAgain()));
                 OpenService();
             }
@@ -245,6 +245,7 @@ namespace FlightSim.Environments
             yield return fader.Fade(1f, 0.3f);
             walk.End(); walk = null; CloseService();
             Sit();
+            yield return RigSettling.Settled(cockpit.SeatedOrigin);
             yield return null;
             yield return fader.Fade(0f, 0.3f);
             changingSeat = false;
@@ -273,7 +274,7 @@ namespace FlightSim.Environments
 
         IEnumerator Recentre()
         {
-            yield return null; yield return null;                   // the head pose of the new rig arrives first
+            yield return RigSettling.Settled(cockpit.SeatedOrigin);                   // the head pose of the new rig arrives first
             var seat = FindAnyObjectByType<SeatCalibration>();
             if (seat != null) seat.Recenter();
         }

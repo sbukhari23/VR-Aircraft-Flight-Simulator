@@ -11,8 +11,8 @@ namespace AeroSimVR.Avionics
     /// The pilot's helmet display (2026-12-25): the HUD, not tied to its glass, so targets keep their boxes wherever the pilot looks.
     /// Since 2026-12-27 it has the shapes, sizes, line width, colour and text lines of the HUD (<see cref="Symbology"/>, CombatHud). World
     /// symbols (contacts, waypoint, gun lead, flight path, horizon) lie on their true direction from the head and are drawn here
-    /// also where they cross the glass; speed, height, weapon, seeker circle and launch zone go with the head and give way when the
-    /// pilot looks through the HUD or down at the panel. Only the chosen contact and the one looked at carry text: that is the
+    /// also where they cross the glass; speed, height, weapon, seeker circle, release rings and launch zone go with the head all round, through
+    /// the floor as well, and give way only to the HUD. Only the chosen contact and the one looked at carry text: that is the
     /// one the next press of "next target" takes. While it is on, the weapons lock what the pilot looks at.
     /// Lines are one mesh, drawn 40 m away over everything. Needs the battery.
     /// </summary>
@@ -77,12 +77,11 @@ namespace AeroSimVR.Avionics
             freshText = !Application.isPlaying || Time.unscaledTime >= nextText; if (freshText) nextText = Time.unscaledTime + 0.1f;
 
             bool powered = hud != null && hud.Powered, throughHud = powered && hud.ThroughWindow(eye, eye + forward * distance);
-            bool lookingDown = Vector3.Dot(forward, flight.transform.up) < -0.26f;      // about 15 degrees below the nose: reading the panel
             Targets(powered);
             World(powered);
             // the numbers of the visor would lie on those of the HUD as long as any of them is seen through its glass
             foreach (var p in BlockEdge) throughHud |= powered && hud.ThroughWindow(eye, eye + Offset(forward, p.x, p.y));
-            if (!throughHud && !lookingDown) HeadBlock();
+            if (!throughHud) HeadBlock();        // all round, below the edge of the canopy as well (user, 2026-12-29)
             for (int i = used; i < pool.Count; i++) if (pool[i].enabled) pool[i].enabled = false;
             mesh.Clear(); mesh.SetVertices(verts); mesh.SetColors(colours); mesh.SetTriangles(tris, 0);
             mesh.bounds = new Bounds(Vector3.zero, Vector3.one * distance * 2.2f);
@@ -121,7 +120,7 @@ namespace AeroSimVR.Avionics
                     Symbology.Chosen(At(d, Own), b, w.Locked); if (w.Selected == Weapon.Strike) Symbology.Seeing(At(d, Own));
                     if (!Free(d)) continue;
                     Write(Offset(d, 0f, -h * (w.Locked ? 1.4f : 1f) - Small), Named(t, range), Own, Small);
-                    string call = w.ArmReminder ? "MASTER ARM" : w.Call; if (call.Length > 0) Write(Offset(d, 0f, h * (w.Locked ? 1.4f : 1f) + Small), call, Own, Small);
+                    string call = w.ArmReminder ? "MASTER ARM" : CombatHud.Say(w); if (call.Length > 0) Write(Offset(d, 0f, h * (w.Locked ? 1.4f : 1f) + Small), call, Own, Small);
                 }
                 else { Symbology.Contact(At(d, Own), t.airborne, t.team == Team.Friendly); if (t == looked && Free(d) && Vector3.Dot(d, chosen) < 0.9986f) Write(Offset(d, 0f, -0.0026f * degrees - Small), Named(t, range), Own, Small); }
             }
@@ -134,7 +133,7 @@ namespace AeroSimVR.Avionics
                 else
                 {
                     Symbology.Spot(At(d, Own), w.Locked);
-                    if (Free(d)) { float h = Symbology.Box * 1.4f * degrees + Small; Write(Offset(d, 0f, -h), "GROUND  " + Km(w.TargetRange), Own, Small); string call = w.ArmReminder ? "MASTER ARM" : w.Call; if (call.Length > 0) Write(Offset(d, 0f, h), call, Own, Small); }
+                    if (Free(d)) { float h = Symbology.Box * 1.4f * degrees + Small; Write(Offset(d, 0f, -h), "GROUND  " + Km(w.TargetRange), Own, Small); string call = w.ArmReminder ? "MASTER ARM" : CombatHud.Say(w); if (call.Length > 0) Write(Offset(d, 0f, h), call, Own, Small); }
                 }
             }
             if (w.Incoming != null)
@@ -143,6 +142,21 @@ namespace AeroSimVR.Avionics
                 if (flash) Symbology.Chosen(At(d, Alarm), Symbology.Box * 1.4f, true);
                 if (Vector3.Dot(d, forward) < 0.85f) Pointer(d, 0.056f, Alarm, (w.Incoming.RadarGuided ? "RADAR  " : "HEAT  ") + Km(w.IncomingRange));
                 else Write(Offset(d, 0f, -2.0f), (w.Incoming.RadarGuided ? "RADAR  " : "HEAT  ") + Km(w.IncomingRange), Alarm, Small);
+            }
+            if (w.Ready && w.Selected == Weapon.HeatSeeker)
+            {
+                Vector3 look = Symbology.SeekerLook(w, eye, forward);
+                if (Vector3.Dot(look, forward) > 0.25f && (pick != null || !hudPowered || Free(look))) Symbology.SeekerHead(At(look, Own), w.Locked);
+                if (Symbology.HasLead(w))
+                {
+                    Vector3 meet = (Symbology.LeadPlace(w) - eye).normalized, t = (w.Target.Position - eye).normalized;
+                    if (Vector3.Dot(meet, forward) > 0.25f && Vector3.Dot(t, forward) > 0.25f) { Symbology.Lead(At(meet, Own)); Line(t * distance, meet * distance, Own); }
+                }
+            }
+            if (w.Ready && w.Selected == Weapon.Bomb && w.ImpactPoint.HasValue)
+            {
+                Vector3 d = (w.ImpactPoint.Value - eye).normalized;      // on the glass the HUD draws it with its fall line
+                if (Vector3.Dot(d, forward) > 0.25f && Free(d)) { Symbology.GunPipper(At(d, Own)); if (w.InRange) Symbology.Ring(At(d, Own), Vector2.zero, 0.0075f, 18); }
             }
             if (w.Selected == Weapon.Gun && w.InRange && pick != null && self != null)
             {
@@ -195,6 +209,7 @@ namespace AeroSimVR.Avionics
             if (w == null) return;
             if (CombatHud.HasSeeker(w)) Symbology.Seeker(At(d, Own), w.LockProgress);
             if (CombatHud.HasRangeBar(w)) Symbology.RangeBar(At(d, Own), w);
+            if (Symbology.HasRelease(w)) Symbology.Release(At(d, Own), w);
             if (combatHud != null) { Write(Offset(d, 0f, -5.6f), combatHud.Cue, Own, Small); Write(Offset(d, 0f, -6.6f), combatHud.Status, Own, Small); }
             string warn = w.Incoming != null ? w.Incoming.RadarGuided ? w.Incoming.Blind ? "NOTCHED" : "NOTCH + CHAFF" : "FLARES" : w.Tracked ? "SAM" : s.stallWarning ? "STALL" : "";
             if (warn.Length > 0) Write(Offset(d, 0f, 5.2f), warn, w.Incoming != null ? Alarm : Own, digits);

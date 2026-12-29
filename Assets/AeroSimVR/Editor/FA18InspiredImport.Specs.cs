@@ -180,9 +180,9 @@ namespace AeroSimVR.Editor
             c.maxPitchRateDegPerSec = 45f; c.maxRollRateDegPerSec = 200f; c.pitchRateKp = 0.07f;
             c.aoaLimitDegrees = 33f; c.aoaFadeDegrees = 4f; c.negativeAoaLimitDegrees = 12f;
             c.fcsGLimit = 9f; c.positiveGLimit = 12f; c.negativeGLimit = 6.5f; c.gLimiterGain = 0.30f;      // 2026-12-28: a hard pull with pedal reached 12.9 g and wore it out
-            c.transonicDragAreaM2 = 1.3f; c.speedBrakeDragAreaM2 = 2.6f;
+            c.transonicDragAreaM2 = 1.3f; c.speedBrakeDragAreaM2 = 10f; c.groundSpoilerAreaM2 = 18f;
             c.thrustVectorDegrees = 20f; c.thrustVectorRate = 100f; c.sideslipFeedback = 0.07f; c.yawDamping = 0.05f; c.designConfirmed = true;
-            c.maxBrakeTorqueNm = 16500f;
+            c.maxBrakeTorqueNm = 38000f;
         }
 
         static AudioClip Clip(string name) => AssetDatabase.LoadAssetAtPath<AudioClip>(ProjectSetup.Root + "/Audio/" + name + ".wav");

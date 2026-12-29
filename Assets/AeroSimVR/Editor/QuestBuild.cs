@@ -88,7 +88,7 @@ namespace AeroSimVR.Editor
         [MenuItem("AeroSim VR/Build/Build Development APK (Quest)")]
         public static void BuildFlightTestDevelopment() => Build(FlightTestApk, BuildOptions.Development | BuildOptions.AllowDebugging);
 
-        public const string SecondApk = "Builds/Quest3/AeroSimVR-Menus.apk", SecondId = "com.aerosimvr.simulator.menus", SecondName = "AeroSim VR Menus";
+        public const string SecondApk = "Builds/Quest3/AeroSimVR.apk", SecondId = "com.aerosimvr.simulator.menus", SecondName = "AeroSimVR";
 
         /// <summary>The app to fly with: a small release build. It is the same game as an app of its own, so it installs next to the one already on the headset (own name, settings and saves).</summary>
         [MenuItem("AeroSim VR/Build/Build Release APK (Quest)")]

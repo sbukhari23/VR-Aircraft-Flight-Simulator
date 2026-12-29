@@ -135,6 +135,15 @@ namespace AeroSimVR.Mission
                 return;
             }
             Spawn(mode, air ? airborneStart : runwayStart + Vector3.up * StandHeight(Prefab), air ? Quaternion.Euler(0f, airborneHeading, 0f) : Quaternion.identity);
+            if (Application.isPlaying) StartCoroutine(FindSeat());
+        }
+
+        /// <summary>Straight into the cockpit: the head belongs at the seat's eye point as soon as the headset has switched to seated.</summary>
+        IEnumerator FindSeat()
+        {
+            var jet = Aircraft; if (jet == null || !jet.TryGetComponent(out CockpitPilotRig pilot)) yield break;
+            yield return RigSettling.Settled(pilot.SeatedOrigin);
+            var seat = FindAnyObjectByType<SeatCalibration>(); if (jet != null && pilot.SeatedOrigin != null && seat != null) seat.Recenter();
         }
 
         IEnumerator Board(HangarWalk.Stand s)
@@ -143,8 +152,8 @@ namespace AeroSimVR.Mission
             yield return new WaitForSecondsRealtime(0.25f);
             SortieSettings.AircraftId = s.prefab.name; Walk.End(); Walk = null;
             Spawn(StartMode.ColdStart, s.position, s.rotation);
-            yield return null; yield return null;
-            if (Aircraft.TryGetComponent(out SeatCalibration seat)) seat.Recenter();
+            yield return RigSettling.Settled(Aircraft.TryGetComponent(out CockpitPilotRig pilot) ? pilot.SeatedOrigin : null);
+            var seat = FindAnyObjectByType<SeatCalibration>(); if (seat != null) seat.Recenter();      // it stands in the scene, not on the jet
             yield return new WaitForSecondsRealtime(0.1f);
             light();
         }
@@ -169,7 +178,7 @@ namespace AeroSimVR.Mission
             HangarWalk.AtLadder(Aircraft, 0.5f, out Vector3 at, out Quaternion facing);
             if (Aircraft.GetComponent<CockpitPilotRig>().LeaveSeat(at, facing))
             {
-                yield return null; yield return null; yield return null;          // the head pose for standing arrives first
+                yield return RigSettling.Settled(origin);          // the headset switches to standing first
                 Walk = HangarWalk.AroundJet(origin, Aircraft, 0.5f, ladder, propMaterial, s => StartCoroutine(BoardAgain()));
                 OpenService();
             }
@@ -210,7 +219,7 @@ namespace AeroSimVR.Mission
             yield return new WaitForSecondsRealtime(0.25f);
             Walk.End(); Walk = null; CloseService();
             Aircraft.GetComponent<CockpitPilotRig>().SeatPilot();
-            yield return null; yield return null;
+            yield return RigSettling.Settled(origin);
             var seat = FindAnyObjectByType<SeatCalibration>(); if (seat != null) seat.Recenter();
             yield return new WaitForSecondsRealtime(0.1f);
             light(); changingSeat = false;

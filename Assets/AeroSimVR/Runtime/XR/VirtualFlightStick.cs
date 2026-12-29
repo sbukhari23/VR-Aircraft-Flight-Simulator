@@ -20,7 +20,11 @@ namespace AeroSimVR.XR
         [Range(0, 1)] public float expo = 0.3f;
         [Tooltip("Twisting the held stick commands yaw (rudder), full deflection at this many degrees.")]
         [Range(5, 60)] public float maxTwistDegrees = 22f;
-        [Range(0, 0.5f)] public float twistDeadZone = 0.15f;
+        [Range(0, 0.5f)] public float twistDeadZone = 0.28f;
+        [Tooltip("Sideways dead zone. Larger than the one for pitch: nobody pulls exactly straight back, and a twentieth of roll is thirty degrees of bank ten seconds later.")]
+        [Range(0, 0.5f)] public float rollDeadZone = 0.10f;
+        [Tooltip("How much the dead zones of roll and twist grow with a full pull or push: the arm turns the wrist while it pulls.")]
+        [Range(0, 0.5f)] public float pullDeadZone = 0.15f;
         [Tooltip("Hand travel (m) from the grab point for full deflection when moving the hand like a real stick top. 0 = tilt only.")]
         [Min(0)] public float fullDeflectionTravel = 0.07f;
         [Tooltip("Distance (m) from the wrist to the palm. Twisting the wrist swings the palm sideways by up to this much times sin(twist); that part of the travel is not a roll command.")]
@@ -97,14 +101,14 @@ namespace AeroSimVR.XR
         public override void HoldUpdate(CockpitHand hand, float dt)
         {
             var turned = Turned(q0, LocalRotation(hand));
-            var m = MapRotation(turned, maxHandAngleDegrees, deadZone, expo);
+            float tilt = MapRotation(turned, maxHandAngleDegrees, deadZone, expo).x;
             // Moving the hand (like holding a real stick top) and tilting the wrist both deflect the stick.
             var moved = LocalPosition(hand) - p0;
             moved.x = WithoutWristSwing(moved.x, TwistDegrees(turned), wristArm);
             var t = MapTravel(moved, fullDeflectionTravel);
-            SetDeflection(Mathf.Clamp(m.y + FlightInputShaping.Axis(t.y, deadZone, expo), -1f, 1f),
-                          Mathf.Clamp(m.x + FlightInputShaping.Axis(t.x, deadZone, expo), -1f, 1f));
-            Yaw = MapTwist(turned, maxTwistDegrees, twistDeadZone);
+            float pitch = Mathf.Clamp(tilt + FlightInputShaping.Axis(t.x, deadZone, expo), -1f, 1f), pull = Mathf.Abs(pitch) * pullDeadZone, side = rollDeadZone + pull;
+            SetDeflection(Mathf.Clamp(MapRotation(turned, maxHandAngleDegrees, side, expo).y + FlightInputShaping.Axis(t.y, side, expo), -1f, 1f), pitch);
+            Yaw = MapTwist(turned, maxTwistDegrees, twistDeadZone + pull);
             if (commands != null) commands.yaw = Yaw;
         }
 

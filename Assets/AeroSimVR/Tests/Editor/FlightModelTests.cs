@@ -338,7 +338,7 @@ namespace AeroSimVR.Tests
             }
             float clean = Decel(false), braked = Decel(true);
             TestContext.WriteLine($"idle deceleration at 160 m/s: clean {clean:0.00} m/s², speed brake {braked:0.00} m/s²");
-            Assert.That(braked, Is.GreaterThan(clean + 0.8f), "speed brake adds a clear deceleration in the air");
+            Assert.That(braked, Is.GreaterThan(clean + 2.5f), "speed brake adds a clear deceleration in the air");
 
             // On the ground: from 70 m/s at idle, no wheel brakes; distance to slow to 30 m/s.
             float Rollout(bool speedBrake)

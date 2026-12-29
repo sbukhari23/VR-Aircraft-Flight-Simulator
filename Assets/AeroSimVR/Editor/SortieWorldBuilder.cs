@@ -58,7 +58,7 @@ namespace AeroSimVR.Editor
             td.SetHeights(0, 0, f); if (fresh) AssetDatabase.CreateAsset(td, tdPath); EditorUtility.SetDirty(td);
             // colour map
             var ti = (TextureImporter)AssetImporter.GetAtPath(Dir + "/Island_Colour.png"); ti.maxTextureSize = 4096; ti.wrapMode = TextureWrapMode.Clamp; ti.anisoLevel = 4; ti.mipmapEnabled = true;
-            var a = ti.GetPlatformTextureSettings("Android"); a.overridden = true; a.maxTextureSize = 4096; a.format = TextureImporterFormat.ASTC_6x6; ti.SetPlatformTextureSettings(a); ti.SaveAndReimport();
+            var a = ti.GetPlatformTextureSettings("Android"); a.overridden = true; a.maxTextureSize = 4096; a.format = TextureImporterFormat.ASTC_8x8; ti.SetPlatformTextureSettings(a); ti.SaveAndReimport();
             // chunk meshes: one container asset, rebuilt whole
             string mPath = Dir + "/Island_Meshes.asset"; AssetDatabase.DeleteAsset(mPath);
             Mesh first = null; var normals = Normals();
@@ -68,7 +68,7 @@ namespace AeroSimVR.Editor
                 for (int lod = 0; lod < 4; lod++)
                 {
                     if (lod == 0 && !fine) continue;
-                    var m = ChunkMesh(cx, cz, 1 << lod, normals); if (m.vertexCount == 0) continue; m.name = $"C{cx:00}_{cz:00}_{lod}";
+                    var m = ChunkMesh(cx, cz, 1 << lod, normals); if (m.vertexCount == 0) continue; GameContent.Pack(m); m.name = $"C{cx:00}_{cz:00}_{lod}";
                     if (first == null) { first = m; AssetDatabase.CreateAsset(m, mPath); } else AssetDatabase.AddObjectToAsset(m, mPath);
                 }
             }
@@ -266,7 +266,7 @@ namespace AeroSimVR.Editor
             string path = Dir + "/Trees.asset"; AssetDatabase.DeleteAsset(path); bool first = true;
             foreach (var (key, m) in cells)
             {
-                var mesh = m.Build($"Trees {key.x} {key.y}"); if (first) AssetDatabase.CreateAsset(mesh, path); else AssetDatabase.AddObjectToAsset(mesh, path); first = false;
+                var mesh = m.Build($"Trees {key.x} {key.y}"); GameContent.Pack(mesh); if (first) AssetDatabase.CreateAsset(mesh, path); else AssetDatabase.AddObjectToAsset(mesh, path); first = false;
                 var g = Obj(mesh.name, mesh, GameContent.PropMaterial(), holder); var lod = g.AddComponent<LODGroup>(); lod.SetLODs(new[] { new LOD(.16f, new Renderer[] { g.GetComponent<Renderer>() }) }); lod.RecalculateBounds(); lod.size = 1500f;
             }
             Debug.Log($"[AeroSim] Trees: {count} in {cells.Count} cells");

@@ -335,7 +335,7 @@ namespace AeroSimVR.Editor
                 var wc = t.gameObject.AddComponent<WheelCollider>();
                 wc.radius = radius; wc.suspensionDistance = travel; wc.mass = 60f; wc.wheelDampingRate = 0.05f;
                 wc.suspensionSpring = new JointSpring { spring = spring, damper = damper, targetPosition = 0.5f };
-                var fwd = wc.forwardFriction; fwd.stiffness = 1f; wc.forwardFriction = fwd;
+                var fwd = wc.forwardFriction; fwd.stiffness = 1.6f; wc.forwardFriction = fwd;
                 var sideF = wc.sidewaysFriction; sideF.stiffness = 1.2f; wc.sidewaysFriction = sideF;
                 return wc;
             }
@@ -851,12 +851,12 @@ namespace AeroSimVR.Editor
             stick.grabRadius = 0.22f;   /* 0.15 -> 0.22 (2026-11-25b): Quest controller pose sits off the palm */ stick.maxHandAngleDegrees = 18f; stick.maxVisualAngleDegrees = 8f;
             stick.highlightRenderers = grip.GetComponentsInChildren<Renderer>();   // grab cue: tint + buzz when in reach
 
-            // Throttle (0.24 m rail along aircraft forward, idle aft).
+            // Throttle (rail along aircraft forward, idle aft).
             var lever = Find(ct, "Throttle_Lever");
             var thrGrab = Child(lever, "Throttle_GrabPoint", lever.InverseTransformPoint(rt.TransformPoint(GrabPoint(lever, rt, K(0.05f)))), Quaternion.identity);
             var throttle = Child(ct, "ThrottleControl", lever.localPosition, Quaternion.identity).gameObject.AddComponent<VirtualThrottle>();
             throttle.commands = commands; throttle.leverVisual = lever; throttle.grabPoint = thrGrab; throttle.aircraftFrame = rt;
-            throttle.grabRadius = 0.22f; throttle.travelMetres = K(0.24f);
+            throttle.grabRadius = 0.22f; throttle.travelMetres = K(ThrottleTravel); ShortenRail(ct, lever);
             throttle.highlightRenderers = lever.GetComponentsInChildren<Renderer>();
 
             AddHandPoses(rt, stick, grip, throttle, lever);
@@ -1166,10 +1166,23 @@ namespace AeroSimVR.Editor
             c.positiveGLimit = 9f;            // structural over-G (damage) above the FCS limit
             c.negativeGLimit = 4.5f;          // was 3 = the FCS limit, so every full push read "OVERSTRESS"
             c.transonicDragAreaM2 = 1.4f;
-            c.speedBrakeDragAreaM2 = 2.2f; c.speedBrakeTravelSeconds = 1.5f;   // ≈+1.6 m/s² at 160 m/s, sea level
+            c.speedBrakeDragAreaM2 = 8f; c.speedBrakeTravelSeconds = 0.8f; c.speedBrakeHoldPressure = 11000f; c.groundSpoilerAreaM2 = 14f;   // 2026-12-29: was 2.2, which nobody felt on the approach (0.3 m/s² at 90 m/s)
             c.controlFadeDynamicPressure = 40000f;
-            c.maxBrakeTorqueNm = 13000f;
+            c.maxBrakeTorqueNm = 30000f; c.antiSkidSlip = 0.35f; c.levelWingsBank = 12f; c.levelWingsSpeed = 140f;
             c.fuelKg = 6500f; c.postStallAoaDegrees = 0f; c.thrustVectorRollDegrees = 0f; c.automaticFlaps = false;   // conventional: stays at its 26° limit
+        }
+
+        /// <summary>Hand travel from idle to full power. The rail in the model is made for 0.24 m, which was a long reach (user, 2026-12-29).</summary>
+        const float ThrottleTravel = 0.15f, RailLength = 0.70f;
+
+        /// <summary>Draws the rail in along the jet about the idle position of the lever, so that it ends where the lever does.</summary>
+        static void ShortenRail(Transform cockpit, Transform lever)
+        {
+            var rail = Find(cockpit, "Throttle_Rail"); if (rail == null) return;
+            Vector3 idle = rail.InverseTransformPoint(lever.position), along = rail.InverseTransformDirection(cockpit.root.forward);
+            int axis = Mathf.Abs(along.x) > 0.9f ? 0 : Mathf.Abs(along.y) > 0.9f ? 1 : 2;
+            Vector3 from = Vector3.zero; from[axis] = idle[axis] * (1f - RailLength); Vector3 at = rail.TransformPoint(from), k = rail.localScale; k[axis] *= RailLength;
+            rail.localScale = k; rail.position = at;
         }
 
         static void AssignConfig(GameObject prefab)

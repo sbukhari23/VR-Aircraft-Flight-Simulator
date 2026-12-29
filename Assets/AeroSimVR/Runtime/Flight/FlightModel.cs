@@ -188,7 +188,10 @@ namespace AeroSimVR.Flight
                 float pitchErr = cmdRate - pitchRateUp;
                 pitchIntegral = Mathf.Clamp(pitchIntegral + pitchErr * dt, -8f, 8f);
                 pitchOut = config.pitchRateKp * pitchErr + config.pitchRateKi * pitchIntegral;
-                rollOut = config.rollRateKp * (rollCmd * config.maxRollRateDegPerSec - rollRateRight);
+                // Take-off and landing with the stick in the middle: the last few degrees of bank come out by themselves (2026-12-29).
+                float level = config.levelWingsBank > 0f && airspeed < config.levelWingsSpeed && Mathf.Abs(rollCmd) < 0.01f && Mathf.Abs(yawCmd) < 0.01f && highAlpha <= 0f && Mathf.Abs(state.rollDegrees) < config.levelWingsBank
+                    ? -Mathf.Clamp(state.rollDegrees * 0.5f, -4f, 4f) : 0f;
+                rollOut = config.rollRateKp * (rollCmd * config.maxRollRateDegPerSec + level - rollRateRight);
                 yawOut = yawCmd - config.yawDamping * yawRateRight;
                 if (config.sideslipFeedback > 0f && airspeed > 40f) yawOut += config.sideslipFeedback * betaDeg * (1f - Mathf.Abs(yawCmd));
                 if (highAlpha > 0f)
@@ -252,7 +255,11 @@ namespace AeroSimVR.Flight
             SpeedBrakePosition = config.speedBrakeTravelSeconds > 0f
                 ? Mathf.MoveTowards(SpeedBrakePosition, sbTarget, dt / config.speedBrakeTravelSeconds) : sbTarget;
             if (airspeed > 1f && SpeedBrakePosition > 0f && config.speedBrakeDragAreaM2 > 0f)
-                Body.AddForceAtPosition(-velocity / airspeed * q * config.speedBrakeDragAreaM2 * SpeedBrakePosition, Body.worldCenterOfMass);
+            {
+                float held = config.speedBrakeHoldPressure > 0f ? Mathf.Min(q, config.speedBrakeHoldPressure) : q;
+                Body.AddForceAtPosition(-velocity / airspeed * held * config.speedBrakeDragAreaM2 * SpeedBrakePosition, Body.worldCenterOfMass);
+                if (onGround) Body.AddForceAtPosition(-transform.up * held * config.groundSpoilerAreaM2 * SpeedBrakePosition, Body.worldCenterOfMass);
+            }
 
             // Transonic wave drag (body-level): rises from Mach 0.85 to a peak just above Mach 1, eases off above.
             float mach = airspeed / Atmosphere.SpeedOfSound(altitude);
@@ -290,7 +297,9 @@ namespace AeroSimVR.Flight
             foreach (var wc in mainWheels)
             {
                 if (wc == null) continue;
-                wc.brakeTorque = brake * config.maxBrakeTorqueNm;
+                float hold = 1f;      // anti-skid: a locked wheel slides with half the grip
+                if (config.antiSkidSlip > 0f && brake > 0f && airspeed > 6f && wc.GetGroundHit(out var tyre)) hold = Mathf.Clamp(1f - (Mathf.Abs(tyre.forwardSlip) - config.antiSkidSlip) * 5f, 0.05f, 1f);
+                wc.brakeTorque = brake * config.maxBrakeTorqueNm * hold;
                 wc.motorTorque = 1e-4f; // keeps free-rolling wheels awake
             }
             if (noseWheel != null)

@@ -48,9 +48,15 @@ namespace AeroSimVR.Avionics
             {
                 if (!On(h, eye, w.Spot.Value, out var s)) Arrow(h, eye, w.Spot.Value); else if (outside) Symbology.Spot(At(s), w.Locked);
             }
-            if (air && w.Selected == Weapon.Bomb && w.ImpactPoint.HasValue) Pipper(h, eye, w.ImpactPoint.Value, w.InRange);
+            if (air && w.Selected == Weapon.Bomb && w.ImpactPoint.HasValue) Pipper(h, eye, w.ImpactPoint.Value, w.InRange, outside);
             if (HasRangeBar(w)) Symbology.RangeBar(At(h.LastBoresight), w);
             if (HasSeeker(w)) Symbology.Seeker(At(h.LastBoresight + new Vector2(0f, h.seekerDrop)), w.LockProgress);
+            if (Symbology.HasRelease(w)) Symbology.Release(At(h.LastBoresight + new Vector2(0f, h.seekerDrop)), w);
+            if (outside && air && w.Selected == Weapon.HeatSeeker)
+            {
+                if (On(h, eye, eye + Symbology.SeekerLook(w, eye, h.transform.forward) * 1000f, out var look)) Symbology.SeekerHead(At(look), w.Locked);
+                if (Symbology.HasLead(w) && On(h, eye, Symbology.LeadPlace(w), out var meet)) { Symbology.Lead(At(meet)); if (On(h, eye, w.Target.Position, out var from)) h.Seg(from, meet); }
+            }
             if (Waypoint.HasValue)
             {
                 if (On(h, eye, Waypoint.Value, out var wp)) { if (outside) Symbology.Waypoint(At(wp)); }
@@ -90,22 +96,25 @@ namespace AeroSimVR.Avionics
             if (air && t != null)
             {
                 float km = Vector3.Distance(t.Position, w.transform.position) / 1000f;
-                cue = (t.displayName.Length > 8 ? t.displayName.Substring(0, 8).TrimEnd() : t.displayName) + " " + km.ToString("0.0") + "  " + w.Call;
+                cue = (t.displayName.Length > 8 ? t.displayName.Substring(0, 8).TrimEnd() : t.displayName) + " " + km.ToString("0.0") + "  " + Say(w);
             }
-            else if (air && w.Spot.HasValue) cue = "GROUND " + (w.TargetRange / 1000f).ToString("0.0") + "  " + w.Call;
+            else if (air && w.Spot.HasValue) cue = "GROUND " + (w.TargetRange / 1000f).ToString("0.0") + "  " + Say(w);
             else if (Waypoint.HasValue) cue = WaypointLabel + " " + (Vector3.Distance(Waypoint.Value, w.transform.position) / 1000f).ToString("0.0");
             if (w.ArmReminder) cue = "MASTER ARM SAFE";
             Status = status; Cue = cue;
         }
 
+        /// <summary>The call of the weapon system, or the seconds until a bomb may go.</summary>
+        public static string Say(WeaponSystem w) { float s = Symbology.ReleaseIn(w); return s >= 0f && s < 100f ? "REL " + Mathf.CeilToInt(s) : w.Call; }
+
         /// <summary>Bomb fall line down to the point of impact; a ring around it closes when that point lies on the target.</summary>
-        static void Pipper(HudRenderer h, Vector3 eye, Vector3 at, bool onTarget)
+        static void Pipper(HudRenderer h, Vector3 eye, Vector3 at, bool onTarget, bool edge)
         {
             if (!h.Project(at - eye, out var p)) return;
             Vector2 c = h.Clamp(p, 0.92f); float k = h.symbolScale; bool seen = (c - p).sqrMagnitude < 1e-8f;
             h.Seg(h.LastBoresight, c + (h.LastBoresight - c).normalized * 0.0045f * k);
-            if (seen) { h.Circle(c, 0.0045f * k, 14); h.Circle(c, 0.0007f * k, 4); } else h.Seg(c - new Vector2(0.004f * k, 0f), c + new Vector2(0.004f * k, 0f));
-            if (onTarget) h.Circle(c, 0.0075f * k, 18);
+            if (seen) { h.Circle(c, 0.0045f * k, 14); h.Circle(c, 0.0007f * k, 4); } else if (edge) h.Seg(c - new Vector2(0.004f * k, 0f), c + new Vector2(0.004f * k, 0f));
+            if (onTarget && (seen || edge)) h.Circle(c, 0.0075f * k, 18);
         }
 
         /// <summary>Arrow at the edge of the glass toward something outside the view.</summary>

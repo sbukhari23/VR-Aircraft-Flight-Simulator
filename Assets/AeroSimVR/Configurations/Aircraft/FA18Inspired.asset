@@ -71,9 +71,14 @@ MonoBehaviour:
   fcsNegativeGLimit: 3
   gLimiterGain: 0.15
   transonicDragAreaM2: 1.4
-  speedBrakeDragAreaM2: 2.2
-  speedBrakeTravelSeconds: 1.5
-  maxBrakeTorqueNm: 13000
+  speedBrakeDragAreaM2: 8
+  speedBrakeTravelSeconds: 0.8
+  speedBrakeHoldPressure: 11000
+  groundSpoilerAreaM2: 14
+  maxBrakeTorqueNm: 30000
+  antiSkidSlip: 0.35
+  levelWingsBank: 12
+  levelWingsSpeed: 140
   noseWheelMaxSteerDegrees: 40
   noseWheelSteerFadeSpeed: 30
   positiveGLimit: 9

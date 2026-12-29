@@ -27,6 +27,18 @@ namespace AeroSimVR.XR
 #endif
         }
 
+        XROrigin watched; Vector3 lastHead;
+
+        /// <summary>The headset moves its zero point some frames after a change of mode, and when the pilot recentres it with its own button:
+        /// the pilot would sit beside the seat. No head jumps like that, so the seat is found again.</summary>
+        void LateUpdate()
+        {
+            if (origin == null || origin.Camera == null || eyeAnchor == null) { watched = null; return; }
+            Vector3 head = RigSettling.Head(origin);
+            if (watched == origin && RecenterCount > 0 && RigSettling.Jumped(lastHead, head, Time.unscaledDeltaTime)) { Recenter(); Debug.Log("[AeroSim] The headset moved its zero point; seat recentred."); }
+            watched = origin; lastHead = RigSettling.Head(origin);
+        }
+
         public void Recenter()
         {
             if (origin == null || origin.Camera == null || eyeAnchor == null) return;

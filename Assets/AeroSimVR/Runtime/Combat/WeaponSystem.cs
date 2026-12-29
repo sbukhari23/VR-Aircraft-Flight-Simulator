@@ -240,7 +240,7 @@ namespace AeroSimVR.Combat
             {
                 bool again = Time.time - lastPress < 4f && Vector3.Angle(lastLook, eye.forward) < 4f; lastPress = Time.time; lastLook = eye.forward;
                 if (!again) taken.Clear();
-                if (Mode == MasterMode.Ground && TakesSpots(Selected) && !Near(eye) && World.WorldTerrain.Ray(eye.position, eye.forward, SpotReach, out var place) && OffNose(place) < Cone(Selected)) { SetSpot(place); return; }
+                if (Mode == MasterMode.Ground && TakesSpots(Selected) && !Near(eye) && World.WorldTerrain.Ray(eye.position, eye.forward, SpotReach, out var place)) { SetSpot(place); return; }      // at any angle: the lock waits until the nose is near enough
                 if (Target != null && !taken.Contains(Target)) taken.Add(Target);
                 var next = LookedAt(taken);
                 if (next == null && again) { taken.Clear(); taken.Add(Target); next = LookedAt(taken); }      // all of them had their turn

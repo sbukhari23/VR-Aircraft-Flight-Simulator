@@ -66,7 +66,7 @@ namespace AeroSimVR.Tests
                 foreach (var pose in new[] { g.rightHandPose, g.leftHandPose })
                 { Assert.That(pose, Is.Not.Null); Assert.That(Vector3.Distance(pose.position, g.GrabCentre), Is.LessThan(0.07f), g.name); }
             Vector3 before = aircraft.transform.InverseTransformPoint(throttle.leftHandPose.position); throttle.SetValue(1f);
-            Assert.That(aircraft.transform.InverseTransformPoint(throttle.leftHandPose.position).z - before.z, Is.GreaterThan(0.2f), "the hand rides on the lever");
+            Assert.That(aircraft.transform.InverseTransformPoint(throttle.leftHandPose.position).z - before.z, Is.EqualTo(throttle.travelMetres).Within(0.01f), "the hand rides on the lever");
             foreach (var r in aircraft.GetComponentsInChildren<CockpitRocker>())
                 Assert.That(Vector3.Distance(r.ContactPoint(r.PressCentre + aircraft.transform.TransformDirection(r.pressAxis) * 0.02f), r.ContactPoint(r.PressCentre - aircraft.transform.TransformDirection(r.pressAxis) * 0.02f)), Is.GreaterThan(0.015f), "the finger picks a half of the rocker");
         }

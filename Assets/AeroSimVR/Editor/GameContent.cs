@@ -162,10 +162,35 @@ static Material Paved(string name, Color c, float layer) => Mat(name, "AeroSim/R
 
         public static Material PropMaterial() => Mat("World_Props", "AeroSim/Props", null);
 
+        /// <summary>
+        /// Stores directions and colours in the size they need: normals in 16 bits, vertex colours in 8 (Unity writes 32 for each). Same picture, about half
+        /// the file and memory. Meshes with anything else in them (skins, lamp data) and colours brighter than 1 stay as they are (alpha is capped: the shaders only ask whether it is above one half).
+        /// </summary>
+        public static void Pack(Mesh m)
+        {
+            var from = m.GetVertexAttributes();
+            if (from.Any(a => a.stream != 0 || (a.attribute != VertexAttribute.Position && a.attribute != VertexAttribute.Normal && a.attribute != VertexAttribute.Color))) return;
+            Vector3[] v = m.vertices, n = m.normals; Color[] c = m.colors;
+            if (n.Length != v.Length || c.Any(k => Mathf.Max(k.r, k.g, k.b) > 1f || Mathf.Min(k.r, k.g, k.b) < 0f)) return;
+            bool coloured = c.Length == v.Length;
+            var to = new List<VertexAttributeDescriptor> { new(VertexAttribute.Position, VertexAttributeFormat.Float32, 3), new(VertexAttribute.Normal, VertexAttributeFormat.SNorm16, 4) };
+            if (coloured) to.Add(new(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4));
+            var data = new byte[v.Length * (coloured ? 24 : 20)]; int at = 0;
+            void F(float x) { BitConverter.TryWriteBytes(new Span<byte>(data, at, 4), x); at += 4; }
+            void S(float x) { BitConverter.TryWriteBytes(new Span<byte>(data, at, 2), (short)Mathf.RoundToInt(Mathf.Clamp(x, -1f, 1f) * 32767f)); at += 2; }
+            for (int i = 0; i < v.Length; i++)
+            {
+                F(v[i].x); F(v[i].y); F(v[i].z); S(n[i].x); S(n[i].y); S(n[i].z); S(0f);
+                if (coloured) { Color32 k = c[i]; data[at++] = k.r; data[at++] = k.g; data[at++] = k.b; data[at++] = k.a; }
+            }
+            var bounds = m.bounds; const MeshUpdateFlags quiet = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices;
+            m.SetVertexBufferParams(v.Length, to.ToArray()); m.SetVertexBufferData(data, 0, 0, data.Length, 0, quiet); m.bounds = bounds;
+        }
+
         /// <summary>Replaces (or adds) a mesh in a container asset, keeping its file id so references survive.</summary>
         public static Mesh SaveMesh(Mesh m, string file)
         {
-            ProjectSetup.Folder(Dir); m.name = file;      // Unity warns when the object and file names differ
+            ProjectSetup.Folder(Dir); Pack(m); m.name = file;      // Unity warns when the object and file names differ
             string path = Dir + "/" + file + ".asset"; var old = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             if (old == null) { AssetDatabase.CreateAsset(m, path); return m; }
             EditorUtility.CopySerialized(m, old); old.name = m.name; EditorUtility.SetDirty(old); return old;

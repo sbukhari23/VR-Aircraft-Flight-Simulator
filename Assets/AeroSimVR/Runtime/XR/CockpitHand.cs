@@ -298,10 +298,30 @@ namespace AeroSimVR.XR
 
         public void Pulse(float amplitude, float duration)
         {
-            var device = grip?.activeControl?.device;
-            if (device == null || amplitude <= 0f) return;
-            var cmd = SendHapticImpulseCommand.Create(0, amplitude, duration);
-            device.ExecuteCommand(ref cmd);
+            if (amplitude <= 0f) return;
+            LastPulse = amplitude;
+            var device = HapticDevice;
+            if (device != null) { var cmd = SendHapticImpulseCommand.Create(0, Mathf.Clamp01(amplitude), duration); if (device.ExecuteCommand(ref cmd) >= 0) return; }
+            var xr = XrDevice(); if (xr.isValid) xr.SendHapticImpulse(0u, Mathf.Clamp01(amplitude), duration);
+        }
+
+        /// <summary>Strength of the last pulse asked for (tests and tools).</summary>
+        public float LastPulse { get; private set; }
+
+        UnityEngine.InputSystem.InputDevice buzzer;
+        /// <summary>The controller that shakes. An action only knows its control while it is used, so a hand that holds without squeezing
+        /// (tap to hold) felt nothing at all (2026-12-29): the controllers the actions are connected to count as well.</summary>
+        public UnityEngine.InputSystem.InputDevice HapticDevice
+        {
+            get
+            {
+                if (grip == null) return null;
+                var used = grip.activeControl?.device ?? tracked.activeControl?.device; if (used != null) return buzzer = used;
+                if (buzzer != null && buzzer.added) return buzzer;
+                buzzer = null;
+                foreach (var a in new[] { grip, trigger, tracked }) foreach (var c in a.controls) if (buzzer == null || c.device.lastUpdateTime > buzzer.lastUpdateTime) buzzer = c.device;
+                return buzzer;
+            }
         }
     }
 }

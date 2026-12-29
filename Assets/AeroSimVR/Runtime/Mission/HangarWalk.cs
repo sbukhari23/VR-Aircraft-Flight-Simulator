@@ -65,7 +65,7 @@ namespace AeroSimVR.Mission
         {
             Transform t = jet.transform; AtLadder(jet, rigHeight, out Vector3 at, out Quaternion facing); Quaternion heading = facing * Quaternion.Euler(0f, -90f, 0f);
             var w = Begin(rig, at, facing, new[] { new Stand { prefab = jet, jet = jet, position = t.position, rotation = heading } }, ladder, props, board);
-            CockpitPilotRig.StandAt(rig, at, facing);
+            CockpitPilotRig.StandAt(rig, at, facing, rigHeight);
             return w;
         }
 

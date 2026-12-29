@@ -7,7 +7,7 @@ confirm one authorized device with Android SDK platform-tools `adb devices`. Bui
 *AeroSim VR > Build > Build Release APK (Quest)*, then run:
 
 ```powershell
-adb install -r Builds/Quest3/AeroSimVR-Menus.apk
+adb install -r Builds/Quest3/AeroSimVR.apk
 adb shell monkey -p com.aerosimvr.simulator.menus -c android.intent.category.LAUNCHER 1
 ```
 
@@ -69,10 +69,10 @@ The buttons depend on what the hand holds. Labels at the hands show the current 
 | | A / X | Tap: next weapon. Hold: air-to-air / air-to-ground |
 | | B / Y | Takes the target you look at (also switches air / ground); press again for the next one. In air-to-ground with the AGM-65 or a guided bomb and no contact near the middle of the view: the spot on the ground you look at |
 | | Thumbstick, click | Trim, trim to zero |
-| **Holds the throttle** | Trigger | Speed brake in the air, wheel brakes on the ground |
+| **Holds the throttle** | Trigger | Speed brake in the air, wheel brakes on the ground (above 25 m/s both) |
 | | A / X | Flares and chaff in the air, nose-wheel steering on the ground |
 | | B / Y | Flaps (both jets) |
-| | Thumbstick, click | Rudder, speed brake stays out / in |
+| | Thumbstick, click | Rudder, speed brake stays out / in. Left out for landing with the throttle at idle, it brakes the wheels at half force after touchdown |
 | **Empty hand** | Buttons, thumbstick | Nothing, except right B: recentre the view. Switches in the cockpit are still pressed with the fingertip |
 | **Empty hand, parked, engines off, canopy open** | Hold A / X | Climb out. At a hangar a board then changes jet and weapons |
 | Left | Menu button, short press | Pause: board with resume, camera, volume, button help |
@@ -80,6 +80,10 @@ The buttons depend on what the hand holds. Labels at the hands show the current 
 | Left | Menu button held 1 s | Back to the briefing |
 | Either | Trigger on PAUSE or VIEW (behind the seat switches) | Pause, or next outside camera |
 | Outside camera, empty hand | Thumbstick; B / Y | Turn around the jet and zoom; next camera |
+
+**Release rings (bombs):** the diamond shows on which side the aim lies (top = straight ahead) and runs toward the middle. GPS bombs: inside the outer ring they reach the aim, inside the middle ring with a margin, inside the inner ring you are too close.
+Plain bombs: release when the diamond is in the inner ring. `REL 12` = seconds to go, `DROP` = now; the diamond is then double.
+**AIM-9X:** the diamond is where the seeker looks. It runs to the target while the circle fills; locked, a small ring shows the lead.
 | On foot | Left stick, trigger, right stick, A / X | Walk, run, turn, board the jet you stand at |
 
 Lights need BATT. The landing light also needs the gear down.

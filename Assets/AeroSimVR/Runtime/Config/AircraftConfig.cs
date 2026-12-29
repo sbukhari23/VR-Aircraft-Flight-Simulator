@@ -128,9 +128,18 @@ namespace AeroSimVR.Config
         [Min(0)] public float speedBrakeDragAreaM2 = 2.2f;
         [Tooltip("Seconds for the speed brake to travel fully in or out.")]
         [Min(0)] public float speedBrakeTravelSeconds = 1.5f;
+        [Tooltip("Dynamic pressure (Pa) up to which the speed brake opens fully; above it the air pushes it back and its force stays the same. 0 = never.")]
+        [Min(0)] public float speedBrakeHoldPressure = 11000f;
+        [Tooltip("Lift (Cl x A, m²) that the open speed brake and the spoilers take away on the ground, so that the weight comes on the wheels.")]
+        [Min(0)] public float groundSpoilerAreaM2 = 14f;
 
         [Header("Ground")]
         [Min(0)] public float maxBrakeTorqueNm = 9000;
+        [Tooltip("Slip of a braked wheel at which the anti-skid starts to let go. 0 = no anti-skid.")]
+        [Min(0)] public float antiSkidSlip = 0.35f;
+        [Tooltip("Bank (degrees) up to which the flight control levels the wings by itself below levelWingsSpeed while stick and pedals are centred. 0 = off.")]
+        [Min(0)] public float levelWingsBank = 12f;
+        [Min(0)] public float levelWingsSpeed = 140f;
         [Min(0)] public float noseWheelMaxSteerDegrees = 40;
         [Tooltip("Ground speed (m/s) at which nose-wheel steering authority reaches zero.")]
         [Min(1)] public float noseWheelSteerFadeSpeed = 30;
